@@ -1,0 +1,82 @@
+import { DEFAULT_NAMES, STARTER_PRESETS } from '../data/events';
+import type { PersistedState } from '../types/race';
+
+const STORAGE_KEY = 'little_reds_big_races_v1';
+
+export function getDefaultState(): PersistedState {
+  const now = Date.now();
+  return {
+    activeNames: DEFAULT_NAMES.slice(),
+    savedLists: STARTER_PRESETS.map((preset, idx) => ({
+      id: `preset-${idx}`,
+      title: preset.title,
+      names: preset.names.slice(),
+      updatedAt: now - idx * 1000,
+    })),
+    selectedEventId: 'snowman',
+    durationSec: 15,
+    maxParticipants: 30,
+    randomSampleFromPool: true,
+    avoidDuplicates: true,
+    cameraMode: 'broadcast',
+    audio: {
+      muted: false,
+      volume: 0.72,
+    },
+    history: [],
+  };
+}
+
+export function loadPersistedState(): PersistedState {
+  const fallback = getDefaultState();
+  if (typeof window === 'undefined') return fallback;
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+
+    const validNames = Array.isArray(parsed.activeNames)
+      ? parsed.activeNames.filter((n): n is string => typeof n === 'string' && n.trim().length > 0)
+      : fallback.activeNames;
+
+    return {
+      activeNames: validNames.length > 0 ? validNames : fallback.activeNames,
+      savedLists: Array.isArray(parsed.savedLists) && parsed.savedLists.length > 0
+        ? parsed.savedLists
+        : fallback.savedLists,
+      selectedEventId: parsed.selectedEventId || fallback.selectedEventId,
+      durationSec: typeof parsed.durationSec === 'number'
+        ? Math.max(5, Math.min(300, Math.round(parsed.durationSec)))
+        : fallback.durationSec,
+      maxParticipants: typeof parsed.maxParticipants === 'number'
+        ? Math.max(2, Math.min(30, Math.round(parsed.maxParticipants)))
+        : fallback.maxParticipants,
+      randomSampleFromPool: typeof parsed.randomSampleFromPool === 'boolean'
+        ? parsed.randomSampleFromPool
+        : fallback.randomSampleFromPool,
+      avoidDuplicates: typeof parsed.avoidDuplicates === 'boolean'
+        ? parsed.avoidDuplicates
+        : fallback.avoidDuplicates,
+      cameraMode: parsed.cameraMode || fallback.cameraMode,
+      audio: {
+        muted: Boolean(parsed.audio?.muted),
+        volume: typeof parsed.audio?.volume === 'number'
+          ? Math.max(0, Math.min(1, parsed.audio.volume))
+          : fallback.audio.volume,
+      },
+      history: Array.isArray(parsed.history) ? parsed.history.slice(0, 25) : [],
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function savePersistedState(state: PersistedState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors on private browsing / constrained mobile devices
+  }
+}
