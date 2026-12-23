@@ -140,7 +140,7 @@ export default function App() {
   // Staged branded loading screen (~7.5s) so users can enjoy the animated logo GIF while 3D worlds prepare.
   useEffect(() => {
     if (!showOpeningScreen) return;
-    const totalMs = 7500;
+    const totalMs = 4200;
     const startedAt = performance.now();
     const interval = window.setInterval(() => {
       const elapsed = performance.now() - startedAt;
@@ -667,7 +667,7 @@ export default function App() {
       {/* Branded Opening Loading Screen */}
       {showOpeningScreen && (
         <div
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[#0b101a] p-5 text-center"
+          className="fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#0b101a] p-3 sm:p-5 text-center safe-top safe-bottom"
           role="status"
           aria-label="Loading Little Red's Big Races"
         >
@@ -681,7 +681,7 @@ export default function App() {
 
           {/* Gentle falling snow */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            {Array.from({ length: 24 }, (_, i) => (
+            {Array.from({ length: 12 }, (_, i) => (
               <span
                 key={i}
                 className="snow-flake absolute top-[-14px] rounded-full bg-white/85 shadow-[0_0_8px_rgba(205,235,255,0.85)]"
@@ -696,8 +696,8 @@ export default function App() {
             ))}
           </div>
 
-          <div className="relative z-10 flex max-w-md flex-col items-center">
-            <div className="relative h-60 w-60 sm:h-76 sm:w-76 overflow-hidden rounded-3xl border-[3px] border-[#ffe08a] bg-[#141923] shadow-[0_26px_80px_rgba(0,0,0,0.85),0_0_52px_rgba(245,210,122,0.34)]">
+          <div className="relative z-10 my-auto flex w-full max-w-md flex-col items-center py-3">
+            <div className="relative h-[clamp(9rem,30dvh,15rem)] w-[clamp(9rem,30dvh,15rem)] overflow-hidden rounded-3xl border-[3px] border-[#ffe08a] bg-[#141923] shadow-[0_26px_80px_rgba(0,0,0,0.85),0_0_52px_rgba(245,210,122,0.34)]">
               <img
                 src={`${import.meta.env.BASE_URL}images/loading-logo.gif`}
                 alt="Little Red's Big Races animated logo"
@@ -715,7 +715,7 @@ export default function App() {
               {RACE_EVENTS.length} Vivid 3D Worlds · Up to 100 Racers Free
             </p>
 
-            <div className="mt-5 w-64 sm:w-80">
+            <div className="mt-4 w-full max-w-[20rem]">
               <div className="flex items-center justify-between text-[11px] font-semibold text-[#ffe8b5]/90 mb-1.5">
                 <span className="truncate">{loadingStageLabel}</span>
                 <span className="font-mono-tabular">{loadingProgress}%</span>
@@ -731,7 +731,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowOpeningScreen(false)}
-              className="btn-obsidian mt-6 min-h-[42px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#fff8ed]"
+              className="btn-obsidian mt-4 min-h-[42px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#fff8ed]"
             >
               Skip Intro
             </button>
