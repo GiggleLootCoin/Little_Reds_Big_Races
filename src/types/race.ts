@@ -59,7 +59,7 @@ export interface RaceEventDef {
   cardGradient: string;
   isFeatured?: boolean;
   startCallout: string;
-  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin';
+  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin' | 'ice' | 'santa' | 'caroler' | 'market' | 'gift' | 'candy' | 'workshop' | 'reindeer' | 'forest' | 'steam' | 'cupcake' | 'unicorn';
 }
 
 export interface SavedNameList {
