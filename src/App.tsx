@@ -86,6 +86,7 @@ function formatTimer(seconds: number): string {
 
 export default function App() {
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
+  const [showOpeningScreen, setShowOpeningScreen] = useState(true);
   const [phase, setPhase] = useState<RacePhase>('title');
   const [countdownNum, setCountdownNum] = useState<number | null>(null);
   const [remainingSec, setRemainingSec] = useState<number>(state.durationSec);
@@ -124,6 +125,12 @@ export default function App() {
   const flashNotice = useCallback((msg: string) => {
     setNotice(msg);
     window.setTimeout(() => setNotice((prev) => (prev === msg ? null : prev)), 2600);
+  }, []);
+
+  // Give the Three.js scene a moment to initialize behind the branded opening screen.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowOpeningScreen(false), 2600);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // Persist settings/lists/history to localStorage
@@ -575,6 +582,16 @@ export default function App() {
               </button>
             </div>
 
+              <a
+                href="https://www.youtube.com/channel/UCESaIz5i9XJ1pGk7OV_l28g"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#f5d27a]/65 bg-[#17131a]/90 px-5 py-3 text-center text-sm font-bold leading-snug text-[#ffe7a4] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-all hover:border-[#ffe7a4] hover:bg-[#30202a] active:scale-[0.985]"
+              >
+                <span aria-hidden="true">♥</span>
+                <span>Show The Dev A Little Love And Check Out Her Original Music Right Here</span>
+              </a>
+
             {/* Quick featured event preview strip */}
             <div className="mt-7">
               <div className="mb-2 text-xs font-medium text-white/75">
@@ -935,6 +952,38 @@ export default function App() {
             </div>
           )}
         </>
+      )}
+
+      {showOpeningScreen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#06142d]" role="status" aria-label="Loading Little Red's Big Races">
+          <img
+            src="/file_00000000acc08212b9b34e03e1c9192e.png"
+            alt="Little Red's Big Races festive winter race artwork"
+            className="absolute inset-0 h-full w-full object-contain"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#030817]/95 via-transparent to-[#030817]/10" />
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            {Array.from({ length: 28 }, (_, i) => (
+              <i key={i} className="absolute top-[-12px] h-1.5 w-1.5 rounded-full bg-white/90 shadow-[0_0_9px_#c7edff] animate-[raceSnow_6s_linear_infinite]"
+                style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * -0.65}s`, animationDuration: `${5 + (i % 5)}s` }} />
+            ))}
+          </div>
+          <div className="absolute inset-x-6 bottom-[max(28px,env(safe-area-inset-bottom))] mx-auto max-w-md text-center">
+            <div className="mb-3 text-xs font-black tracking-[0.24em] text-[#ffe39a] drop-shadow-lg">PREPARING THE STARTING GRID</div>
+            <div className="h-2 overflow-hidden rounded-full border border-white/60 bg-black/65 shadow-xl">
+              <div className="h-full w-full origin-left animate-[raceLoad_2.5s_ease-out_forwards] rounded-full bg-gradient-to-r from-[#a81422] via-[#ffcf68] to-white" />
+            </div>
+            <div className="mt-2 text-xs font-semibold tracking-wider text-white drop-shadow-lg">Warming up the racers…</div>
+          </div>
+          <style>{`
+            @keyframes raceSnow { to { transform: translate3d(18px, 110vh, 0); } }
+            @keyframes raceLoad { from { transform: scaleX(.04); } to { transform: scaleX(1); } }
+            @media (prefers-reduced-motion: reduce) {
+              .animate-\\[raceSnow_6s_linear_infinite\\] { animation: none !important; }
+              .animate-\\[raceLoad_2\.5s_ease-out_forwards\\] { transform: scaleX(1); animation: none !important; }
+            }
+          `}</style>
+        </div>
       )}
 
       {/* Name Manager Modal */}
