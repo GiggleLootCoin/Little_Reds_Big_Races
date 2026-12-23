@@ -8,7 +8,7 @@ export default defineConfig(() => {
   return {
     // GitHub Pages serves this repository beneath its project-name path.
     // Keep the base path aligned with the repository so app assets resolve.
-    base: '/Little_Reds_Big_Races/',
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
