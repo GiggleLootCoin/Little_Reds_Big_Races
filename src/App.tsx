@@ -22,6 +22,7 @@ import { NameManagerModal } from './components/NameManagerModal';
 import { WinnerCeremony } from './components/WinnerCeremony';
 import { DURATION_PRESETS, EVENT_MAP, RACE_EVENTS, RACER_COLORS } from './data/events';
 import { raceAudio } from './lib/audio';
+import { christmasMusic } from './lib/christmasMusic';
 import { secureShuffle } from './lib/random';
 import { loadPersistedState, savePersistedState } from './lib/storage';
 import { RaceEngine } from './three/RaceEngine';
@@ -87,6 +88,7 @@ function formatTimer(seconds: number): string {
 export default function App() {
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
+  const [christmasMusicOn, setChristmasMusicOn] = useState(false);
   const [phase, setPhase] = useState<RacePhase>('title');
   const [countdownNum, setCountdownNum] = useState<number | null>(null);
   const [remainingSec, setRemainingSec] = useState<number>(state.durationSec);
@@ -129,7 +131,7 @@ export default function App() {
 
   // Give the Three.js scene a moment to initialize behind the branded opening screen.
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowOpeningScreen(false), 2600);
+    const timer = window.setTimeout(() => setShowOpeningScreen(false), 4200);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -137,6 +139,13 @@ export default function App() {
   useEffect(() => {
     savePersistedState(state);
   }, [state]);
+
+  useEffect(() => {
+    if (state.audio.muted && christmasMusicOn) {
+      christmasMusic.stop();
+      setChristmasMusicOn(false);
+    }
+  }, [state.audio.muted, christmasMusicOn]);
 
   // Keep Web Audio synced
   useEffect(() => {
@@ -509,6 +518,16 @@ export default function App() {
       ref={appRootRef}
       className="relative h-full w-full overflow-hidden bg-[#14171f] text-[#f8f5ef] select-none"
     >
+      {showOpeningScreen && (
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[#090d14] p-5 text-center" role="status" aria-label="Loading Little Red's Big Races">
+          <div className="absolute inset-0 bg-gradient-to-b from-[#321018]/80 via-[#101722]/80 to-[#080b10]" />
+          <img src="/file_00000000acc08212b9b34e03e1c9192e.png" alt="Little Red's Big Races" className="relative z-10 max-h-[58vh] w-auto max-w-[92vw] rounded-2xl object-contain drop-shadow-[0_18px_55px_rgba(0,0,0,0.75)]" />
+          <div className="relative z-10 mt-7 font-display text-xl font-bold tracking-[0.18em] text-[#ffe7a4]">PREPARING THE STARTING GATE</div>
+          <div className="relative z-10 mt-4 h-1.5 w-56 overflow-hidden rounded-full bg-white/15"><div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-[#9e1b24] to-[#f5d27a]" /></div>
+          <button type="button" onClick={() => setShowOpeningScreen(false)} className="relative z-10 mt-6 rounded-lg border border-white/25 px-4 py-2 text-xs font-semibold text-white/80 hover:bg-white/10">Skip intro</button>
+        </div>
+      )}
+
       {/* Isolated WebGL canvas mount — zero React re-renders during gameplay */}
       <div ref={canvasMountRef} className="absolute inset-0 h-full w-full" />
 
@@ -537,6 +556,20 @@ export default function App() {
               {currentEvent.name} · {activeRacerCount} racers ready
             </div>
             <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (christmasMusicOn) { christmasMusic.stop(); setChristmasMusicOn(false); }
+                  else { const started = christmasMusic.start(); setChristmasMusicOn(started); }
+                }}
+                className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#f5d27a]/45 bg-[#141923]/86 px-3 text-xs font-semibold text-[#ffe7a4] hover:bg-[#1e2634] transition-colors"
+                aria-label={christmasMusicOn ? 'Turn Christmas music off' : 'Turn Christmas music on'}
+                title="Original Christmas instrumental — tap to toggle"
+              >
+                {christmasMusicOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                <span>{christmasMusicOn ? 'Music On' : 'Christmas Music'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={handleToggleMute}
