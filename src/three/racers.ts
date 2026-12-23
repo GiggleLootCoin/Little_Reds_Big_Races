@@ -37,7 +37,14 @@ function makeMat(
   metalness = 0.05,
   extra?: Partial<THREE.MeshPhysicalMaterialParameters>
 ): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({ color, roughness, metalness, ...extra });
+  // Premium studio-lit finish: restrained clearcoat gives icing, enamel, fabric trim
+  // and polished racing surfaces more convincing highlights without turning everything glossy.
+  const surfaceFinish: THREE.MeshPhysicalMaterialParameters = {
+    clearcoat: roughness < 0.34 ? 0.42 : roughness < 0.58 ? 0.24 : 0.1,
+    clearcoatRoughness: roughness < 0.34 ? 0.2 : 0.36,
+    envMapIntensity: metalness > 0.25 ? 1.35 : 1.08,
+  };
+  return new THREE.MeshPhysicalMaterial({ color, roughness, metalness, ...surfaceFinish, ...extra });
 }
 
 function addBibBadge(
