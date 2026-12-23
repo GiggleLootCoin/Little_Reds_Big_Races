@@ -9,7 +9,7 @@ export default defineConfig(() => {
     // Cloudflare Pages serves this project from the domain root.
     // The GitHub Pages repository sub-path here breaks every built asset URL
     // on the Cloudflare deployment and leaves the app as a white screen.
-    base: '/',
+    base: '/Little_Reds_Big_Races/',
     plugins: [
       react(),
       tailwindcss(),
