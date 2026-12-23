@@ -26,7 +26,7 @@ export const EVENT_ARTWORK: Record<RaceThemeId, string> = {
   penguin: imgPenguin, snowman: imgSnowman, gingerbread: imgGingerbread, santa: imgSanta,
   sleigh: imgSleigh, caroler: imgCaroler, turkey: imgTurkey, gifts: imgGifts, candy: imgCandy,
   elf: imgElf, reindeer: imgReindeer, tree: imgTree, cake: imgCake, train: imgTrain,
-  market: imgMarket, unicorn: imgUnicorn, duck: imgDuck, donkey: imgDonkey, car: imgCar,
+  market: imgMarket, unicorn: imgUnicorn, duck: imgDuck, donkey: imgDonkey, car: imgCar, nutcracker: imgSanta,
 };
 
 interface EventPickerModalProps { open: boolean; onClose: () => void; selectedEventId: RaceThemeId; onSelectEvent: (id: RaceThemeId) => void; }
