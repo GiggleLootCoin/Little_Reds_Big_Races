@@ -354,6 +354,37 @@ class RaceAudioEngine {
     }
   }
 
+  private playTrackAccent(profile: RaceEventDef['soundProfile'], now: number, tick: number): void {
+    if (!this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const note = (freq: number, type: OscillatorType = 'sine', duration = 0.22, volume = 0.045, endFreq = freq): void => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      filter.type = 'lowpass';
+      filter.frequency.value = 4200;
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(filter); filter.connect(gain); gain.connect(this.masterGain!);
+      osc.start(now); osc.stop(now + duration + 0.02);
+    };
+    switch (profile) {
+      case 'ice': note(tick % 2 ? 1680 : 1320, 'sine', 0.3, 0.035, 760); break;
+      case 'santa': case 'gift': note(tick % 2 ? 1046 : 784, 'triangle', 0.42, 0.055, 1568); this.playSleighBellBurst(now + 0.04, 0.035); break;
+      case 'caroler': case 'market': note([523, 659, 784, 988][tick % 4], 'sine', 0.34, 0.04); break;
+      case 'candy': note(tick % 2 ? 1568 : 1175, 'sine', 0.18, 0.035, 1900); break;
+      case 'workshop': note(tick % 2 ? 220 : 330, 'triangle', 0.11, 0.05, 110); note(1760, 'sine', 0.16, 0.018); break;
+      case 'reindeer': case 'forest': note(tick % 2 ? 392 : 294, 'triangle', 0.28, 0.035, 196); if (tick % 4 === 0) this.playSleighBellBurst(now, 0.045); break;
+      case 'steam': note(110 + (tick % 3) * 24, 'sawtooth', 0.32, 0.06, 58); if (tick % 3 === 0) note(880, 'sine', 0.1, 0.025, 440); break;
+      case 'cupcake': case 'unicorn': note([784, 988, 1175, 1568][tick % 4], 'sine', 0.28, 0.04, 1175); break;
+      default: note(440, 'triangle', 0.12, 0.025, 330); break;
+    }
+  }
+
   /**
    * Starts a continuous, world-matched ambient bed (flowing river, winter breeze,
    * roaring grandstands, etc.) plus lively periodic character sounds during the race.
@@ -465,6 +496,8 @@ class RaceAudioEngine {
         this.playEngineRev(now, 0.065, 0.24);
       } else if (profile === 'turkey') {
         if (tick % 4 === 0) this.playTurkeyGobble(now, 0.08);
+      } else if (['ice','santa','caroler','market','gift','candy','workshop','reindeer','forest','steam','cupcake','unicorn'].includes(profile)) {
+        this.playTrackAccent(profile, now, tick);
       } else if (profile === 'chime' || profile === 'sparkle') {
         const notes = [659.25, 783.99, 987.77, 1174.66, 1318.51];
         const osc = this.ctx.createOscillator();
