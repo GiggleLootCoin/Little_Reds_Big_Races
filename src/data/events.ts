@@ -39,7 +39,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     cardGradient: 'linear-gradient(135deg, #3d0a1a 0%, #c81834 52%, #ffbe2e 100%)',
     isFeatured: true,
     startCallout: 'Steam up, dash!',
-    soundProfile: 'chime',
+    soundProfile: 'market',
   },
   {
     id: 'snowman',
@@ -59,7 +59,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     cardGradient: 'linear-gradient(135deg, #0b2c6b 0%, #1679c7 55%, #67c7ff 100%)',
     isFeatured: true,
     startCallout: 'On your marks, frost up!',
-    soundProfile: 'sleigh',
+    soundProfile: 'ice',
   },
   {
     id: 'gingerbread',
@@ -99,7 +99,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     cardGradient: 'linear-gradient(135deg, #590612 0%, #d41226 52%, #ffcb38 100%)',
     isFeatured: true,
     startCallout: 'Ho, ho, go!',
-    soundProfile: 'bells',
+    soundProfile: 'santa',
   },
   {
     id: 'sleigh',
@@ -138,7 +138,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     trackHex: '#63433b',
     cardGradient: 'linear-gradient(135deg, #131b4d 0%, #8a1d47 54%, #f5b638 100%)',
     startCallout: 'Hit the high note, dash!',
-    soundProfile: 'chime',
+    soundProfile: 'caroler',
   },
   {
     id: 'gifts',
@@ -157,7 +157,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     trackHex: '#4a1b70',
     cardGradient: 'linear-gradient(135deg, #2d0959 0%, #c9145a 52%, #ffc926 100%)',
     startCallout: 'Unwrap the speed!',
-    soundProfile: 'bells',
+    soundProfile: 'gift',
   },
   {
     id: 'candy',
@@ -176,7 +176,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     trackHex: '#e6193c',
     cardGradient: 'linear-gradient(135deg, #690523 0%, #eb143b 52%, #ff7096 100%)',
     startCallout: 'Sweet stride, go!',
-    soundProfile: 'sparkle',
+    soundProfile: 'candy',
   },
   {
     id: 'elf',
@@ -195,7 +195,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     trackHex: '#8a4218',
     cardGradient: 'linear-gradient(135deg, #06382b 0%, #008f4c 55%, #f5b81d 100%)',
     startCallout: 'Check the list, dash!',
-    soundProfile: 'bells',
+    soundProfile: 'workshop',
   },
   {
     id: 'reindeer',
@@ -214,7 +214,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     trackHex: '#3ba2e8',
     cardGradient: 'linear-gradient(135deg, #051640 0%, #006c85 52%, #00e69d 100%)',
     startCallout: 'Antlers ready, fly!',
-    soundProfile: 'sleigh',
+    soundProfile: 'reindeer',
   },
   {
     id: 'tree',
@@ -233,7 +233,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     trackHex: '#117a46',
     cardGradient: 'linear-gradient(135deg, #063828 0%, #008f45 54%, #ffc826 100%)',
     startCallout: 'Sparkle and sprint!',
-    soundProfile: 'chime',
+    soundProfile: 'forest',
   },
   {
     id: 'train',
@@ -252,7 +252,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     trackHex: '#4f3d32',
     cardGradient: 'linear-gradient(135deg, #0a2459 0%, #1266d4 55%, #ffc626 100%)',
     startCallout: 'All aboard, full steam!',
-    soundProfile: 'engine',
+    soundProfile: 'steam',
   },
   // ========== NON-CHRISTMAS WORLDS (ZERO HOLIDAY ELEMENTS!) ==========
   {
@@ -331,7 +331,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     trackHex: '#d91a70',
     cardGradient: 'linear-gradient(135deg, #5a189a 0%, #e6177f 55%, #ffcc14 100%)',
     startCallout: 'Frosting fast, go!',
-    soundProfile: 'sparkle',
+    soundProfile: 'cupcake',
   },
   {
     id: 'unicorn',
@@ -350,7 +350,7 @@ export const RACE_EVENTS: RaceEventDef[] = [
     trackHex: '#e8e0ff',
     cardGradient: 'linear-gradient(135deg, #2541b2 0%, #9b2cff 52%, #ff5c8a 100%)',
     startCallout: 'Hooves up, dazzle!',
-    soundProfile: 'sparkle',
+    soundProfile: 'unicorn',
   },
   {
     id: 'car',
