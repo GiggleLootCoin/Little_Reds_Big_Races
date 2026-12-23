@@ -67,10 +67,6 @@
 }
 
 
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
 .scroll-clean::-webkit-scrollbar {
   width: 7px;
   height: 7px;
