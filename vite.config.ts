@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: '/Little_Reds_Big_Races/',
     plugins: [
       react(),
       tailwindcss(),
