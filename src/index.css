@@ -61,7 +61,12 @@
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
-.scroll-clean {\n  overscroll-behavior: contain;\n  -webkit-overflow-scrolling: touch;\n}\n\n.scroll-clean { 
+.scroll-clean {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
