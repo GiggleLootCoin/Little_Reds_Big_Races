@@ -1,15 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
+  BellOff,
   Camera,
   ChevronDown,
   ChevronUp,
   Flag,
   Maximize,
   Minimize,
+  Music,
   Pause,
   Play,
   RotateCcw,
   Shuffle,
+  SkipForward,
   SlidersHorizontal,
   Sparkles,
   Users,
@@ -17,12 +21,13 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { BrandMark } from './components/BrandMark';
-import { EventPickerModal } from './components/EventPickerModal';
+import { EVENT_ARTWORK, EventPickerModal } from './components/EventPickerModal';
+import { MusicModal } from './components/MusicModal';
 import { NameManagerModal } from './components/NameManagerModal';
 import { WinnerCeremony } from './components/WinnerCeremony';
 import { DURATION_PRESETS, EVENT_MAP, RACE_EVENTS, RACER_COLORS } from './data/events';
 import { raceAudio } from './lib/audio';
-import { christmasMusic } from './lib/christmasMusic';
+import { CHRISTMAS_TRACKS, christmasMusic, getRecommendedTrackSlug, type MusicTrackInfo } from './lib/christmasMusic';
 import { secureShuffle } from './lib/random';
 import { loadPersistedState, savePersistedState } from './lib/storage';
 import { RaceEngine } from './three/RaceEngine';
@@ -50,7 +55,7 @@ function buildRacerSlots(
   maxParticipants: number,
   randomSampleFromPool: boolean
 ): RacerSlot[] {
-  const capped = Math.max(2, Math.min(30, maxParticipants));
+  const capped = Math.max(2, Math.min(100, maxParticipants));
   const working = poolNames.length > 0 ? poolNames.slice() : ['Racer 1', 'Racer 2'];
   const selected =
     randomSampleFromPool && working.length > capped
@@ -88,7 +93,9 @@ function formatTimer(seconds: number): string {
 export default function App() {
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
+  const [loadingProgress, setLoadingProgress] = useState(6);
   const [christmasMusicOn, setChristmasMusicOn] = useState(false);
+  const [currentTrack, setCurrentTrack] = useState<MusicTrackInfo>(() => christmasMusic.getCurrentTrack());
   const [phase, setPhase] = useState<RacePhase>('title');
   const [countdownNum, setCountdownNum] = useState<number | null>(null);
   const [remainingSec, setRemainingSec] = useState<number>(state.durationSec);
@@ -99,6 +106,7 @@ export default function App() {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [namesOpen, setNamesOpen] = useState<boolean>(false);
   const [eventsOpen, setEventsOpen] = useState<boolean>(false);
+  const [musicOpen, setMusicOpen] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [showCustomDuration, setShowCustomDuration] = useState<boolean>(false);
   const [customDurInput, setCustomDurInput] = useState<string>(String(state.durationSec));
@@ -129,28 +137,55 @@ export default function App() {
     window.setTimeout(() => setNotice((prev) => (prev === msg ? null : prev)), 2600);
   }, []);
 
-  // Give the Three.js scene a moment to initialize behind the branded opening screen.
+  // Staged branded loading screen (~7.5s) so users can enjoy the animated logo GIF while 3D worlds prepare.
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowOpeningScreen(false), 4200);
-    return () => window.clearTimeout(timer);
-  }, []);
+    if (!showOpeningScreen) return;
+    const totalMs = 7500;
+    const startedAt = performance.now();
+    const interval = window.setInterval(() => {
+      const elapsed = performance.now() - startedAt;
+      const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+      setLoadingProgress(pct);
+      if (elapsed >= totalMs) {
+        window.clearInterval(interval);
+        setShowOpeningScreen(false);
+      }
+    }, 65);
+    return () => window.clearInterval(interval);
+  }, [showOpeningScreen]);
 
   // Persist settings/lists/history to localStorage
   useEffect(() => {
     savePersistedState(state);
   }, [state]);
 
-  useEffect(() => {
-    if (state.audio.muted && christmasMusicOn) {
-      christmasMusic.stop();
-      setChristmasMusicOn(false);
-    }
-  }, [state.audio.muted, christmasMusicOn]);
+  const sfxMuted = state.audio.sfxMuted ?? state.audio.muted;
 
-  // Keep Web Audio synced
+  // Keep upgraded Holiday & Non-Holiday Symphonic Suite synced with track changes and persisted selection
   useEffect(() => {
-    raceAudio.setSettings(state.audio.muted, state.audio.volume);
-  }, [state.audio.muted, state.audio.volume]);
+    const savedSlug = stateRef.current.audio.selectedTrackId;
+    if (savedSlug) {
+      const info = christmasMusic.selectTrack(savedSlug, false);
+      setCurrentTrack(info);
+    } else {
+      const initialEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
+      const rec = getRecommendedTrackSlug(initialEv.id);
+      const info = christmasMusic.selectTrack(rec, false);
+      setCurrentTrack(info);
+    }
+    christmasMusic.setOnTrackChange((info) => {
+      setCurrentTrack(info);
+    });
+  }, []);
+
+  useEffect(() => {
+    christmasMusic.setVolume(christmasMusicOn ? state.audio.volume : 0);
+  }, [state.audio.volume, christmasMusicOn]);
+
+  // Keep Web Audio Race SFX synced INDEPENDENTLY from Music
+  useEffect(() => {
+    raceAudio.setSettings(sfxMuted, state.audio.volume);
+  }, [sfxMuted, state.audio.volume]);
 
   // Track browser fullscreen state
   useEffect(() => {
@@ -194,7 +229,8 @@ export default function App() {
         setProgress(1);
         setWinnerResult(result);
         setPhase('finished');
-        raceAudio.playFinishFanfare();
+        const finishedEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
+        raceAudio.playFinishFanfare(Boolean(finishedEv.isHoliday));
 
         const item: RaceHistoryItem = {
           id: `${result.timestamp}-${result.drawCode}`,
@@ -263,7 +299,26 @@ export default function App() {
       raceAudio.unlock();
       raceAudio.playClick();
       raceAudio.stopAtmosphere();
-      setState((prev) => ({ ...prev, selectedEventId: ev.id }));
+
+      // Auto-match music vibe when switching between holiday and non-holiday worlds
+      const currentSlug = stateRef.current.audio.selectedTrackId;
+      const activeTrackDef = CHRISTMAS_TRACKS.find((t) => t.slug === currentSlug);
+      const wantHoliday = Boolean(ev.isHoliday);
+      let nextTrackSlug = currentSlug;
+      if (!activeTrackDef || activeTrackDef.isHoliday !== wantHoliday) {
+        nextTrackSlug = getRecommendedTrackSlug(ev.id);
+        const info = christmasMusic.selectTrack(nextTrackSlug, christmasMusicOn);
+        setCurrentTrack(info);
+        if (christmasMusicOn) {
+          christmasMusic.setVolume(stateRef.current.audio.volume || 0.72);
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        selectedEventId: ev.id,
+        audio: nextTrackSlug ? { ...prev.audio, selectedTrackId: nextTrackSlug } : prev.audio,
+      }));
       setWinnerResult(null);
       setProgress(0);
       setRemainingSec(stateRef.current.durationSec);
@@ -275,7 +330,7 @@ export default function App() {
         engineRef.current.setPhase(nextPhase);
       }
     },
-    []
+    [christmasMusicOn]
   );
 
   const handleEnterReady = useCallback(() => {
@@ -379,12 +434,26 @@ export default function App() {
     });
   }, [flashNotice]);
 
-  const handleToggleMute = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      audio: { ...prev.audio, muted: !prev.audio.muted },
-    }));
-  }, []);
+  const handleToggleSfx = useCallback(() => {
+    raceAudio.unlock();
+    setState((prev) => {
+      const nextMuted = !(prev.audio.sfxMuted ?? prev.audio.muted);
+      flashNotice(nextMuted ? 'Race sounds off' : 'Race sounds on');
+      if (nextMuted) {
+        raceAudio.stopAtmosphere();
+      } else if (phaseRef.current === 'racing') {
+        const ev = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
+        raceAudio.setSettings(false, prev.audio.volume);
+        raceAudio.startAtmosphere(ev.soundProfile);
+      }
+      return {
+        ...prev,
+        audio: { ...prev.audio, sfxMuted: nextMuted, muted: nextMuted },
+      };
+    });
+  }, [flashNotice]);
+
+  const handleToggleMute = handleToggleSfx;
 
   const handleToggleFullscreen = useCallback(async () => {
     raceAudio.unlock();
@@ -460,10 +529,11 @@ export default function App() {
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (namesOpen || eventsOpen) {
+      if (namesOpen || eventsOpen || musicOpen) {
         if (e.key === 'Escape') {
           setNamesOpen(false);
           setEventsOpen(false);
+          setMusicOpen(false);
         }
         return;
       }
@@ -504,6 +574,7 @@ export default function App() {
     handleStartRace,
     handleToggleFullscreen,
     handleToggleMute,
+    musicOpen,
     namesOpen,
   ]);
 
@@ -512,19 +583,159 @@ export default function App() {
   const featuredEvents = useMemo(() => RACE_EVENTS.filter((e) => e.isFeatured), []);
   const isFinalWarning = phase === 'racing' && remainingSec <= 5;
   const activeRacerCount = Math.min(state.activeNames.length, state.maxParticipants);
+  const loadingStageLabel =
+    loadingProgress < 25
+      ? 'Lighting the village windows & arenas…'
+      : loadingProgress < 50
+        ? 'Polishing glacier ice & cocoa mugs…'
+        : loadingProgress < 76
+          ? 'Tuning holiday & everyday orchestras…'
+          : loadingProgress < 96
+            ? `Preparing all ${RACE_EVENTS.length} 3D race worlds…`
+            : 'Opening the starting gate!';
+
+  const handleToggleMusic = useCallback(() => {
+    raceAudio.unlock();
+    if (christmasMusicOn) {
+      christmasMusic.stop();
+      setChristmasMusicOn(false);
+      setState((prev) => ({ ...prev, audio: { ...prev.audio, musicMuted: true } }));
+      flashNotice('Music off');
+    } else {
+      const vol = stateRef.current.audio.volume > 0 ? stateRef.current.audio.volume : 0.72;
+      if (stateRef.current.audio.volume === 0) {
+        setState((prev) => ({ ...prev, audio: { ...prev.audio, volume: vol, musicMuted: false } }));
+      } else {
+        setState((prev) => ({ ...prev, audio: { ...prev.audio, musicMuted: false } }));
+      }
+      christmasMusic.setVolume(vol);
+      const started = christmasMusic.start(stateRef.current.audio.selectedTrackId || getRecommendedTrackSlug(stateRef.current.selectedEventId));
+      setChristmasMusicOn(started);
+      setCurrentTrack(christmasMusic.getCurrentTrack());
+      flashNotice(started ? `Music on: ${christmasMusic.getCurrentTrack().title}` : 'Tap again to start music');
+    }
+  }, [christmasMusicOn, flashNotice]);
+
+  const handleSelectMusicTrack = useCallback((track: MusicTrackInfo) => {
+    raceAudio.unlock();
+    const vol = stateRef.current.audio.volume > 0 ? stateRef.current.audio.volume : 0.72;
+    setState((prev) => ({
+      ...prev,
+      audio: { ...prev.audio, selectedTrackId: track.slug, musicMuted: false, volume: vol },
+    }));
+    christmasMusic.setVolume(vol);
+    christmasMusic.start(track.slug);
+    setChristmasMusicOn(true);
+    setCurrentTrack(track);
+    flashNotice(`Selected: ${track.title}`);
+  }, [flashNotice]);
+
+  const handleChangeVolume = useCallback((vol: number) => {
+    const clean = Math.max(0, Math.min(1, vol));
+    raceAudio.unlock();
+    setState((prev) => ({
+      ...prev,
+      audio: { ...prev.audio, volume: clean },
+    }));
+    christmasMusic.setVolume(christmasMusicOn ? clean : 0);
+    raceAudio.setSettings(stateRef.current.audio.sfxMuted ?? stateRef.current.audio.muted, clean);
+  }, [christmasMusicOn]);
+
+  const handleNextTrack = useCallback(() => {
+    raceAudio.unlock();
+    const vol = stateRef.current.audio.volume > 0 ? stateRef.current.audio.volume : 0.72;
+    if (!christmasMusicOn) {
+      setState((prev) => ({ ...prev, audio: { ...prev.audio, musicMuted: false, volume: vol } }));
+      christmasMusic.setVolume(vol);
+      christmasMusic.start(stateRef.current.audio.selectedTrackId || getRecommendedTrackSlug(stateRef.current.selectedEventId));
+      setChristmasMusicOn(true);
+    }
+    const next = christmasMusic.nextTrack();
+    setState((prev) => ({
+      ...prev,
+      audio: { ...prev.audio, selectedTrackId: next.slug },
+    }));
+    setCurrentTrack(next);
+    flashNotice(`Now playing: ${next.title}`);
+  }, [christmasMusicOn, flashNotice]);
 
   return (
     <div
       ref={appRootRef}
       className="relative h-full w-full overflow-hidden bg-[#14171f] text-[#f8f5ef] select-none"
     >
+      {/* Branded Opening Loading Screen */}
       {showOpeningScreen && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[#090d14] p-5 text-center" role="status" aria-label="Loading Little Red's Big Races">
-          <div className="absolute inset-0 bg-gradient-to-b from-[#321018]/80 via-[#101722]/80 to-[#080b10]" />
-          <img src="/file_00000000acc08212b9b34e03e1c9192e.png" alt="Little Red's Big Races" className="relative z-10 max-h-[58vh] w-auto max-w-[92vw] rounded-2xl object-contain drop-shadow-[0_18px_55px_rgba(0,0,0,0.75)]" />
-          <div className="relative z-10 mt-7 font-display text-xl font-bold tracking-[0.18em] text-[#ffe7a4]">PREPARING THE STARTING GATE</div>
-          <div className="relative z-10 mt-4 h-1.5 w-56 overflow-hidden rounded-full bg-white/15"><div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-[#9e1b24] to-[#f5d27a]" /></div>
-          <button type="button" onClick={() => setShowOpeningScreen(false)} className="relative z-10 mt-6 rounded-lg border border-white/25 px-4 py-2 text-xs font-semibold text-white/80 hover:bg-white/10">Skip intro</button>
+        <div
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[#0b101a] p-5 text-center"
+          role="status"
+          aria-label="Loading Little Red's Big Races"
+        >
+          <img
+            src="/images/banner-sleds.jpg"
+            alt=""
+            aria-hidden="true"
+            className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-black/28 to-black/68" />
+
+          {/* Gentle falling snow */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            {Array.from({ length: 24 }, (_, i) => (
+              <span
+                key={i}
+                className="snow-flake absolute top-[-14px] rounded-full bg-white/85 shadow-[0_0_8px_rgba(205,235,255,0.85)]"
+                style={{
+                  left: `${(i * 41 + 7) % 100}%`,
+                  width: `${3 + (i % 4) * 1.4}px`,
+                  height: `${3 + (i % 4) * 1.4}px`,
+                  animationDelay: `${(i % 8) * -0.75}s`,
+                  animationDuration: `${5.5 + (i % 5) * 1.1}s`,
+                }}
+              />
+            ))}
+          </div>
+
+          <div className="relative z-10 flex max-w-md flex-col items-center">
+            <div className="relative h-60 w-60 sm:h-76 sm:w-76 overflow-hidden rounded-3xl border-[3px] border-[#ffe08a] bg-[#141923] shadow-[0_26px_80px_rgba(0,0,0,0.85),0_0_52px_rgba(245,210,122,0.34)]">
+              <img
+                src="/images/loading-logo.gif"
+                alt="Little Red's Big Races animated logo"
+                className="h-full w-full object-cover"
+              />
+            </div>
+
+            <div className="font-crest mt-5 text-[11px] font-bold tracking-[0.26em] uppercase text-[#ffd97a]">
+              Preparing the Starting Gate
+            </div>
+            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-black tracking-tight text-[#fff7e2] drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)]">
+              Little Red&apos;s Big Races
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm font-medium text-[#ffe3a3]/90">
+              {RACE_EVENTS.length} Vivid 3D Worlds · Up to 100 Racers Free
+            </p>
+
+            <div className="mt-5 w-64 sm:w-80">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#ffe8b5]/90 mb-1.5">
+                <span className="truncate">{loadingStageLabel}</span>
+                <span className="font-mono-tabular">{loadingProgress}%</span>
+              </div>
+              <div className="relative h-2.5 w-full overflow-hidden rounded-full border border-[#ffe08a]/60 bg-black/55 shadow-inner">
+                <div
+                  className="loading-shimmer relative h-full rounded-full bg-gradient-to-r from-[#a81825] via-[#f5c75d] to-[#fff6d6] transition-[width] duration-100"
+                  style={{ width: `${loadingProgress}%` }}
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowOpeningScreen(false)}
+              className="btn-obsidian mt-6 min-h-[42px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#fff8ed]"
+            >
+              Skip Intro
+            </button>
+          </div>
         </div>
       )}
 
@@ -538,50 +749,82 @@ export default function App() {
         style={{ opacity: 0 }}
       />
 
-      {/* Subtle top-edge legibility scrim (never blocks center stage) */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/55 to-transparent" />
+      {/* Subtle top-edge legibility scrim during active races only (title screen stays 100% crystal clear!) */}
+      {phase !== 'title' && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 bg-gradient-to-b from-black/45 to-transparent" />
+      )}
 
       {/* Brief floating status toast */}
       {notice && (
-        <div className="pointer-events-none fixed left-1/2 top-20 z-40 -translate-x-1/2 rounded-lg border border-white/15 bg-[#12161e]/92 px-3.5 py-2 text-xs font-medium text-[#fff8ed] shadow-lg whitespace-nowrap">
+        <div className="pointer-events-none fixed left-1/2 top-20 z-40 -translate-x-1/2 rounded-xl border border-[#f5d27a]/60 bg-[#121620]/95 px-4 py-2 text-xs font-semibold text-[#fff8ed] shadow-xl whitespace-nowrap">
           {notice}
         </div>
       )}
 
-      {/* TITLE SCREEN OVERLAY */}
+      {/* CRYSTAL-CLEAR CINEMATIC TITLE SCREEN OVERLAY (NO foggy wash over the 3D world!) */}
       {phase === 'title' && (
-        <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between bg-gradient-to-r from-[#0e121a]/82 via-[#0e121a]/36 to-transparent p-5 sm:p-10 safe-top safe-bottom">
-          <div className="flex items-start justify-between gap-4">
-            <div className="text-xs font-medium text-white/80">
-              {currentEvent.name} · {activeRacerCount} racers ready
+        <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-8 safe-top safe-bottom">
+          {/* Top bar — compact crisp controls hugging the corners */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 rounded-xl border border-[#ffe08a]/50 bg-[#0d111b]/82 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#ffe8b5] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+              <Sparkles className="h-4 w-4 text-[#ffd97a]" />
+              <span>{currentEvent.name}</span>
+              <span className="text-white/45">·</span>
+              <span className="font-mono-tabular text-white">{activeRacerCount} racers</span>
             </div>
-            <div className="pointer-events-auto flex items-center gap-2">
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  if (christmasMusicOn) { christmasMusic.stop(); setChristmasMusicOn(false); }
-                  else { const started = christmasMusic.start(); setChristmasMusicOn(started); }
-                }}
-                className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#f5d27a]/45 bg-[#141923]/86 px-3 text-xs font-semibold text-[#ffe7a4] hover:bg-[#1e2634] transition-colors"
-                aria-label={christmasMusicOn ? 'Turn Christmas music off' : 'Turn Christmas music on'}
-                title="Original Christmas instrumental — tap to toggle"
+                onClick={() => setMusicOpen(true)}
+                className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#f5d27a]/65 bg-[#141923]/94 px-4 text-xs sm:text-sm font-bold text-[#ffe7a4] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                title="Preview holiday & everyday songs and choose your soundtrack"
               >
-                {christmasMusicOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                <span>{christmasMusicOn ? 'Music On' : 'Christmas Music'}</span>
+                <Music className="h-4 w-4 text-[#ffd97a]" />
+                <span>Songs &amp; Preview</span>
               </button>
 
               <button
                 type="button"
-                onClick={handleToggleMute}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[#141923]/86 text-white hover:bg-[#1e2634] transition-colors"
-                aria-label={state.audio.muted ? 'Unmute audio' : 'Mute audio'}
+                onClick={handleToggleMusic}
+                className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                  christmasMusicOn
+                    ? 'border-emerald-300/75 bg-emerald-700/90 text-white hover:bg-emerald-600/90'
+                    : 'border-white/25 bg-[#141923]/94 text-slate-200 hover:bg-[#1e2634]'
+                }`}
+                aria-label={christmasMusicOn ? 'Turn music off' : 'Turn music on'}
               >
-                {state.audio.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+                {christmasMusicOn ? <Volume2 className="h-4 w-4 text-emerald-200" /> : <VolumeX className="h-4 w-4 text-slate-300" />}
+                <span>{christmasMusicOn ? 'Music On' : 'Music Off'}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={handleToggleSfx}
+                className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                  !sfxMuted
+                    ? 'border-sky-300/75 bg-sky-700/90 text-white hover:bg-sky-600/90'
+                    : 'border-white/25 bg-[#141923]/94 text-slate-200 hover:bg-[#1e2634]'
+                }`}
+                aria-label={sfxMuted ? 'Turn race sounds on' : 'Turn race sounds off'}
+              >
+                {!sfxMuted ? <Bell className="h-4 w-4 text-sky-200" /> : <BellOff className="h-4 w-4 text-slate-300" />}
+                <span>{!sfxMuted ? 'Sounds On' : 'Sounds Off'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNextTrack}
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/18 bg-[#141923]/92 text-[#ffe7a4] hover:bg-[#1e2634] transition-colors"
+                aria-label="Next song"
+                title={`Skip song (${currentTrack.title})`}
+              >
+                <SkipForward className="h-4 w-4" />
+              </button>
+
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[#141923]/86 text-white hover:bg-[#1e2634] transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/18 bg-[#141923]/92 text-white hover:bg-[#1e2634] transition-colors"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
               >
                 {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
@@ -589,75 +832,106 @@ export default function App() {
             </div>
           </div>
 
-          {/* Center-left hero lockup */}
-          <div className="max-w-lg pointer-events-auto">
-            <BrandMark size="hero" />
-            <p className="mt-4 max-w-md text-sm sm:text-base leading-relaxed text-[#f1ece2]/92 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
-              Enter up to 30 names, pick a 3D racing world, set your timer, and watch a fair, unpredictable race unfold live.
-            </p>
+          {/* Unobstructed Bottom Hero Showcase: crisp left lockup + Ultra-HD World Cards along bottom edge */}
+          <div className="mt-auto flex flex-col gap-5 pt-4">
+            <div className="pointer-events-auto flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-xl space-y-3.5">
+                <BrandMark size="hero" className="hero-entrance" />
+                <p
+                  className="max-w-lg text-sm sm:text-base font-medium leading-snug text-[#fff9ee]"
+                  style={{ textShadow: '0 2px 10px rgba(0,0,0,0.92), 0 0 22px rgba(0,0,0,0.72)' }}
+                >
+                  {RACE_EVENTS.length} crystal-clear 3D worlds · Up to 100 racers free · {CHRISTMAS_TRACKS.length} holiday &amp; everyday songs with live preview.
+                </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleEnterReady}
-                className="flex min-h-[52px] items-center gap-2.5 rounded-xl bg-[#9e1b24] px-7 text-base font-bold text-[#fff8ed] shadow-[0_8px_28px_rgba(158,27,36,0.5)] hover:bg-[#b8232d] active:scale-[0.985] transition-all whitespace-nowrap"
-              >
-                <Flag className="h-5 w-5" />
-                Open Starting Gate
-              </button>
-              <button
-                type="button"
-                onClick={() => setNamesOpen(true)}
-                className="flex min-h-[52px] items-center gap-2 rounded-xl border border-white/25 bg-[#141923]/85 px-5 text-sm font-semibold text-[#fff8ed] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
-              >
-                <Users className="h-4 w-4" />
-                Manage Names ({state.activeNames.length})
-              </button>
-            </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleEnterReady}
+                    className="btn-championship flex min-h-[54px] items-center gap-2.5 rounded-xl px-7 text-base font-extrabold text-[#fff9ee] whitespace-nowrap"
+                  >
+                    <Flag className="h-5 w-5" />
+                    Open Starting Gate
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNamesOpen(true)}
+                    className="btn-obsidian flex min-h-[54px] items-center gap-2.5 rounded-xl px-5 text-sm font-bold text-[#fff8ed] whitespace-nowrap"
+                  >
+                    <Users className="h-4 w-4 text-[#ffe08a]" />
+                    Names ({state.activeNames.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEventsOpen(true)}
+                    className="btn-gold flex min-h-[54px] items-center gap-2 rounded-xl px-5 text-sm font-extrabold whitespace-nowrap"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    All {RACE_EVENTS.length} Events
+                  </button>
+                </div>
+              </div>
 
               <a
                 href="https://www.youtube.com/channel/UCESaIz5i9XJ1pGk7OV_l28g"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-4 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#f5d27a]/65 bg-[#17131a]/90 px-5 py-3 text-center text-sm font-bold leading-snug text-[#ffe7a4] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-all hover:border-[#ffe7a4] hover:bg-[#30202a] active:scale-[0.985]"
+                className="inline-flex min-h-[44px] self-start lg:self-end items-center justify-center gap-2 rounded-xl border border-[#f5d27a]/65 bg-[#120e16]/90 px-4 py-2 text-center text-xs sm:text-sm font-semibold leading-snug text-[#ffe7a4] shadow-[0_8px_24px_rgba(0,0,0,0.6)] transition-all hover:-translate-y-0.5 hover:border-[#ffe08a] hover:bg-[#2a1925]"
               >
                 <span aria-hidden="true">♥</span>
                 <span>Show The Dev A Little Love And Check Out Her Original Music Right Here</span>
               </a>
+            </div>
 
-            {/* Quick featured event preview strip */}
-            <div className="mt-7">
-              <div className="mb-2 text-xs font-medium text-white/75">
-                Preview a race world
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {featuredEvents.map((ev) => (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    onClick={() => handleSelectEvent(ev)}
-                    className={`min-h-[40px] rounded-lg border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      ev.id === state.selectedEventId
-                        ? 'border-[#f5d27a] bg-[#f5d27a] text-[#14171f]'
-                        : 'border-white/20 bg-[#141923]/78 text-white hover:bg-[#1f2735]'
-                    }`}
-                  >
-                    {ev.shortName}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setEventsOpen(true)}
-                  className="min-h-[40px] rounded-lg border border-white/20 bg-[#141923]/78 px-3.5 text-xs font-semibold text-[#f5d27a] hover:bg-[#1f2735] transition-colors whitespace-nowrap"
+            {/* Ultra-HD Quick-Switch World Image Strip */}
+            <div className="pointer-events-auto space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div
+                  className="font-crest text-[11px] font-bold tracking-[0.2em] uppercase text-[#ffe08a]"
+                  style={{ textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}
                 >
-                  All 8 Events
-                </button>
+                  Quick-Switch Live 3D World
+                </div>
+                <div
+                  className="hidden sm:block text-[11px] font-semibold text-white/90"
+                  style={{ textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}
+                >
+                  Space Start · R Reset · C Camera · F Fullscreen
+                </div>
+              </div>
+              <div className="scroll-clean flex items-stretch gap-3 overflow-x-auto pb-1">
+                {featuredEvents.slice(0, 7).map((ev) => {
+                  const active = ev.id === state.selectedEventId;
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => handleSelectEvent(ev)}
+                      className={`group relative h-[68px] w-[132px] sm:h-[78px] sm:w-[152px] shrink-0 overflow-hidden rounded-xl border-2 text-left transition-all duration-200 hover:-translate-y-1 ${
+                        active
+                          ? 'border-[#ffe08a] shadow-[0_0_0_2px_rgba(255,224,138,0.45),0_12px_28px_rgba(0,0,0,0.72)]'
+                          : 'border-white/30 shadow-[0_8px_22px_rgba(0,0,0,0.58)] hover:border-[#ffe08a]/85'
+                      }`}
+                    >
+                      <img
+                        src={EVENT_ARTWORK[ev.id]}
+                        alt={ev.name}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                      />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+                      <div className="absolute inset-x-2 bottom-1.5 flex items-center justify-between gap-1">
+                        <span className="truncate text-[11px] font-extrabold text-[#fffaf0] drop-shadow">
+                          {ev.shortName}
+                        </span>
+                        {active && (
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#ffe08a] shadow-[0_0_6px_#ffe08a]" />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          </div>
-
-          <div className="text-xs text-white/70">
-            Space Start · R Reset · C Camera · F Fullscreen · Free for up to 30 racers
           </div>
         </div>
       )}
@@ -668,7 +942,7 @@ export default function App() {
           {/* Top Bar */}
           <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 safe-top safe-x">
             {/* Top-left Brand & Event */}
-            <div className="pointer-events-auto flex flex-col gap-0.5 rounded-xl border border-white/12 bg-[#12161e]/86 px-3 py-2">
+            <div className="pointer-events-auto flex flex-col gap-0.5 rounded-xl border border-[#f5d27a]/35 bg-[#12161f]/90 px-3 py-2 shadow-lg">
               <button
                 type="button"
                 onClick={() => {
@@ -681,7 +955,7 @@ export default function App() {
               >
                 <BrandMark size="compact" />
               </button>
-              <div className="text-[11px] text-slate-300 whitespace-nowrap">
+              <div className="text-[11px] font-medium text-[#ffe3a3]/90 whitespace-nowrap">
                 {currentEvent.name} · {activeRacerCount} racers
               </div>
             </div>
@@ -691,8 +965,8 @@ export default function App() {
               <div
                 className={`rounded-xl border px-4 sm:px-6 py-1.5 sm:py-2 text-center shadow-xl transition-colors ${
                   isFinalWarning
-                    ? 'border-[#f59e0b] bg-[#3b1518]/92'
-                    : 'border-white/15 bg-[#12161e]/90'
+                    ? 'border-[#ffbd4a] bg-[#42141b]/95'
+                    : 'border-[#f5d27a]/40 bg-[#12161f]/92'
                 }`}
               >
                 <div
@@ -702,50 +976,79 @@ export default function App() {
                 >
                   {formatTimer(remainingSec)}
                 </div>
-                <div className="mt-1.5 h-1 w-28 sm:w-44 overflow-hidden rounded-full bg-white/15">
+                <div className="mt-1.5 h-1.5 w-28 sm:w-44 overflow-hidden rounded-full bg-white/15">
                   <div
-                    className="h-full rounded-full bg-[#f5d27a] transition-[width] duration-75"
+                    className="h-full rounded-full bg-gradient-to-r from-[#b8202c] via-[#f5c75d] to-[#fff2c2] transition-[width] duration-75"
                     style={{ width: `${Math.round(progress * 100)}%` }}
                   />
                 </div>
               </div>
               {phase === 'racing' && leaderName && (
-                <div className="mt-1 rounded-md bg-[#12161e]/80 px-2.5 py-0.5 text-[11px] font-medium text-[#f5d27a] max-w-[200px] truncate">
+                <div className="mt-1 rounded-md border border-[#f5d27a]/30 bg-[#12161f]/88 px-2.5 py-0.5 text-[11px] font-semibold text-[#ffe08a] max-w-[200px] truncate">
                   Front: {leaderName}
                 </div>
               )}
               {phase === 'paused' && (
-                <div className="mt-1 rounded-md bg-amber-500/90 px-2.5 py-0.5 text-[11px] font-bold text-[#14171f]">
+                <div className="mt-1 rounded-md bg-[#ffe08a] px-2.5 py-0.5 text-[11px] font-bold text-[#14171f]">
                   Paused
                 </div>
               )}
             </div>
 
             {/* Top-right Utility Controls */}
-            <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+            <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMusicOpen(true)}
+                className="flex h-11 items-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                aria-label="Choose or preview music"
+                title="Open Music & Preview menu"
+              >
+                <Music className="h-4 w-4" />
+                <span className="hidden lg:inline">Songs</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleMusic}
+                className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                  christmasMusicOn
+                    ? 'border-emerald-300/75 bg-emerald-700/90 text-white hover:bg-emerald-600/90'
+                    : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
+                }`}
+                aria-label={christmasMusicOn ? 'Turn music off' : 'Turn music on'}
+                title={christmasMusicOn ? `Music On (${currentTrack.title})` : 'Turn music on'}
+              >
+                {christmasMusicOn ? <Volume2 className="h-4 w-4 text-emerald-200" /> : <VolumeX className="h-4 w-4 text-slate-300" />}
+                <span className="hidden sm:inline">{christmasMusicOn ? 'Music On' : 'Music Off'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleSfx}
+                className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                  !sfxMuted
+                    ? 'border-sky-300/75 bg-sky-700/90 text-white hover:bg-sky-600/90'
+                    : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
+                }`}
+                aria-label={sfxMuted ? 'Turn race sounds on' : 'Turn race sounds off'}
+                title={sfxMuted ? 'Turn race sounds on (M)' : 'Turn race sounds off (M)'}
+              >
+                {!sfxMuted ? <Bell className="h-4 w-4 text-sky-200" /> : <BellOff className="h-4 w-4 text-slate-300" />}
+                <span className="hidden sm:inline">{!sfxMuted ? 'SFX On' : 'SFX Off'}</span>
+              </button>
               <button
                 type="button"
                 onClick={handleCycleCamera}
-                className="flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-[#12161e]/86 px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="flex h-11 items-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Switch camera view"
                 title="Switch camera (C)"
               >
-                <Camera className="h-4 w-4 text-[#f5d27a]" />
+                <Camera className="h-4 w-4 text-[#ffe08a]" />
                 <span className="hidden md:inline">{activeCameraLabel}</span>
               </button>
               <button
                 type="button"
-                onClick={handleToggleMute}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/12 bg-[#12161e]/86 text-white hover:bg-[#1e2634] transition-colors"
-                aria-label={state.audio.muted ? 'Unmute audio' : 'Mute audio'}
-                title="Toggle sound (M)"
-              >
-                {state.audio.muted ? <VolumeX className="h-5 w-5 text-rose-300" /> : <Volume2 className="h-5 w-5" />}
-              </button>
-              <button
-                type="button"
                 onClick={handleToggleFullscreen}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/12 bg-[#12161e]/86 text-white hover:bg-[#1e2634] transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/14 bg-[#12161f]/90 text-white hover:bg-[#1e2634] transition-colors"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
                 title="Fullscreen (F)"
               >
@@ -797,7 +1100,7 @@ export default function App() {
               </button>
 
               {!dockCollapsed && (
-                <div className="pointer-events-auto w-full max-w-[920px] rounded-2xl border border-white/14 bg-[#12161e]/94 p-2.5 sm:p-3 shadow-[0_16px_48px_rgba(0,0,0,0.55)]">
+                <div className="pointer-events-auto w-full max-w-[980px] rounded-2xl border border-[#f5d27a]/30 bg-[#12161e]/95 p-3.5 sm:p-4 shadow-[0_20px_56px_rgba(0,0,0,0.62)]">
                   {/* Optional inline custom duration bar */}
                   {showCustomDuration && (
                     <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2 border-b border-white/10 pb-2.5">
@@ -850,29 +1153,22 @@ export default function App() {
                           min={0}
                           max={1}
                           step={0.05}
-                          value={state.audio.muted ? 0 : state.audio.volume}
-                          onChange={(e) => {
-                            const v = Number(e.target.value);
-                            raceAudio.unlock();
-                            setState((prev) => ({
-                              ...prev,
-                              audio: { muted: v === 0, volume: v > 0 ? v : prev.audio.volume },
-                            }));
-                          }}
+                          value={state.audio.volume}
+                          onChange={(e) => handleChangeVolume(Number(e.target.value))}
                           className="h-2 w-20 accent-[#f5d27a] cursor-pointer"
-                          aria-label="Sound volume"
+                          aria-label="Master volume"
                         />
                       </div>
                     </div>
                   )}
 
-                  {/* Main controls row */}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 sm:gap-2">
+                  {/* Spacious Main Controls Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => setEventsOpen(true)}
-                        className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/14 bg-white/8 px-3 text-xs sm:text-sm font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap"
+                        className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
                       >
                         <Sparkles className="h-4 w-4 text-[#f5d27a]" />
                         <span>{currentEvent.shortName}</span>
@@ -881,24 +1177,33 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setNamesOpen(true)}
-                        className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/14 bg-white/8 px-3 text-xs sm:text-sm font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap"
+                        className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
                       >
                         <Users className="h-4 w-4 text-[#f5d27a]" />
                         <span className="font-mono-tabular">{activeRacerCount}</span>
-                        <span className="hidden sm:inline">Names</span>
+                        <span className="hidden sm:inline">Racers</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setShowCustomDuration((s) => !s)}
-                        className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/14 bg-white/8 px-3 text-xs sm:text-sm font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap"
+                        className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
                       >
                         <SlidersHorizontal className="h-4 w-4 text-[#f5d27a]" />
                         <span className="font-mono-tabular">{state.durationSec}s</span>
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setMusicOpen(true)}
+                        className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
+                      >
+                        <Music className="h-4 w-4 text-[#f5d27a]" />
+                        <span className="hidden sm:inline">Songs</span>
+                      </button>
                     </div>
 
-                    <div className="flex items-center gap-1.5 sm:gap-2">
+                    <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -913,7 +1218,7 @@ export default function App() {
                           flashNotice('Lanes randomly reassigned.');
                         }}
                         disabled={phase === 'racing' || phase === 'countdown'}
-                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/14 bg-white/8 text-white hover:bg-white/15 disabled:opacity-40 transition-colors"
+                        className="btn-obsidian flex h-11 w-11 items-center justify-center rounded-xl text-[#fff9ee] disabled:opacity-40"
                         aria-label="Shuffle lanes"
                         title="Randomly shuffle lanes"
                       >
@@ -924,7 +1229,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleStartRace(false)}
-                          className="flex min-h-[46px] items-center gap-2 rounded-xl bg-[#9e1b24] px-6 text-sm sm:text-base font-bold text-[#fff8ed] shadow-[0_6px_22px_rgba(158,27,36,0.45)] hover:bg-[#b8232d] active:scale-[0.985] transition-all whitespace-nowrap"
+                          className="btn-championship flex min-h-[46px] items-center gap-2 rounded-xl px-6 text-sm sm:text-base font-extrabold text-[#fff9ee] active:scale-[0.985] transition-all whitespace-nowrap"
                         >
                           <Play className="h-4 w-4 fill-current" />
                           Start Race
@@ -936,7 +1241,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={handlePauseToggle}
-                            className="flex min-h-[46px] items-center gap-1.5 rounded-xl bg-[#f5d27a] px-4 text-sm font-bold text-[#14171f] hover:bg-[#ffe094] transition-colors whitespace-nowrap"
+                            className="btn-gold flex min-h-[46px] items-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-all whitespace-nowrap"
                           >
                             {phase === 'paused' ? (
                               <>
@@ -987,38 +1292,6 @@ export default function App() {
         </>
       )}
 
-      {showOpeningScreen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#06142d]" role="status" aria-label="Loading Little Red's Big Races">
-          <img
-            src="/file_00000000acc08212b9b34e03e1c9192e.png"
-            alt="Little Red's Big Races festive winter race artwork"
-            className="absolute inset-0 h-full w-full object-contain"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#030817]/95 via-transparent to-[#030817]/10" />
-          <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            {Array.from({ length: 28 }, (_, i) => (
-              <i key={i} className="absolute top-[-12px] h-1.5 w-1.5 rounded-full bg-white/90 shadow-[0_0_9px_#c7edff] animate-[raceSnow_6s_linear_infinite]"
-                style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * -0.65}s`, animationDuration: `${5 + (i % 5)}s` }} />
-            ))}
-          </div>
-          <div className="absolute inset-x-6 bottom-[max(28px,env(safe-area-inset-bottom))] mx-auto max-w-md text-center">
-            <div className="mb-3 text-xs font-black tracking-[0.24em] text-[#ffe39a] drop-shadow-lg">PREPARING THE STARTING GRID</div>
-            <div className="h-2 overflow-hidden rounded-full border border-white/60 bg-black/65 shadow-xl">
-              <div className="h-full w-full origin-left animate-[raceLoad_2.5s_ease-out_forwards] rounded-full bg-gradient-to-r from-[#a81422] via-[#ffcf68] to-white" />
-            </div>
-            <div className="mt-2 text-xs font-semibold tracking-wider text-white drop-shadow-lg">Warming up the racers…</div>
-          </div>
-          <style>{`
-            @keyframes raceSnow { to { transform: translate3d(18px, 110vh, 0); } }
-            @keyframes raceLoad { from { transform: scaleX(.04); } to { transform: scaleX(1); } }
-            @media (prefers-reduced-motion: reduce) {
-              .animate-\\[raceSnow_6s_linear_infinite\\] { animation: none !important; }
-              .animate-\\[raceLoad_2\.5s_ease-out_forwards\\] { transform: scaleX(1); animation: none !important; }
-            }
-          `}</style>
-        </div>
-      )}
-
       {/* Name Manager Modal */}
       <NameManagerModal
         open={namesOpen}
@@ -1051,7 +1324,24 @@ export default function App() {
         open={eventsOpen}
         onClose={() => setEventsOpen(false)}
         selectedEventId={state.selectedEventId}
-        onSelectEvent={handleSelectEvent}
+        onSelectEvent={(id) => {
+          const ev = EVENT_MAP[id];
+          if (ev) handleSelectEvent(ev);
+        }}
+      />
+
+      {/* Music & Live Preview Modal */}
+      <MusicModal
+        open={musicOpen}
+        onClose={() => setMusicOpen(false)}
+        muted={!christmasMusicOn}
+        sfxMuted={sfxMuted}
+        volume={state.audio.volume}
+        selectedTrackSlug={state.audio.selectedTrackId || getRecommendedTrackSlug(state.selectedEventId)}
+        onToggleMute={handleToggleMusic}
+        onToggleSfx={handleToggleSfx}
+        onChangeVolume={handleChangeVolume}
+        onSelectTrack={handleSelectMusicTrack}
       />
     </div>
   );

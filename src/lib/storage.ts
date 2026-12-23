@@ -21,7 +21,10 @@ export function getDefaultState(): PersistedState {
     cameraMode: 'broadcast',
     audio: {
       muted: false,
-      volume: 0.72,
+      sfxMuted: false,
+      musicMuted: true,
+      volume: 0.76,
+      selectedTrackId: 'snowglobe-waltz',
     },
     history: [],
   };
@@ -50,7 +53,7 @@ export function loadPersistedState(): PersistedState {
         ? Math.max(5, Math.min(300, Math.round(parsed.durationSec)))
         : fallback.durationSec,
       maxParticipants: typeof parsed.maxParticipants === 'number'
-        ? Math.max(2, Math.min(30, Math.round(parsed.maxParticipants)))
+        ? Math.max(2, Math.min(100, Math.round(parsed.maxParticipants)))
         : fallback.maxParticipants,
       randomSampleFromPool: typeof parsed.randomSampleFromPool === 'boolean'
         ? parsed.randomSampleFromPool
@@ -61,9 +64,18 @@ export function loadPersistedState(): PersistedState {
       cameraMode: parsed.cameraMode || fallback.cameraMode,
       audio: {
         muted: Boolean(parsed.audio?.muted),
+        sfxMuted: typeof parsed.audio?.sfxMuted === 'boolean'
+          ? parsed.audio.sfxMuted
+          : Boolean(parsed.audio?.muted),
+        musicMuted: typeof parsed.audio?.musicMuted === 'boolean'
+          ? parsed.audio.musicMuted
+          : true,
         volume: typeof parsed.audio?.volume === 'number'
           ? Math.max(0, Math.min(1, parsed.audio.volume))
           : fallback.audio.volume,
+        selectedTrackId: typeof parsed.audio?.selectedTrackId === 'string' && parsed.audio.selectedTrackId.length > 0
+          ? parsed.audio.selectedTrackId
+          : 'snowglobe-waltz',
       },
       history: Array.isArray(parsed.history) ? parsed.history.slice(0, 25) : [],
     };

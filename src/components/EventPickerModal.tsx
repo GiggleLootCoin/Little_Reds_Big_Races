@@ -1,95 +1,64 @@
-import React, { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowRight, Check, X } from 'lucide-react';
 import { RACE_EVENTS } from '../data/events';
-import type { RaceEventDef, RaceThemeId } from '../types/race';
+import type { EventCategory, RaceEventDef, RaceThemeId } from '../types/race';
+
+import imgCake from '../assets/images/event_cake_vivid_1798040634002.jpg';
+import imgCandy from '../assets/images/event_candy_1798039860261.jpg';
+import imgCar from '../assets/images/event_car_1798039910623.jpg';
+import imgCaroler from '../assets/images/event_caroler_1798039861585.jpg';
+import imgDonkey from '../assets/images/event_donkey_1798039907548.jpg';
+import imgDuck from '../assets/images/event_duck_derby_1798039839293.jpg';
+import imgElf from '../assets/images/event_elf_1798039880413.jpg';
+import imgGifts from '../assets/images/event_gifts_1798039861099.jpg';
+import imgGingerbread from '../assets/images/event_gingerbread_1798039839823.jpg';
+import imgMarket from '../assets/images/event_cocoa_mugs_1798040632802.jpg';
+import imgPenguin from '../assets/images/event_penguin_1798040630581.jpg';
+import imgReindeer from '../assets/images/event_reindeer_1798039881367.jpg';
+import imgSanta from '../assets/images/event_santa_1798039839564.jpg';
+import imgSleigh from '../assets/images/event_sleigh_1798039860002.jpg';
+import imgSnowman from '../assets/images/event_snowman_1798039840398.jpg';
+import imgTrain from '../assets/images/event_train_1798039880958.jpg';
+import imgTree from '../assets/images/event_tree_1798039882883.jpg';
+import imgTurkey from '../assets/images/event_turkey_vivid_1798040632404.jpg';
+import imgUnicorn from '../assets/images/event_unicorn_vivid_1798040634131.jpg';
+
+export const EVENT_ARTWORK: Record<RaceThemeId, string> = {
+  penguin: imgPenguin,
+  snowman: imgSnowman,
+  gingerbread: imgGingerbread,
+  santa: imgSanta,
+  sleigh: imgSleigh,
+  caroler: imgCaroler,
+  turkey: imgTurkey,
+  gifts: imgGifts,
+  candy: imgCandy,
+  elf: imgElf,
+  reindeer: imgReindeer,
+  tree: imgTree,
+  cake: imgCake,
+  train: imgTrain,
+  market: imgMarket,
+  unicorn: imgUnicorn,
+  duck: imgDuck,
+  donkey: imgDonkey,
+  car: imgCar,
+};
 
 interface EventPickerModalProps {
   open: boolean;
   onClose: () => void;
   selectedEventId: RaceThemeId;
-  onSelectEvent: (event: RaceEventDef) => void;
+  onSelectEvent: (id: RaceThemeId) => void;
 }
 
-const EventGlyph: React.FC<{ id: RaceThemeId }> = ({ id }) => {
-  switch (id) {
-    case 'snowman':
-      return (
-        <svg viewBox="0 0 40 40" className="h-10 w-10" fill="none" aria-hidden="true">
-          <circle cx="20" cy="27" r="9" fill="#f3f7fc" />
-          <circle cx="20" cy="15" r="6" fill="#f3f7fc" />
-          <rect x="14" y="6" width="12" height="5" rx="1" fill="#1d222b" />
-          <rect x="12" y="10" width="16" height="2" fill="#1d222b" />
-          <path d="M16 20H24" stroke="#c82d38" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="M22 15L29 16L22 17" fill="#e86a17" />
-        </svg>
-      );
-    case 'gingerbread':
-      return (
-        <svg viewBox="0 0 40 40" className="h-10 w-10" fill="none" aria-hidden="true">
-          <circle cx="20" cy="11" r="6.5" fill="#b46331" stroke="#fff5e6" strokeWidth="1.5" />
-          <path d="M10 21C10 18.8 14 18 20 18C26 18 30 18.8 30 21L26 24V33H22V27H18V33H14V24L10 21Z" fill="#b46331" stroke="#fff5e6" strokeWidth="1.5" />
-          <circle cx="20" cy="22" r="1.8" fill="#e04652" />
-        </svg>
-      );
-    case 'elf':
-      return (
-        <svg viewBox="0 0 40 40" className="h-10 w-10" fill="none" aria-hidden="true">
-          <path d="M10 19L24 6L29 19H10Z" fill="#1f7a4c" />
-          <circle cx="25" cy="7" r="2.5" fill="#f5d27a" />
-          <circle cx="20" cy="24" r="7" fill="#f2c7a5" />
-          <path d="M11 20H29" stroke="#faf5eb" strokeWidth="3.5" strokeLinecap="round" />
-          <path d="M12 31C14 29 26 29 28 31L30 36H10L12 31Z" fill="#1f7a4c" />
-        </svg>
-      );
-    case 'donkey':
-      return (
-        <svg viewBox="0 0 40 40" className="h-10 w-10" fill="none" aria-hidden="true">
-          <ellipse cx="14" cy="11" rx="2.5" ry="7" transform="rotate(-18 14 11)" fill="#8a847e" />
-          <ellipse cx="26" cy="11" rx="2.5" ry="7" transform="rotate(18 26 11)" fill="#8a847e" />
-          <circle cx="20" cy="22" r="8" fill="#8a847e" />
-          <ellipse cx="20" cy="27" rx="6" ry="4.5" fill="#cfc6ba" />
-          <circle cx="17" cy="20" r="1.3" fill="#1b1c20" />
-          <circle cx="23" cy="20" r="1.3" fill="#1b1c20" />
-        </svg>
-      );
-    case 'reindeer':
-      return (
-        <svg viewBox="0 0 40 40" className="h-10 w-10" fill="none" aria-hidden="true">
-          <path d="M14 15L9 7M11 10L14 8M26 15L31 7M29 10L26 8" stroke="#dfd0b8" strokeWidth="2.4" strokeLinecap="round" />
-          <ellipse cx="20" cy="24" rx="7.5" ry="8" fill="#8c5a37" />
-          <circle cx="20" cy="29" r="3" fill="#e32636" />
-          <circle cx="17" cy="22" r="1.2" fill="#1a1a1f" />
-          <circle cx="23" cy="22" r="1.2" fill="#1a1a1f" />
-        </svg>
-      );
-    case 'unicorn':
-      return (
-        <svg viewBox="0 0 40 40" className="h-10 w-10" fill="none" aria-hidden="true">
-          <path d="M22 15L29 4L25 18" fill="#f5d27a" />
-          <path d="M12 29C12 20 18 15 24 15C27 15 29 18 29 22L24 26L22 33H12V29Z" fill="#fff7f4" />
-          <path d="M12 19C14 14 19 14 21 15" stroke="#c04f8d" strokeWidth="3" strokeLinecap="round" />
-        </svg>
-      );
-    case 'duck':
-      return (
-        <svg viewBox="0 0 40 40" className="h-10 w-10" fill="none" aria-hidden="true">
-          <ellipse cx="19" cy="27" rx="11" ry="6.5" fill="#f2b824" />
-          <circle cx="25" cy="17" r="6" fill="#f2b824" />
-          <path d="M30 16L36 18L30 20V16Z" fill="#e67e1e" />
-          <circle cx="26.5" cy="15.5" r="1.2" fill="#15181f" />
-        </svg>
-      );
-    case 'car':
-      return (
-        <svg viewBox="0 0 40 40" className="h-10 w-10" fill="none" aria-hidden="true">
-          <path d="M6 25L12 18H26L34 25V28H6V25Z" fill="#d9262e" />
-          <path d="M14 18L17 13H23L26 18H14Z" fill="#232833" />
-          <circle cx="13" cy="28" r="4" fill="#16191f" stroke="#cfd6e0" strokeWidth="1.5" />
-          <circle cx="27" cy="28" r="4" fill="#16191f" stroke="#cfd6e0" strokeWidth="1.5" />
-        </svg>
-      );
-  }
-};
+const CATEGORIES: Array<'All' | EventCategory> = [
+  'All',
+  'Holiday Classics',
+  'Village & Sweets',
+  'Animal Derby',
+  'Fantasy & Speed',
+];
 
 export const EventPickerModal: React.FC<EventPickerModalProps> = ({
   open,
@@ -97,101 +66,144 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({
   selectedEventId,
   onSelectEvent,
 }) => {
-  const [filter, setFilter] = useState<'All' | RaceEventDef['category']>('All');
+  const [category, setCategory] = useState<'All' | EventCategory>('All');
+
+  const visibleEvents = useMemo(() => {
+    if (category === 'All') return RACE_EVENTS;
+    return RACE_EVENTS.filter((e) => e.category === category);
+  }, [category]);
 
   if (!open) return null;
 
-  const visibleEvents =
-    filter === 'All' ? RACE_EVENTS : RACE_EVENTS.filter((ev) => ev.category === filter);
-
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/68 p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4 sm:p-6 safe-top safe-bottom"
       role="dialog"
       aria-modal="true"
-      aria-label="Choose racing event"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      aria-label="Choose Racing Event"
+      onClick={onClose}
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-white/15 bg-[#161b24] text-[#f8f5ef] shadow-2xl">
-        <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
-          <div>
-            <h2 className="font-display text-xl font-bold text-[#fff8ed]">Select Racing Event</h2>
-            <p className="mt-0.5 text-xs text-slate-300">
-              {RACE_EVENTS.length} original 3D worlds with bespoke racers and animations
+      <div
+        className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#f5d27a]/50 bg-[#121620] text-[#fbf7ee] shadow-[0_32px_90px_rgba(0,0,0,0.88)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Spacious Header */}
+        <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/24 bg-gradient-to-r from-[#241319] via-[#191c28] to-[#121620] px-6 py-5 sm:px-8 sm:py-6">
+          <div className="min-w-0">
+            <div className="font-crest text-xs font-bold uppercase tracking-[0.22em] text-[#ffe08a]">
+              {RACE_EVENTS.length} Ultra-HD 3D Worlds
+            </div>
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[#fffaf0]">
+              Choose Your Racing Event
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-300">
+              Every vivid 3D world features custom racers, unique scenery, authentic sound effects, and matched holiday or non-holiday music.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/12 bg-white/5 text-slate-200 hover:bg-white/12 transition-colors"
-            aria-label="Close events dialog"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-slate-200 hover:border-[#ffe08a]/50 hover:bg-white/15 hover:text-white transition-colors"
+            aria-label="Close event picker"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Category filter tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-white/10 px-5 py-2.5">
-          {(['All', 'Holiday Classic', 'Animal Derby', 'Fantasy & Speed'] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setFilter(cat)}
-              className={`min-h-[38px] shrink-0 rounded-lg px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                filter === cat
-                  ? 'bg-[#9e1b24] text-white'
-                  : 'text-slate-300 hover:bg-white/10'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        {/* Clean Category Bar */}
+        <div className="scroll-clean flex items-center gap-2.5 overflow-x-auto border-b border-white/10 bg-[#0d111a]/85 px-6 py-4 sm:px-8">
+          {CATEGORIES.map((cat) => {
+            const active = category === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={`min-h-[42px] shrink-0 rounded-xl px-4 text-sm font-bold transition-all whitespace-nowrap ${
+                  active
+                    ? 'btn-gold'
+                    : 'border border-white/16 bg-white/7 text-slate-100 hover:border-[#ffe08a]/45 hover:bg-white/14'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="scroll-clean grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2">
-          {visibleEvents.map((ev) => {
-            const active = ev.id === selectedEventId;
+        {/* Spacious Ultra-HD Event Card Grid */}
+        <div className="scroll-clean grid flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 sm:p-8 md:grid-cols-2 lg:grid-cols-3">
+          {visibleEvents.map((ev: RaceEventDef) => {
+            const isSelected = ev.id === selectedEventId;
             return (
               <button
                 key={ev.id}
                 type="button"
                 onClick={() => {
-                  onSelectEvent(ev);
+                  onSelectEvent(ev.id);
                   onClose();
                 }}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border p-4 text-left transition-transform active:scale-[0.985] ${
-                  active
-                    ? 'border-[#f5d27a] ring-1 ring-[#f5d27a]'
-                    : 'border-white/15 hover:border-white/35'
+                className={`group flex h-full flex-col overflow-hidden rounded-2xl border text-left transition-all ${
+                  isSelected
+                    ? 'border-[#ffe08a] bg-[#202434] shadow-[0_0_0_2px_rgba(255,224,138,0.5),0_20px_42px_rgba(0,0,0,0.58)]'
+                    : 'border-white/16 bg-[#171c28] hover:-translate-y-1 hover:border-[#ffe08a]/75 hover:bg-[#1d2333]'
                 }`}
-                style={{ background: ev.cardGradient }}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-black/28">
-                    <EventGlyph id={ev.id} />
-                  </div>
-                  {active && (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#f5d27a] text-[#14171f]">
-                      <Check className="h-4 w-4 stroke-[3]" />
-                    </span>
+                {/* Ultra-HD Rendered 3D Showcase Image */}
+                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/12 bg-[#0d111a]">
+                  <img
+                    src={EVENT_ARTWORK[ev.id]}
+                    alt={`${ev.name} 3D world artwork`}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#171c28]/85 to-transparent" />
+                  {isSelected && (
+                    <div className="absolute right-3 top-3 flex items-center gap-1.5 rounded-lg border border-[#ffe08a]/80 bg-[#121620]/92 px-3 py-1 text-xs font-bold text-[#ffe08a] shadow-lg">
+                      <Check className="h-3.5 w-3.5" />
+                      Active
+                    </div>
                   )}
                 </div>
-                <div className="mt-4">
-                  <div className="text-[11px] font-medium text-white/80">
-                    {ev.category}
+
+                {/* Clear Uncrowded Text & Action Footer */}
+                <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-[0.14em] text-[#ffe08a]">
+                      {ev.category} · {ev.isHoliday ? 'Holiday' : 'Non-Holiday'}
+                    </div>
+                    <h3 className="font-display text-xl font-bold leading-snug text-[#fffaf0]">
+                      {ev.name}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-slate-300">
+                      {ev.description}
+                    </p>
                   </div>
-                  <div className="mt-0.5 font-display text-lg font-bold text-[#fff8ed]">
-                    {ev.name}
+
+                  <div className="flex items-center justify-between border-t border-white/12 pt-3.5 text-sm font-bold">
+                    <span className={isSelected ? 'text-[#ffe08a]' : 'text-white group-hover:text-[#ffe08a]'}>
+                      {isSelected ? 'Selected World' : 'Enter This Track'}
+                    </span>
+                    <ArrowRight className={`h-4 w-4 transition-transform group-hover:translate-x-1 ${isSelected ? 'text-[#ffe08a]' : 'text-slate-300 group-hover:text-[#ffe08a]'}`} />
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-white/85">
-                    {ev.description}
-                  </p>
                 </div>
               </button>
             );
           })}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between gap-4 border-t border-white/10 bg-[#0d111a]/85 px-6 py-4 sm:px-8">
+          <div className="text-sm text-slate-300">
+            Showing <span className="font-mono-tabular font-bold text-[#ffe08a]">{visibleEvents.length}</span> Ultra-HD worlds
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-obsidian min-h-[44px] rounded-xl px-6 text-sm font-bold"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>

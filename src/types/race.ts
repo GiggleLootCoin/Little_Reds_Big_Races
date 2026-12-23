@@ -3,17 +3,21 @@ export type RaceThemeId =
   | 'gingerbread'
   | 'elf'
   | 'donkey'
-  | 'reindeer'
-  | 'unicorn'
-  | 'duck'
-  | 'car'
   | 'santa'
-  | 'tree'
+  | 'sleigh'
+  | 'caroler'
+  | 'turkey'
   | 'gifts'
   | 'candy'
+  | 'reindeer'
+  | 'penguin'
+  | 'tree'
   | 'cake'
   | 'train'
-  | 'market';
+  | 'market'
+  | 'unicorn'
+  | 'duck'
+  | 'car';
 
 export type RacePhase =
   | 'title'
@@ -31,11 +35,18 @@ export type RaceDramaStyle =
   | 'pack-battle'
   | 'front-duel';
 
+export type EventCategory =
+  | 'Holiday Classics'
+  | 'Village & Sweets'
+  | 'Animal Derby'
+  | 'Fantasy & Speed';
+
 export interface RaceEventDef {
   id: RaceThemeId;
   name: string;
   shortName: string;
-  category: 'Holiday Classic' | 'Animal Derby' | 'Fantasy & Speed';
+  category: EventCategory;
+  isHoliday?: boolean;
   tagline: string;
   description: string;
   accentHex: string;
@@ -48,7 +59,7 @@ export interface RaceEventDef {
   cardGradient: string;
   isFeatured?: boolean;
   startCallout: string;
-  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine';
+  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin';
 }
 
 export interface SavedNameList {
@@ -93,8 +104,11 @@ export interface RaceHistoryItem {
 }
 
 export interface AudioSettings {
-  muted: boolean;
+  muted: boolean; // legacy master / SFX mirror
+  sfxMuted?: boolean;
+  musicMuted?: boolean;
   volume: number; // 0..1
+  selectedTrackId?: string;
 }
 
 export interface PersistedState {

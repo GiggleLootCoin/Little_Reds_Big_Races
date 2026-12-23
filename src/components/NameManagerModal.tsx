@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   Check,
-  Edit3,
-  FolderOpen,
+  ClipboardPaste,
   Plus,
   Save,
   Shuffle,
   Trash2,
-  Upload,
+  Users,
   X,
 } from 'lucide-react';
 import { dedupeNames, parseNamesInput, secureShuffle } from '../lib/random';
@@ -19,13 +18,13 @@ interface NameManagerModalProps {
   names: string[];
   onChangeNames: (next: string[]) => void;
   maxParticipants: number;
-  onChangeMaxParticipants: (next: number) => void;
+  onChangeMaxParticipants: (n: number) => void;
   randomSampleFromPool: boolean;
   onChangeRandomSample: (next: boolean) => void;
   avoidDuplicates: boolean;
   onChangeAvoidDuplicates: (next: boolean) => void;
   savedLists: SavedNameList[];
-  onSaveList: (title: string, names: string[]) => void;
+  onSaveList: (title: string, listNames: string[]) => void;
   onDeleteList: (id: string) => void;
   onLoadList: (list: SavedNameList) => void;
   onReshuffleLineup: () => void;
@@ -48,30 +47,25 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
   onLoadList,
   onReshuffleLineup,
 }) => {
-  const [tab, setTab] = useState<'roster' | 'paste' | 'lists'>('roster');
+  const [tab, setTab] = useState<'list' | 'paste' | 'saved'>('list');
   const [singleName, setSingleName] = useState('');
   const [pasteText, setPasteText] = useState('');
-  const [newListTitle, setNewListTitle] = useState('');
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [editingValue, setEditingValue] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [listTitle, setListTitle] = useState('');
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [editingVal, setEditingVal] = useState('');
+  const [statusMsg, setStatusMsg] = useState('');
 
+  const effectiveRacers = Math.min(names.length, maxParticipants);
   const duplicateCount = useMemo(() => {
-    const seen = new Set<string>();
-    let dupes = 0;
-    for (const n of names) {
-      const k = n.toLowerCase();
-      if (seen.has(k)) dupes++;
-      else seen.add(k);
-    }
-    return dupes;
+    const unique = dedupeNames(names);
+    return names.length - unique.length;
   }, [names]);
 
   if (!open) return null;
 
   const flash = (msg: string) => {
-    setFeedback(msg);
-    window.setTimeout(() => setFeedback((prev) => (prev === msg ? null : prev)), 2400);
+    setStatusMsg(msg);
+    window.setTimeout(() => setStatusMsg(''), 2600);
   };
 
   const handleAddSingle = (e: React.FormEvent) => {
@@ -79,314 +73,310 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
     const cleaned = singleName.replace(/\s+/g, ' ').trim().slice(0, 28);
     if (!cleaned) return;
     if (avoidDuplicates && names.some((n) => n.toLowerCase() === cleaned.toLowerCase())) {
-      flash(`"${cleaned}" is already on the list.`);
+      flash(`"${cleaned}" is already in your list.`);
       return;
     }
     onChangeNames([...names, cleaned]);
     setSingleName('');
   };
 
-  const handlePasteImport = (replaceAll: boolean) => {
+  const handleImportPaste = (replaceExisting: boolean) => {
     const parsed = parseNamesInput(pasteText, avoidDuplicates);
     if (parsed.length === 0) {
-      flash('Paste at least one name first.');
+      flash('Enter at least one name first.');
       return;
     }
-    if (replaceAll) {
+    if (replaceExisting) {
       onChangeNames(parsed);
       flash(`Loaded ${parsed.length} names.`);
     } else {
-      const combined = avoidDuplicates ? dedupeNames([...names, ...parsed]) : [...names, ...parsed];
-      const added = combined.length - names.length;
-      onChangeNames(combined);
-      flash(`Added ${added} new ${added === 1 ? 'name' : 'names'}.`);
+      const merged = avoidDuplicates ? dedupeNames([...names, ...parsed]) : [...names, ...parsed];
+      onChangeNames(merged);
+      flash(`Added ${merged.length - names.length} new names.`);
     }
     setPasteText('');
-    setTab('roster');
+    setTab('list');
   };
 
-  const handleSaveCurrent = (e: React.FormEvent) => {
+  const handleRemoveDuplicates = () => {
+    const unique = dedupeNames(names);
+    onChangeNames(unique);
+    flash(`Removed ${names.length - unique.length} duplicates.`);
+  };
+
+  const handleSavePreset = (e: React.FormEvent) => {
     e.preventDefault();
-    if (names.length < 2) {
-      flash('Add at least 2 names before saving a list.');
-      return;
-    }
-    const title = newListTitle.trim() || `Race List (${names.length})`;
+    const title = listTitle.trim() || `My List (${names.length})`;
+    if (names.length === 0) return;
     onSaveList(title, names);
-    setNewListTitle('');
+    setListTitle('');
     flash(`Saved "${title}".`);
   };
 
-  const commitEdit = () => {
-    if (editingIndex === null) return;
-    const clean = editingValue.replace(/\s+/g, ' ').trim().slice(0, 28);
-    if (clean) {
-      const next = names.slice();
-      next[editingIndex] = clean;
-      onChangeNames(next);
+  const commitEdit = (idx: number) => {
+    const cleaned = editingVal.replace(/\s+/g, ' ').trim().slice(0, 28);
+    if (cleaned) {
+      const copy = names.slice();
+      copy[idx] = cleaned;
+      onChangeNames(avoidDuplicates ? dedupeNames(copy) : copy);
     }
-    setEditingIndex(null);
-    setEditingValue('');
+    setEditingIdx(null);
   };
-
-  const activeRaceCount = Math.min(names.length, maxParticipants);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/68 p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-4 sm:p-6 safe-top safe-bottom"
       role="dialog"
       aria-modal="true"
-      aria-label="Manage racers"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      aria-label="Manage Racers"
+      onClick={onClose}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-white/15 bg-[#161b24] text-[#f8f5ef] shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
-          <div>
-            <h2 className="font-display text-xl font-bold text-[#fff8ed]">Racers &amp; Saved Lists</h2>
-            <p className="mt-0.5 text-xs text-slate-300 font-mono-tabular">
-              {names.length} saved · {activeRaceCount} racing (up to 30 free)
+      <div
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#f5d27a]/45 bg-[#121620] text-[#fbf7ee] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Spacious Header */}
+        <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#241319] via-[#191c28] to-[#121620] px-6 py-5 sm:px-8 sm:py-6">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 font-crest text-xs font-bold uppercase tracking-[0.2em] text-[#ffe08a]">
+              <Users className="h-4 w-4" />
+              Up to 100 Racers Free
+            </div>
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[#fffaf0]">
+              Racer Roster
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-300 font-mono-tabular">
+              {names.length} saved · {effectiveRacers} racing on track right now
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/12 bg-white/5 text-slate-200 hover:bg-white/12 transition-colors"
-            aria-label="Close racers dialog"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-slate-200 hover:border-[#ffe08a]/50 hover:bg-white/15 hover:text-white transition-colors"
+            aria-label="Close roster menu"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Participant settings bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#11151d] px-5 py-3">
-          <label className="flex items-center gap-3 text-sm text-slate-200">
-            <span className="whitespace-nowrap">Max racers</span>
-            <input
-              type="range"
-              min={2}
-              max={30}
-              value={maxParticipants}
-              onChange={(e) => onChangeMaxParticipants(Number(e.target.value))}
-              className="h-2 w-28 sm:w-36 accent-[#c82d38] cursor-pointer"
-            />
-            <span className="font-mono-tabular font-bold text-[#f5d27a] w-6 text-right">{maxParticipants}</span>
-          </label>
+        {/* Spacious Race Size & Options Panel */}
+        <div className="border-b border-white/10 bg-[#0d111a]/80 px-6 py-5 sm:px-8 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <label htmlFor="max-racers-slider" className="text-sm font-semibold text-slate-100 whitespace-nowrap">
+              Racers per heat (2 to 100)
+            </label>
+            <div className="flex flex-1 items-center gap-4 sm:max-w-[340px]">
+              <input
+                id="max-racers-slider"
+                type="range"
+                min={2}
+                max={100}
+                value={maxParticipants}
+                onChange={(e) => onChangeMaxParticipants(Number(e.target.value))}
+                className="h-2 w-full cursor-pointer accent-[#f5cb5c]"
+              />
+              <span className="font-mono-tabular w-10 text-right text-base font-bold text-[#ffe08a]">
+                {maxParticipants}
+              </span>
+            </div>
+          </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
-            <label className="flex items-center gap-2 cursor-pointer select-none min-h-[32px]">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-200">
+            <label className="flex cursor-pointer items-center gap-2.5">
               <input
                 type="checkbox"
                 checked={randomSampleFromPool}
                 onChange={(e) => onChangeRandomSample(e.target.checked)}
-                className="h-4 w-4 accent-[#c82d38]"
+                className="h-4 w-4 rounded accent-[#f5cb5c]"
               />
-              <span>Random pick if &gt; {maxParticipants}</span>
+              <span>Fairly sample from full list when over {maxParticipants} names</span>
             </label>
-            <label className="flex items-center gap-2 cursor-pointer select-none min-h-[32px]">
+            <label className="flex cursor-pointer items-center gap-2.5">
               <input
                 type="checkbox"
                 checked={avoidDuplicates}
                 onChange={(e) => onChangeAvoidDuplicates(e.target.checked)}
-                className="h-4 w-4 accent-[#c82d38]"
+                className="h-4 w-4 rounded accent-[#f5cb5c]"
               />
-              <span>Avoid duplicates</span>
+              <span>Prevent duplicate names</span>
             </label>
           </div>
         </div>
 
-        {/* Segmented tabs */}
-        <div className="flex items-center gap-1 border-b border-white/10 px-5 py-2 bg-[#161b24]">
-          <button
-            type="button"
-            onClick={() => setTab('roster')}
-            className={`min-h-[40px] rounded-lg px-3.5 text-sm font-medium transition-colors whitespace-nowrap ${
-              tab === 'roster' ? 'bg-[#9e1b24] text-white' : 'text-slate-300 hover:bg-white/8'
-            }`}
-          >
-            Names ({names.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('paste')}
-            className={`min-h-[40px] rounded-lg px-3.5 text-sm font-medium transition-colors whitespace-nowrap ${
-              tab === 'paste' ? 'bg-[#9e1b24] text-white' : 'text-slate-300 hover:bg-white/8'
-            }`}
-          >
-            Paste Many
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('lists')}
-            className={`min-h-[40px] rounded-lg px-3.5 text-sm font-medium transition-colors whitespace-nowrap ${
-              tab === 'lists' ? 'bg-[#9e1b24] text-white' : 'text-slate-300 hover:bg-white/8'
-            }`}
-          >
-            Saved Lists ({savedLists.length})
-          </button>
+        {/* Clean Tabs */}
+        <div className="flex items-center gap-2 border-b border-white/10 bg-[#121620] px-6 py-3 sm:px-8">
+          {(
+            [
+              { id: 'list', label: `Names (${names.length})` },
+              { id: 'paste', label: 'Paste Many' },
+              { id: 'saved', label: `Saved Lists (${savedLists.length})` },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`min-h-[42px] rounded-xl px-4 text-sm font-semibold transition-all whitespace-nowrap ${
+                tab === t.id
+                  ? 'btn-gold'
+                  : 'border border-white/12 bg-white/5 text-slate-200 hover:border-[#ffe08a]/40 hover:bg-white/10'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        {feedback && (
-          <div className="bg-[#1e3529] border-b border-[#2e6b4a] px-5 py-2 text-xs text-[#c7f2d9]">
-            {feedback}
-          </div>
-        )}
+        {/* Tab Content */}
+        <div className="scroll-clean flex-1 overflow-y-auto px-6 py-6 sm:px-8">
+          {statusMsg && (
+            <div className="mb-5 rounded-xl border border-[#f5d27a]/45 bg-[#2a2314] px-4 py-3 text-sm font-medium text-[#ffe699]">
+              {statusMsg}
+            </div>
+          )}
 
-        {/* Content body */}
-        <div className="scroll-clean flex-1 overflow-y-auto px-5 py-4">
-          {tab === 'roster' && (
-            <div className="space-y-4">
-              <form onSubmit={handleAddSingle} className="flex gap-2">
+          {tab === 'list' && (
+            <div className="space-y-5">
+              {/* Add single name */}
+              <form onSubmit={handleAddSingle} className="flex gap-3">
                 <input
                   type="text"
                   value={singleName}
                   onChange={(e) => setSingleName(e.target.value)}
-                  placeholder="Enter a racer name..."
+                  placeholder="Type a racer name and press Enter..."
                   maxLength={28}
-                  className="min-h-[44px] flex-1 rounded-lg border border-white/15 bg-[#0f131a] px-3.5 text-sm text-white placeholder-slate-400 focus:border-[#f5d27a] focus:outline-none"
+                  className="min-h-[48px] flex-1 rounded-xl border border-white/18 bg-[#0b0f17] px-4 text-sm text-white placeholder:text-slate-400 focus:border-[#ffe08a] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#9e1b24] px-4 text-sm font-semibold text-white hover:bg-[#b5232d] transition-colors whitespace-nowrap"
+                  className="btn-championship flex min-h-[48px] shrink-0 items-center gap-2 rounded-xl px-5 text-sm font-bold whitespace-nowrap"
                 >
                   <Plus className="h-4 w-4" />
-                  Add
+                  <span>Add Name</span>
                 </button>
               </form>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChangeNames(secureShuffle(names));
-                    onReshuffleLineup();
-                    flash('Lanes shuffled randomly.');
-                  }}
-                  className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/5 px-3 text-xs font-medium text-slate-100 hover:bg-white/12 transition-colors whitespace-nowrap"
-                >
-                  <Shuffle className="h-3.5 w-3.5" />
-                  Shuffle Order
-                </button>
-                {duplicateCount > 0 && (
+              {/* Quick actions */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => {
-                      const next = dedupeNames(names);
-                      onChangeNames(next);
-                      flash(`Removed ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}.`);
+                      onChangeNames(secureShuffle(names));
+                      onReshuffleLineup();
+                      flash('Shuffled lane order!');
                     }}
-                    className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/15 px-3 text-xs font-medium text-amber-200 hover:bg-amber-500/25 transition-colors whitespace-nowrap"
+                    className="btn-obsidian flex min-h-[40px] items-center gap-2 rounded-xl px-4 text-xs font-semibold whitespace-nowrap"
                   >
-                    Remove Duplicates ({duplicateCount})
+                    <Shuffle className="h-3.5 w-3.5 text-[#ffe08a]" />
+                    Shuffle Order
+                  </button>
+                  {duplicateCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveDuplicates}
+                      className="flex min-h-[40px] items-center gap-2 rounded-xl border border-amber-400/45 bg-amber-950/50 px-4 text-xs font-semibold text-amber-100 hover:bg-amber-900/60 transition-colors whitespace-nowrap"
+                    >
+                      Remove {duplicateCount} Duplicates
+                    </button>
+                  )}
+                </div>
+
+                {names.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeNames([])}
+                    className="min-h-[40px] rounded-xl px-3 text-xs font-semibold text-rose-300 hover:bg-rose-950/40 hover:text-rose-200 transition-colors"
+                  >
+                    Clear All
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChangeNames([]);
-                    flash('List cleared.');
-                  }}
-                  className="ml-auto flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/5 px-3 text-xs font-medium text-rose-200 hover:bg-rose-500/20 transition-colors whitespace-nowrap"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Clear All
-                </button>
               </div>
 
+              {/* Spacious Names List */}
               {names.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-white/15 py-10 text-center text-sm text-slate-400">
-                  No racers yet. Add names above, paste a list, or load a saved list.
+                <div className="rounded-2xl border border-dashed border-white/18 py-12 text-center text-sm text-slate-300">
+                  No racers yet — add names above or paste up to 100 names in the Paste Many tab.
                 </div>
               ) : (
-                <ul className="divide-y divide-white/8 rounded-xl border border-white/10 bg-[#11151d]">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {names.map((name, idx) => (
-                    <li key={`${idx}-${name}`} className="flex items-center gap-3 px-3.5 py-2">
-                      <span className="w-7 text-right font-mono-tabular text-xs text-slate-400">
-                        {idx + 1}.
-                      </span>
-                      {editingIndex === idx ? (
-                        <input
-                          type="text"
-                          value={editingValue}
-                          autoFocus
-                          maxLength={28}
-                          onChange={(e) => setEditingValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') commitEdit();
-                            if (e.key === 'Escape') setEditingIndex(null);
-                          }}
-                          className="min-h-[38px] flex-1 rounded-md border border-[#f5d27a] bg-[#0b0e14] px-2.5 text-sm text-white focus:outline-none"
-                        />
-                      ) : (
-                        <span className="flex-1 truncate text-sm font-medium text-[#f8f5ef]">
-                          {name}
+                    <div
+                      key={`${name}-${idx}`}
+                      className="flex min-h-[48px] items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#171c28] px-3.5 py-2 hover:border-white/25 transition-colors"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span className="font-mono-tabular w-7 shrink-0 text-right text-xs font-bold text-[#ffe08a]">
+                          {idx + 1}.
                         </span>
-                      )}
-
-                      {editingIndex === idx ? (
-                        <button
-                          type="button"
-                          onClick={commitEdit}
-                          className="flex h-9 w-9 items-center justify-center rounded-md bg-emerald-600/80 text-white hover:bg-emerald-600"
-                          aria-label="Save name edit"
-                        >
-                          <Check className="h-4 w-4" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingIndex(idx);
-                            setEditingValue(name);
-                          }}
-                          className="flex h-9 w-9 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white"
-                          aria-label={`Edit ${name}`}
-                        >
-                          <Edit3 className="h-4 w-4" />
-                        </button>
-                      )}
+                        {editingIdx === idx ? (
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editingVal}
+                            onChange={(e) => setEditingVal(e.target.value)}
+                            onBlur={() => commitEdit(idx)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') commitEdit(idx);
+                              if (e.key === 'Escape') setEditingIdx(null);
+                            }}
+                            maxLength={28}
+                            className="w-full rounded-lg border border-[#ffe08a]/65 bg-[#0b0f17] px-2.5 py-1 text-sm text-white focus:outline-none"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingIdx(idx);
+                              setEditingVal(name);
+                            }}
+                            className="min-w-0 flex-1 truncate text-left text-sm font-medium text-[#fffaf0] hover:text-[#ffe08a]"
+                            title="Click to rename"
+                          >
+                            {name}
+                          </button>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => onChangeNames(names.filter((_, i) => i !== idx))}
-                        className="flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-rose-500/20 hover:text-rose-200"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300 transition-colors"
                         aria-label={`Remove ${name}`}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <X className="h-4 w-4" />
                       </button>
-                    </li>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
             </div>
           )}
 
           {tab === 'paste' && (
-            <div className="space-y-4">
-              <p className="text-sm text-slate-300">
-                Paste names separated by new lines, commas, or tabs. Works directly from notes, chat lists, or spreadsheets.
+            <div className="space-y-5">
+              <p className="text-sm leading-relaxed text-slate-300">
+                Paste up to 100 names separated by new lines, commas, semicolons, or tabs.
               </p>
               <textarea
-                rows={8}
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
-                placeholder={'Maya\nLeo\nClara\nNoah\nZoe'}
-                className="w-full rounded-xl border border-white/15 bg-[#0f131a] p-3.5 text-sm text-white placeholder-slate-500 focus:border-[#f5d27a] focus:outline-none"
+                rows={9}
+                placeholder={'Alex\nMaya\nJordan\nSam\nRiley\nTaylor\nPiper\nNoah'}
+                className="scroll-clean w-full rounded-2xl border border-white/18 bg-[#0b0f17] p-4 text-sm leading-relaxed text-white placeholder:text-slate-500 focus:border-[#ffe08a] focus:outline-none"
               />
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
-                  onClick={() => handlePasteImport(false)}
-                  className="flex min-h-[44px] items-center gap-2 rounded-lg bg-[#9e1b24] px-4 text-sm font-semibold text-white hover:bg-[#b5232d] transition-colors"
+                  onClick={() => handleImportPaste(false)}
+                  className="btn-championship flex min-h-[48px] items-center gap-2 rounded-xl px-5 text-sm font-bold whitespace-nowrap"
                 >
-                  <Upload className="h-4 w-4" />
-                  Add to Current List
+                  <ClipboardPaste className="h-4 w-4" />
+                  Append to List
                 </button>
                 <button
                   type="button"
-                  onClick={() => handlePasteImport(true)}
-                  className="flex min-h-[44px] items-center gap-2 rounded-lg border border-white/15 bg-white/8 px-4 text-sm font-medium text-white hover:bg-white/15 transition-colors"
+                  onClick={() => handleImportPaste(true)}
+                  className="btn-obsidian flex min-h-[48px] items-center gap-2 rounded-xl px-5 text-sm font-semibold whitespace-nowrap"
                 >
                   Replace Current List
                 </button>
@@ -394,58 +384,57 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
             </div>
           )}
 
-          {tab === 'lists' && (
-            <div className="space-y-5">
-              <form onSubmit={handleSaveCurrent} className="flex flex-col sm:flex-row gap-2">
+          {tab === 'saved' && (
+            <div className="space-y-6">
+              <form onSubmit={handleSavePreset} className="flex flex-col gap-3 sm:flex-row">
                 <input
                   type="text"
-                  value={newListTitle}
-                  onChange={(e) => setNewListTitle(e.target.value)}
-                  placeholder="Name this list (e.g. Friday Stream)"
-                  maxLength={36}
-                  className="min-h-[44px] flex-1 rounded-lg border border-white/15 bg-[#0f131a] px-3.5 text-sm text-white placeholder-slate-400 focus:border-[#f5d27a] focus:outline-none"
+                  value={listTitle}
+                  onChange={(e) => setListTitle(e.target.value)}
+                  placeholder="Name this saved list (e.g. Homeroom 4B)..."
+                  maxLength={32}
+                  className="min-h-[48px] flex-1 rounded-xl border border-white/18 bg-[#0b0f17] px-4 text-sm text-white placeholder:text-slate-400 focus:border-[#ffe08a] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#9e1b24] px-4 text-sm font-semibold text-white hover:bg-[#b5232d] transition-colors whitespace-nowrap"
+                  className="btn-gold flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold whitespace-nowrap"
                 >
                   <Save className="h-4 w-4" />
-                  Save Current ({names.length})
+                  Save Current List
                 </button>
               </form>
 
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {savedLists.map((list) => (
                   <div
                     key={list.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#11151d] px-4 py-3"
+                    className="flex flex-col gap-3 rounded-2xl border border-white/12 bg-[#171c28] p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-[#fff8ed]">{list.title}</div>
-                      <div className="text-xs text-slate-400 font-mono-tabular">
-                        {list.names.length} names
-                      </div>
+                      <h3 className="font-display text-lg font-bold text-[#fffaf0]">
+                        {list.title}
+                      </h3>
+                      <p className="text-xs text-slate-300 font-mono-tabular">
+                        {list.names.length} racers saved
+                      </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex shrink-0 items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => {
                           onLoadList(list);
                           flash(`Loaded "${list.title}".`);
-                          setTab('roster');
+                          setTab('list');
                         }}
-                        className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-3 text-xs font-medium text-white hover:bg-white/15 transition-colors"
+                        className="btn-obsidian flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap"
                       >
-                        <FolderOpen className="h-3.5 w-3.5" />
-                        Load
+                        <Check className="h-3.5 w-3.5 text-[#ffe08a]" />
+                        Load List
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          onDeleteList(list.id);
-                          flash(`Deleted "${list.title}".`);
-                        }}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/20 hover:text-rose-200"
+                        onClick={() => onDeleteList(list.id)}
+                        className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-white/12 bg-white/5 text-slate-400 hover:border-rose-400/50 hover:bg-rose-950/40 hover:text-rose-300 transition-colors"
                         aria-label={`Delete ${list.title}`}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -459,14 +448,14 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-[#11151d] px-5 py-3.5">
-          <div className="text-xs text-slate-400">
-            Stored locally on this device. No account needed.
+        <div className="flex items-center justify-between gap-4 border-t border-white/10 bg-[#0d111a]/80 px-6 py-4 sm:px-8">
+          <div className="text-xs sm:text-sm text-slate-300">
+            Changes save automatically on this device.
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-lg bg-[#f5d27a] px-5 text-sm font-bold text-[#14171f] hover:bg-[#ffe094] transition-colors whitespace-nowrap"
+            className="btn-gold min-h-[44px] rounded-xl px-6 text-sm font-bold whitespace-nowrap"
           >
             Done
           </button>

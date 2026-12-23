@@ -1,20 +1,25 @@
 import type { RaceEventDef } from '../types/race';
 
 /**
- * Zero-dependency Web Audio procedural sound engine.
- * Synthesizes countdown ticks, themed start cues, rhythmic atmosphere,
- * finish buzzer/bells, and victory fanfare without any external audio files.
+ * Rich Web Audio procedural soundscape & SFX engine for Little Red's Big Races.
+ * Synthesizes distinct world-authentic ambient beds (flowing river & duck quacks,
+ * layered sleigh bells & winter wind, warm brass chimes, multi-harmonic race engines,
+ * hoofbeats, turkey gobbles, sparkling chimes), countdown horns, cheering crowds,
+ * and celebratory victory fanfare — zero external audio dependencies.
  */
 class RaceAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private muted = false;
-  private volume = 0.72;
+  private volume = 0.78;
   private noiseBuffer: AudioBuffer | null = null;
+  private pinkNoiseBuffer: AudioBuffer | null = null;
   private pulseInterval = 0;
+  private bedSource: AudioBufferSourceNode | null = null;
+  private bedGain: GainNode | null = null;
 
-  private ensureContext(): AudioContext | null {
-    if (this.muted) return null;
+  private ensureContext(ignoreMute = false): AudioContext | null {
+    if (this.muted && !ignoreMute) return null;
     if (typeof window === 'undefined') return null;
 
     if (!this.ctx) {
@@ -22,9 +27,9 @@ class RaceAudioEngine {
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.volume;
+      this.masterGain.gain.value = this.muted ? 0 : this.volume;
       this.masterGain.connect(this.ctx.destination);
-      this.createNoiseBuffer();
+      this.createNoiseBuffers();
     }
 
     if (this.ctx.state === 'suspended') {
@@ -33,23 +38,40 @@ class RaceAudioEngine {
     return this.ctx;
   }
 
-  private createNoiseBuffer(): void {
+  private createNoiseBuffers(): void {
     if (!this.ctx) return;
-    const sampleRate = this.ctx.sampleRate;
-    const length = sampleRate * 1.2;
-    const buffer = this.ctx.createBuffer(1, length, sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) {
-      data[i] = Math.random() * 2 - 1;
+    const rate = this.ctx.sampleRate;
+    const len = rate * 2;
+
+    // White noise buffer
+    const white = this.ctx.createBuffer(1, len, rate);
+    const wd = white.getChannelData(0);
+    for (let i = 0; i < len; i++) wd[i] = Math.random() * 2 - 1;
+    this.noiseBuffer = white;
+
+    // Warm pink-ish noise buffer for realistic water, wind, fireplace, and crowd beds
+    const pink = this.ctx.createBuffer(1, len, rate);
+    const pd = pink.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + w * 0.0555179;
+      b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.96900 * b2 + w * 0.1538520;
+      b3 = 0.86650 * b3 + w * 0.3104856;
+      b4 = 0.55000 * b4 + w * 0.5329522;
+      b5 = -0.7616 * b5 - w * 0.0168980;
+      pd[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.08;
+      b6 = w * 0.115926;
     }
-    this.noiseBuffer = buffer;
+    this.pinkNoiseBuffer = pink;
   }
 
   public setSettings(muted: boolean, volume: number): void {
     this.muted = muted;
     this.volume = Math.max(0, Math.min(1, volume));
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.03);
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.04);
     }
     if (this.muted) {
       this.stopAtmosphere();
@@ -61,6 +83,171 @@ class RaceAudioEngine {
     this.ensureContext();
   }
 
+  private playDuckQuack(now: number, pitch = 1, gainPeak = 0.12): void {
+    if (!this.ctx || !this.masterGain) return;
+    const osc = this.ctx.createOscillator();
+    const form = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(340 * pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(245 * pitch, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(195 * pitch, now + 0.22);
+
+    form.type = 'bandpass';
+    form.frequency.setValueAtTime(1350 * pitch, now);
+    form.frequency.exponentialRampToValueAtTime(920 * pitch, now + 0.18);
+    form.Q.value = 3.2;
+
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(gainPeak, now + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+
+    osc.connect(form);
+    form.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
+  private playTurkeyGobble(now: number, gainPeak = 0.1): void {
+    if (!this.ctx || !this.masterGain) return;
+    for (let j = 0; j < 4; j++) {
+      const st = now + j * 0.055;
+      const osc = this.ctx.createOscillator();
+      const bp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(490 - j * 38, st);
+      osc.frequency.exponentialRampToValueAtTime(290, st + 0.052);
+      bp.type = 'bandpass';
+      bp.frequency.value = 1150;
+      bp.Q.value = 2.6;
+      g.gain.setValueAtTime(0.001, st);
+      g.gain.linearRampToValueAtTime(gainPeak, st + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.055);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(this.masterGain);
+      osc.start(st);
+      osc.stop(st + 0.06);
+    }
+  }
+
+  private playPenguinChirp(now: number, pitch = 1, gainPeak = 0.095): void {
+    if (!this.ctx || !this.masterGain) return;
+    // Cheerful two-note Antarctic penguin call
+    const notes = [880 * pitch, 1180 * pitch];
+    notes.forEach((hz, idx) => {
+      const t = now + idx * 0.085;
+      const osc = this.ctx!.createOscillator();
+      const bp = this.ctx!.createBiquadFilter();
+      const g = this.ctx!.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(hz, t);
+      osc.frequency.exponentialRampToValueAtTime(hz * (idx === 0 ? 1.18 : 0.86), t + 0.09);
+      bp.type = 'bandpass';
+      bp.frequency.value = hz * 1.4;
+      bp.Q.value = 3.6;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(gainPeak, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(this.masterGain!);
+      osc.start(t);
+      osc.stop(t + 0.11);
+    });
+  }
+
+  private playDonkeyBray(now: number, gainPeak = 0.08): void {
+    if (!this.ctx || !this.masterGain) return;
+    // Realistic cheerful hee-haw motif
+    const osc = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
+    osc.frequency.setValueAtTime(270, now + 0.15);
+    osc.frequency.exponentialRampToValueAtTime(215, now + 0.34);
+    bp.type = 'bandpass';
+    bp.frequency.value = 1200;
+    bp.Q.value = 2.4;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(gainPeak, now + 0.02);
+    g.gain.setValueAtTime(gainPeak * 0.45, now + 0.14);
+    g.gain.linearRampToValueAtTime(gainPeak * 0.9, now + 0.17);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    osc.connect(bp);
+    bp.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.38);
+  }
+
+  private playEngineRev(now: number, gainPeak = 0.11, duration = 0.45): void {
+    if (!this.ctx || !this.masterGain) return;
+    for (const det of [-8, 0, 7]) {
+      const osc = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(92, now);
+      osc.frequency.exponentialRampToValueAtTime(235, now + duration * 0.6);
+      osc.frequency.exponentialRampToValueAtTime(140, now + duration);
+      osc.detune.value = det;
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(420, now);
+      lp.frequency.exponentialRampToValueAtTime(1450, now + duration * 0.5);
+
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(gainPeak / 3, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.05);
+    }
+  }
+
+  private playSleighBellBurst(now: number, gainPeak = 0.11): void {
+    if (!this.ctx || !this.masterGain) return;
+    const bellFreqs = [2349, 2637, 3136, 3520, 4186];
+    bellFreqs.forEach((hz, i) => {
+      const t = now + i * 0.014;
+      const osc = this.ctx!.createOscillator();
+      const g = this.ctx!.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(hz, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(gainPeak * 0.35, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(g);
+      g.connect(this.masterGain!);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    });
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 6800;
+      bp.Q.value = 2.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gainPeak * 0.55, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.masterGain);
+      src.start(now);
+      src.stop(now + 0.2);
+    }
+  }
+
   public playClick(): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
@@ -68,42 +255,40 @@ class RaceAudioEngine {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(280, now + 0.045);
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
     osc.connect(gain);
     gain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.055);
+    osc.stop(now + 0.06);
   }
 
   public playCountdownBeep(step: number): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
     const now = ctx.currentTime;
-    const freq = step === 3 ? 440 : step === 2 ? 523.25 : 659.25;
+    const freq = step === 3 ? 440 : step === 2 ? 554.37 : 659.25;
 
-    const osc = ctx.createOscillator();
-    const sub = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    sub.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    sub.frequency.setValueAtTime(freq * 0.5, now);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.24, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-
-    osc.connect(gain);
-    sub.connect(gain);
-    gain.connect(this.masterGain);
-
-    osc.start(now);
-    sub.start(now);
-    osc.stop(now + 0.38);
-    sub.stop(now + 0.38);
+    // Warm layered brass/chime countdown tone
+    for (const [type, mul, vol] of [
+      ['triangle', 1, 0.22],
+      ['sine', 0.5, 0.14],
+      ['sine', 2, 0.06],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq * mul, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.4);
+    }
   }
 
   public playStartSignal(profile: RaceEventDef['soundProfile']): void {
@@ -111,141 +296,201 @@ class RaceAudioEngine {
     if (!ctx || !this.masterGain) return;
     const now = ctx.currentTime;
 
-    // Bright brass/whistle starter chord
+    // Bright fanfare chord
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((f, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = profile === 'engine' ? 'sawtooth' : 'triangle';
-      const start = now + idx * 0.025;
-      osc.frequency.setValueAtTime(profile === 'engine' ? f * 0.5 : f, start);
-      if (profile === 'engine') {
-        osc.frequency.exponentialRampToValueAtTime(f, start + 0.28);
-      }
-
+      const start = now + idx * 0.022;
+      osc.frequency.setValueAtTime(f, start);
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = profile === 'engine' ? 1400 : 3200;
-
+      filter.frequency.value = profile === 'engine' ? 1600 : 3800;
       gain.gain.setValueAtTime(0.001, start);
       gain.gain.linearRampToValueAtTime(0.14, start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, start + 0.65);
-
       osc.connect(filter);
       filter.connect(gain);
       gain.connect(this.masterGain!);
       osc.start(start);
-      osc.stop(start + 0.7);
+      osc.stop(start + 0.72);
     });
 
-    // Subtle crowd burst / themed texture
-    if (this.noiseBuffer) {
+    // World-authentic launch cue!
+    if (profile === 'splash') {
+      this.playDuckQuack(now + 0.05, 1.15, 0.14);
+      this.playDuckQuack(now + 0.22, 0.92, 0.11);
+    } else if (profile === 'turkey') {
+      this.playTurkeyGobble(now + 0.04, 0.11);
+    } else if (profile === 'penguin') {
+      this.playPenguinChirp(now + 0.04, 1.05, 0.12);
+      this.playPenguinChirp(now + 0.2, 0.88, 0.09);
+    } else if (profile === 'hoof') {
+      this.playDonkeyBray(now + 0.04, 0.09);
+    } else if (profile === 'engine') {
+      this.playEngineRev(now, 0.16, 0.55);
+    } else if (profile === 'sleigh' || profile === 'bells') {
+      this.playSleighBellBurst(now, 0.13);
+    }
+
+    // Crowd cheer burst
+    if (this.pinkNoiseBuffer) {
       const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
+      src.buffer = this.pinkNoiseBuffer;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.value =
-        profile === 'sleigh' || profile === 'bells' ? 4200
-        : profile === 'splash' ? 1600
-        : profile === 'engine' ? 650
-        : 1200;
-      filter.Q.value = profile === 'sleigh' || profile === 'bells' ? 2.5 : 1.1;
-
+      filter.frequency.value = profile === 'splash' ? 1400 : 1050;
+      filter.Q.value = 0.75;
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(profile === 'sleigh' ? 0.14 : 0.1, now + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-
+      gain.gain.linearRampToValueAtTime(0.26, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
       src.connect(filter);
       filter.connect(gain);
       gain.connect(this.masterGain);
       src.start(now);
-      src.stop(now + 0.6);
+      src.stop(now + 1.0);
     }
   }
 
+  /**
+   * Starts a continuous, world-matched ambient bed (flowing river, winter breeze,
+   * roaring grandstands, etc.) plus lively periodic character sounds during the race.
+   */
   public startAtmosphere(profile: RaceEventDef['soundProfile']): void {
     this.stopAtmosphere();
-    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
 
+    // 1. Continuous soft ambient background bed using looped pink noise
+    if (this.pinkNoiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.pinkNoiseBuffer;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      if (profile === 'splash') {
+        filter.type = 'bandpass';
+        filter.frequency.value = 680;
+        filter.Q.value = 0.6;
+      } else if (profile === 'engine') {
+        filter.type = 'lowpass';
+        filter.frequency.value = 340;
+      } else if (profile === 'sleigh' || profile === 'bells') {
+        filter.type = 'bandpass';
+        filter.frequency.value = 520;
+        filter.Q.value = 0.45;
+      } else {
+        filter.type = 'lowpass';
+        filter.frequency.value = 460;
+      }
+      const bedGain = ctx.createGain();
+      bedGain.gain.setValueAtTime(0.001, ctx.currentTime);
+      bedGain.gain.linearRampToValueAtTime(profile === 'splash' ? 0.24 : profile === 'engine' ? 0.22 : 0.14, ctx.currentTime + 0.45);
+      src.connect(filter);
+      filter.connect(bedGain);
+      bedGain.connect(this.masterGain);
+      src.start();
+      this.bedSource = src;
+      this.bedGain = bedGain;
+    }
+
+    // 2. Dynamic rhythmic character & environmental SFX
     let tick = 0;
     this.pulseInterval = window.setInterval(() => {
       if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.masterGain) return;
       const now = this.ctx.currentTime;
       tick++;
 
-      // Gentle rhythmic motion accent so it stays lively without getting annoying
-      if (profile === 'sleigh' || profile === 'bells') {
+      if (profile === 'splash') {
+        // Gentle splash bursts + playful duck quacks
         if (this.noiseBuffer) {
           const src = this.ctx.createBufferSource();
           src.buffer = this.noiseBuffer;
-          const hp = this.ctx.createBiquadFilter();
-          hp.type = 'highpass';
-          hp.frequency.value = 5200;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 1150 + Math.random() * 650;
+          bp.Q.value = 1.6;
           const g = this.ctx.createGain();
-          g.gain.setValueAtTime(0.018, now);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-          src.connect(hp);
-          hp.connect(g);
+          g.gain.setValueAtTime(0.032, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          src.connect(bp);
+          bp.connect(g);
           g.connect(this.masterGain);
           src.start(now);
-          src.stop(now + 0.09);
+          src.stop(now + 0.18);
+        }
+        if (tick % 5 === 1 || tick % 8 === 0) {
+          this.playDuckQuack(now, 0.88 + Math.random() * 0.36, 0.085);
+        }
+      } else if (profile === 'sleigh' || profile === 'bells') {
+        if (tick % 2 === 0) this.playSleighBellBurst(now, 0.068);
+      } else if (profile === 'penguin') {
+        if (tick % 5 === 1 || tick % 9 === 0) {
+          this.playPenguinChirp(now, 0.9 + Math.random() * 0.35, 0.08);
+        }
+        if (tick % 2 === 0 && this.noiseBuffer) {
+          // Crisp ice-skate / belly-slide swoosh
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 2800 + Math.random() * 900;
+          bp.Q.value = 1.9;
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.025, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(this.masterGain);
+          src.start(now);
+          src.stop(now + 0.16);
         }
       } else if (profile === 'hoof') {
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(tick % 2 === 0 ? 150 : 125, now);
-        osc.frequency.exponentialRampToValueAtTime(65, now + 0.055);
-        g.gain.setValueAtTime(0.045, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(tick % 2 === 0 ? 185 : 145, now);
+        osc.frequency.exponentialRampToValueAtTime(68, now + 0.055);
+        g.gain.setValueAtTime(0.085, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
         osc.connect(g);
         g.connect(this.masterGain);
         osc.start(now);
-        osc.stop(now + 0.065);
+        osc.stop(now + 0.07);
+        if (tick % 10 === 4) {
+          this.playDonkeyBray(now, 0.065);
+        }
       } else if (profile === 'engine') {
+        this.playEngineRev(now, 0.065, 0.24);
+      } else if (profile === 'turkey') {
+        if (tick % 4 === 0) this.playTurkeyGobble(now, 0.08);
+      } else if (profile === 'chime' || profile === 'sparkle') {
+        const notes = [659.25, 783.99, 987.77, 1174.66, 1318.51];
         const osc = this.ctx.createOscillator();
-        const lp = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(75 + (tick % 4) * 6, now);
-        lp.type = 'lowpass';
-        lp.frequency.value = 260;
-        g.gain.setValueAtTime(0.032, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-        osc.connect(lp);
-        lp.connect(g);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[tick % notes.length], now);
+        g.gain.setValueAtTime(0.04, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.connect(g);
         g.connect(this.masterGain);
         osc.start(now);
-        osc.stop(now + 0.17);
-      } else if (profile === 'splash' && this.noiseBuffer) {
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuffer;
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = 1100 + (tick % 3) * 200;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.015, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-        src.connect(bp);
-        bp.connect(g);
-        g.connect(this.masterGain);
-        src.start(now);
-        src.stop(now + 0.12);
+        osc.stop(now + 0.45);
       } else {
-        // Light wooden pulse for bakery/sparkle
+        // Light jolly bakery woodblock + tiny bell shimmer
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(tick % 2 === 0 ? 330 : 293.66, now);
-        g.gain.setValueAtTime(0.016, now);
+        osc.frequency.setValueAtTime(tick % 2 === 0 ? 440 : 349.23, now);
+        g.gain.setValueAtTime(0.032, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
         osc.connect(g);
         g.connect(this.masterGain);
         osc.start(now);
         osc.stop(now + 0.1);
       }
-    }, 360);
+    }, 340);
   }
 
   public stopAtmosphere(): void {
@@ -253,6 +498,26 @@ class RaceAudioEngine {
       window.clearInterval(this.pulseInterval);
       this.pulseInterval = 0;
     }
+    if (this.bedGain && this.ctx) {
+      try {
+        this.bedGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.12);
+      } catch {
+        // ignore closed context
+      }
+    }
+    if (this.bedSource) {
+      const old = this.bedSource;
+      this.bedSource = null;
+      window.setTimeout(() => {
+        try {
+          old.stop();
+          old.disconnect();
+        } catch {
+          // ignore
+        }
+      }, 220);
+    }
+    this.bedGain = null;
   }
 
   public playFinalTick(): void {
@@ -261,30 +526,31 @@ class RaceAudioEngine {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, now);
-    gain.gain.setValueAtTime(0.09, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(988, now);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     osc.connect(gain);
     gain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.11);
+    osc.stop(now + 0.14);
   }
 
-  public playFinishFanfare(): void {
+  public playFinishFanfare(isHoliday = true): void {
     this.stopAtmosphere();
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
     const now = ctx.currentTime;
 
-    // Celebratory brass-bell fanfare (C5 -> E5 -> G5 -> C6)
+    // Grand victory brass + bell arpeggio
     const arpeggio = [
-      { freq: 523.25, t: 0.0, d: 0.22 },
-      { freq: 659.25, t: 0.11, d: 0.22 },
-      { freq: 783.99, t: 0.22, d: 0.26 },
-      { freq: 1046.5, t: 0.34, d: 0.95 },
-      { freq: 659.25, t: 0.34, d: 0.85 },
-      { freq: 783.99, t: 0.34, d: 0.85 },
+      { freq: 523.25, t: 0.0, d: 0.25 },
+      { freq: 659.25, t: 0.09, d: 0.25 },
+      { freq: 783.99, t: 0.18, d: 0.3 },
+      { freq: 1046.5, t: 0.3, d: 1.25 },
+      { freq: 659.25, t: 0.3, d: 1.15 },
+      { freq: 783.99, t: 0.3, d: 1.15 },
+      { freq: 1318.51, t: 0.44, d: 1.1 },
     ];
 
     arpeggio.forEach((n) => {
@@ -294,31 +560,35 @@ class RaceAudioEngine {
       const start = now + n.t;
       osc.frequency.setValueAtTime(n.freq, start);
       gain.gain.setValueAtTime(0.001, start);
-      gain.gain.linearRampToValueAtTime(0.16, start + 0.025);
+      gain.gain.linearRampToValueAtTime(0.2, start + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.001, start + n.d);
       osc.connect(gain);
       gain.connect(this.masterGain!);
       osc.start(start);
-      osc.stop(start + n.d + 0.05);
+      osc.stop(start + n.d + 0.06);
     });
 
-    // Warm applause/cheer shimmer
-    if (this.noiseBuffer) {
+    if (isHoliday) {
+      this.playSleighBellBurst(now + 0.32, 0.12);
+    }
+
+    // Rich stadium applause & cheering roar
+    if (this.pinkNoiseBuffer) {
       const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
+      src.buffer = this.pinkNoiseBuffer;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 1450;
-      bp.Q.value = 0.7;
+      bp.frequency.value = 1280;
+      bp.Q.value = 0.65;
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.001, now + 0.1);
-      gain.gain.linearRampToValueAtTime(0.12, now + 0.35);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+      gain.gain.setValueAtTime(0.001, now + 0.08);
+      gain.gain.linearRampToValueAtTime(0.32, now + 0.32);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
       src.connect(bp);
       bp.connect(gain);
       gain.connect(this.masterGain);
       src.start(now + 0.05);
-      src.stop(now + 1.2);
+      src.stop(now + 1.9);
     }
   }
 }

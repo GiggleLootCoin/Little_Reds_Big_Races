@@ -1,0 +1,24 @@
+{
+  "name": "Little Red's Big Races",
+  "short_name": "Big Races",
+  "description": "19 vivid 3D holiday, animal, and speedway racing worlds for up to 100 racers, livestreams, and mobile.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1020",
+  "theme_color": "#9e1b24",
+  "icons": [
+    {
+      "src": "/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

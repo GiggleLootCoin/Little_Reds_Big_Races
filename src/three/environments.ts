@@ -3,9 +3,17 @@ import type { RaceEventDef, RaceThemeId } from '../types/race';
 import {
   createBannerTextTexture,
   createCheckerTexture,
+  createCottageWallTexture,
+  createGiftWrapTexture,
+  createGingerbreadWallTexture,
+  createGroundBumpTexture,
   createGroundTexture,
+  createParticleSpriteTexture,
+  createSignTexture,
   createSkyDomeTexture,
   createStripeTexture,
+  createTrackBumpTexture,
+  createTrackRoughnessTexture,
   createTrackTexture,
 } from './textures';
 
@@ -19,6 +27,7 @@ export interface WorldHandles {
   startX: number;
   trackHalfWidth: number;
   trackTexture: THREE.CanvasTexture;
+  update: (elapsed: number, dt: number) => void;
   dispose: () => void;
 }
 
@@ -27,129 +36,1412 @@ export const TRACK_LENGTH = 92;
 export const TRACK_FINISH_X = TRACK_START_X + TRACK_LENGTH;
 
 export function computeTrackHalfWidth(laneCount: number): number {
-  const perLane = laneCount <= 8 ? 2.4 : laneCount <= 16 ? 1.85 : laneCount <= 24 ? 1.45 : 1.25;
-  return Math.max(6.2, (laneCount * perLane) * 0.5 + 1.0);
+  const effectiveCols = Math.min(Math.max(1, laneCount), 22);
+  const perLane = effectiveCols <= 8 ? 2.4 : effectiveCols <= 14 ? 1.9 : 1.48;
+  return Math.max(6.4, Math.min(16.8, effectiveCols * perLane * 0.5 + 1.1));
 }
 
-function buildGantry(
+/** Deterministic pseudo-random helper so every world looks purposefully composed */
+function rng(seed: number): number {
+  const x = Math.sin(seed * 91.345 + 47.13) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+interface BlinkChannel {
+  mat: THREE.MeshStandardMaterial;
+  positions: number[];
+  phaseOffset: number;
+  mode: 'chase' | 'twinkle' | 'pulse';
+  baseIntensity: number;
+  ampIntensity: number;
+  speed: number;
+}
+
+interface WorldAnimators {
+  spinners: Array<{ obj: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number }>;
+  bobbers: Array<{ obj: THREE.Object3D; baseY: number; amp: number; speed: number; phase: number }>;
+  smokePuffs: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; baseZ: number; phase: number; speed: number }>;
+  auroraCurtains: Array<{ mesh: THREE.Mesh; baseOpacity: number; phase: number; baseZ: number }>;
+  flickerMats: Array<{ mat: THREE.MeshStandardMaterial; base: number; amp: number; phase: number; speed: number }>;
+  blinkChannels: BlinkChannel[];
+  spectators: {
+    bodies: THREE.InstancedMesh;
+    heads: THREE.InstancedMesh;
+    basePos: Float32Array;
+    phases: Float32Array;
+    count: number;
+  } | null;
+}
+
+const _specDummy = new THREE.Object3D();
+
+function makeAnimators(disposables: Array<{ dispose: () => void }>, theme: RaceThemeId): WorldAnimators {
+  const palette =
+    theme === 'unicorn' || theme === 'cake' || theme === 'candy'
+      ? ['#ff4f9a', '#44f5ff', '#ffe14f', '#c77dff', '#fff5dc']
+      : theme === 'reindeer'
+      ? ['#39f3c7', '#61b8ff', '#d07aff', '#ffe15c', '#fff7e0']
+      : theme === 'car'
+      ? ['#ff3b30', '#ffd000', '#00e5ff', '#39ff6d', '#fff4cc']
+      : ['#ff3148', '#22e66a', '#ffd93b', '#2aa8ff', '#fff0c4'];
+
+  const blinkChannels: BlinkChannel[] = palette.map((hex, idx) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: hex,
+      emissive: new THREE.Color(hex),
+      emissiveIntensity: 2.2,
+      roughness: 0.14,
+      metalness: 0.05,
+      toneMapped: false,
+    });
+    disposables.push(mat);
+    return {
+      mat,
+      positions: [],
+      phaseOffset: (idx * Math.PI * 2) / palette.length,
+      mode: idx % 3 === 0 ? 'chase' : idx % 3 === 1 ? 'twinkle' : 'pulse',
+      baseIntensity: 1.55,
+      ampIntensity: 1.45,
+      speed: idx % 3 === 0 ? 5.2 : idx % 3 === 1 ? 3.9 : 2.6,
+    };
+  });
+
+  return {
+    spinners: [],
+    bobbers: [],
+    smokePuffs: [],
+    auroraCurtains: [],
+    flickerMats: [],
+    blinkChannels,
+    spectators: null,
+  };
+}
+
+function pushBlinkBulb(anim: WorldAnimators, x: number, y: number, z: number, colorIdx: number): void {
+  const ch = anim.blinkChannels[((colorIdx % anim.blinkChannels.length) + anim.blinkChannels.length) % anim.blinkChannels.length];
+  ch.positions.push(x, y, z);
+}
+
+function flushBlinkBulbs(
+  parent: THREE.Group,
+  anim: WorldAnimators,
+  disposables: Array<{ dispose: () => void }>,
+  bulbRadius = 0.19
+): void {
+  const geo = new THREE.SphereGeometry(bulbRadius, 7, 6);
+  disposables.push(geo);
+  for (const ch of anim.blinkChannels) {
+    const count = Math.floor(ch.positions.length / 3);
+    if (count === 0) continue;
+    const mesh = new THREE.InstancedMesh(geo, ch.mat, count);
+    for (let i = 0; i < count; i++) {
+      _specDummy.position.set(ch.positions[i * 3], ch.positions[i * 3 + 1], ch.positions[i * 3 + 2]);
+      _specDummy.rotation.set(0, 0, 0);
+      _specDummy.scale.setScalar(1);
+      _specDummy.updateMatrix();
+      mesh.setMatrixAt(i, _specDummy.matrix);
+    }
+    mesh.computeBoundingSphere();
+    parent.add(mesh);
+  }
+}
+
+function addChimneySmoke(
+  parent: THREE.Group,
   x: number,
+  y: number,
+  z: number,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators
+): void {
+  const geo = new THREE.SphereGeometry(0.42, 8, 6);
+  const mat = new THREE.MeshBasicMaterial({
+    color: '#f4f7fc',
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  disposables.push(geo, mat);
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y + i * 0.85, z);
+    parent.add(m);
+    anim.smokePuffs.push({
+      mesh: m,
+      baseX: x,
+      baseY: y,
+      baseZ: z,
+      phase: i * 0.25 + rng(x + z) * 0.5,
+      speed: 0.24 + rng(x * 1.7) * 0.08,
+    });
+  }
+}
+
+function addSignpost(
+  parent: THREE.Group,
+  x: number,
+  z: number,
+  rotY: number,
+  label: string,
+  bgHex: string,
+  textHex: string,
+  borderHex: string,
+  disposables: Array<{ dispose: () => void }>
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  const postMat = new THREE.MeshStandardMaterial({ color: '#4d3321', roughness: 0.85 });
+  const signTex = createSignTexture(label, bgHex, textHex, borderHex);
+  const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.36 });
+  const postGeo = new THREE.CylinderGeometry(0.14, 0.17, 3.6, 8);
+  const boardGeo = new THREE.BoxGeometry(3.8, 1.25, 0.18);
+  const capGeo = new THREE.SphereGeometry(0.22, 8, 6);
+  const capMat = new THREE.MeshStandardMaterial({ color: borderHex, roughness: 0.25, metalness: 0.72 });
+  disposables.push(postMat, signTex, signMat, postGeo, boardGeo, capGeo, capMat);
+
+  const post = new THREE.Mesh(postGeo, postMat);
+  post.position.y = 1.8;
+  post.castShadow = true;
+  const cap = new THREE.Mesh(capGeo, capMat);
+  cap.position.y = 3.92;
+  const board = new THREE.Mesh(boardGeo, [postMat, postMat, postMat, postMat, signMat, signMat]);
+  board.position.y = 3.2;
+  board.castShadow = true;
+  g.add(post, cap, board);
+  parent.add(g);
+}
+
+function addDecoratedTree(
+  parent: THREE.Group,
+  x: number,
+  z: number,
+  scale: number,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators,
+  foliageHex = '#1b5438',
+  snowy = true
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.scale.setScalar(scale);
+
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4d3221', roughness: 0.92 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: foliageHex, roughness: 0.82 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#f3f8fc', roughness: 0.88 });
+  const starMat = new THREE.MeshStandardMaterial({
+    color: '#ffe073',
+    emissive: new THREE.Color('#e8ad28'),
+    emissiveIntensity: 1.05,
+    roughness: 0.16,
+    metalness: 0.9,
+  });
+  const baubleColors = ['#e02d3a', '#f7d054', '#3896d4', '#e868a6'];
+
+  const trunkGeo = new THREE.CylinderGeometry(0.32, 0.44, 1.8, 8);
+  const tier1Geo = new THREE.ConeGeometry(2.3, 3.2, 10);
+  const tier2Geo = new THREE.ConeGeometry(1.75, 2.7, 10);
+  const tier3Geo = new THREE.ConeGeometry(1.2, 2.2, 10);
+  const starGeo = new THREE.OctahedronGeometry(0.45, 0);
+  const bGeo = new THREE.SphereGeometry(0.22, 10, 8);
+  disposables.push(trunkMat, leafMat, snowMat, starMat, trunkGeo, tier1Geo, tier2Geo, tier3Geo, starGeo, bGeo);
+
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 0.9;
+  const t1 = new THREE.Mesh(tier1Geo, leafMat);
+  t1.position.y = 2.7;
+  t1.castShadow = true;
+  const t2 = new THREE.Mesh(tier2Geo, leafMat);
+  t2.position.y = 4.4;
+  const t3 = new THREE.Mesh(tier3Geo, leafMat);
+  t3.position.y = 5.9;
+  const star = new THREE.Mesh(starGeo, starMat);
+  star.position.y = 7.35;
+  anim.spinners.push({ obj: star, axis: 'y', speed: 1.4 });
+  g.add(trunk, t1, t2, t3, star);
+
+  if (snowy) {
+    const capGeo = new THREE.ConeGeometry(0.7, 1.0, 10);
+    const skirtGeo = new THREE.CylinderGeometry(1.65, 2.1, 0.25, 12);
+    disposables.push(capGeo, skirtGeo);
+    const cap = new THREE.Mesh(capGeo, snowMat);
+    cap.position.y = 6.6;
+    const skirt = new THREE.Mesh(skirtGeo, snowMat);
+    skirt.position.y = 0.12;
+    g.add(cap, skirt);
+  }
+
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2;
+    const tierY = i % 3 === 0 ? 2.4 : i % 3 === 1 ? 4.1 : 5.4;
+    const rad = i % 3 === 0 ? 1.88 : i % 3 === 1 ? 1.36 : 0.88;
+    const col = baubleColors[(i + Math.round(x)) % baubleColors.length];
+    const bMat = new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: new THREE.Color(col),
+      emissiveIntensity: 0.45,
+      roughness: 0.12,
+      metalness: 0.86,
+      envMapIntensity: 1.4,
+    });
+    disposables.push(bMat);
+    const b = new THREE.Mesh(bGeo, bMat);
+    b.position.set(Math.cos(angle) * rad, tierY, Math.sin(angle) * rad);
+    g.add(b);
+  }
+
+  // Spiral blinking Christmas fairy lights hugging the tree silhouette
+  const spiralCount = 22;
+  for (let s = 0; s < spiralCount; s++) {
+    const t = s / (spiralCount - 1);
+    const ang = t * Math.PI * 6.5 + x * 0.3;
+    const localY = 1.65 + t * 4.55;
+    const localR = (2.15 * (1 - t) + 0.55 * t) * scale;
+    pushBlinkBulb(
+      anim,
+      x + Math.cos(ang) * localR,
+      localY * scale,
+      z + Math.sin(ang) * localR,
+      s + Math.round(x)
+    );
+  }
+  parent.add(g);
+}
+
+/** Instanced cheerful crowd spectators lining both trackside edges behind the fences */
+function addTracksideSpectators(
+  parent: THREE.Group,
   halfWidth: number,
-  event: RaceEventDef,
-  isFinish: boolean,
+  theme: RaceThemeId,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators
+): void {
+  const count = theme === 'car' ? 140 : 96;
+  const bodyGeo = new THREE.CapsuleGeometry(0.28, 0.56, 4, 8);
+  const headGeo = new THREE.SphereGeometry(0.22, 8, 6);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
+  const headMat = new THREE.MeshStandardMaterial({ color: '#f3cfb4', roughness: 0.65 });
+  disposables.push(bodyGeo, headGeo, bodyMat, headMat);
+
+  const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
+  const heads = new THREE.InstancedMesh(headGeo, headMat, count);
+
+  const jacketPalette =
+    theme === 'candy' || theme === 'cake' || theme === 'unicorn'
+      ? ['#ff5d8f', '#4ecdc4', '#ffd166', '#9b5de5', '#ff9f1c', '#f15bb5']
+      : theme === 'car'
+      ? ['#d9232f', '#1d6fa5', '#f5c542', '#22a362', '#e86f24', '#f4f6fa']
+      : ['#c82330', '#1d6f44', '#265c9c', '#e6a630', '#8c3b64', '#faf4ea'];
+
+  const basePos = new Float32Array(count * 3);
+  const phases = new Float32Array(count);
+  const col = new THREE.Color();
+
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = 3 + rng(i * 4.7) * (TRACK_LENGTH - 4);
+    const rowDepth = theme === 'car' ? (i % 3) * 1.1 : (i % 2) * 0.9;
+    const z = side * (halfWidth + 2.35 + rowDepth + rng(i * 2.3) * 0.8);
+    const yBase = theme === 'car' ? 0.56 + (i % 3) * 0.45 : 0.56;
+
+    basePos[i * 3] = x;
+    basePos[i * 3 + 1] = yBase;
+    basePos[i * 3 + 2] = z;
+    phases[i] = rng(i * 9.1) * Math.PI * 2;
+
+    col.set(jacketPalette[i % jacketPalette.length]);
+    bodies.setColorAt(i, col);
+
+    _specDummy.position.set(x, yBase, z);
+    _specDummy.rotation.set(0, side > 0 ? Math.PI : 0, 0);
+    _specDummy.scale.setScalar(0.88 + rng(i * 5.9) * 0.24);
+    _specDummy.updateMatrix();
+    bodies.setMatrixAt(i, _specDummy.matrix);
+
+    _specDummy.position.y = yBase + 0.62;
+    _specDummy.updateMatrix();
+    heads.setMatrixAt(i, _specDummy.matrix);
+  }
+
+  bodies.instanceColor!.needsUpdate = true;
+  bodies.computeBoundingSphere();
+  heads.computeBoundingSphere();
+  parent.add(bodies, heads);
+  anim.spectators = { bodies, heads, basePos, phases, count };
+}
+
+/** Theme-matched trackside guardrails/fences grounding the racing corridor cleanly */
+function addTracksideFences(
+  parent: THREE.Group,
+  halfWidth: number,
+  theme: RaceThemeId,
   maxAnisotropy: number,
   disposables: Array<{ dispose: () => void }>
-): THREE.Group {
-  const gantry = new THREE.Group();
-  gantry.position.set(x, 0, 0);
+): void {
+  if (theme === 'duck' || theme === 'car') return; // canal wall & F1 kerbs already line edges
 
-  const pillarColor =
-    event.id === 'gingerbread' ? '#fff7eb'
-    : event.id === 'donkey' ? '#d4b48a'
-    : event.id === 'duck' ? '#6d4c33'
-    : event.id === 'unicorn' ? '#f6d887'
-    : event.id === 'car' ? '#232830'
-    : '#4e372a';
+  const length = TRACK_LENGTH + 20;
+  let postMat: THREE.MeshStandardMaterial;
+  let railMat: THREE.MeshStandardMaterial;
 
-  let pillarMat: THREE.Material;
-  if (event.id === 'gingerbread') {
-    const tex = createStripeTexture('#c82832', '#fff7ef', maxAnisotropy, 1);
-    tex.repeat.set(1, 3);
+  if (theme === 'gingerbread' || theme === 'candy' || theme === 'cake') {
+    const tex = createStripeTexture('#d42436', '#fff9f2', maxAnisotropy, 16);
     disposables.push(tex);
-    pillarMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.05 });
+    postMat = new THREE.MeshStandardMaterial({ color: '#fff8ee', roughness: 0.35 });
+    railMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.08 });
+  } else if (theme === 'santa' || theme === 'gifts' || theme === 'sleigh' || theme === 'unicorn') {
+    postMat = new THREE.MeshStandardMaterial({ color: '#f0c85c', roughness: 0.22, metalness: 0.88, envMapIntensity: 1.4 });
+    railMat = new THREE.MeshStandardMaterial({ color: theme === 'unicorn' ? '#e882b8' : '#b81d2c', roughness: 0.55, metalness: 0.15 });
+  } else if (theme === 'caroler' || theme === 'market' || theme === 'train') {
+    postMat = new THREE.MeshStandardMaterial({ color: '#1d222c', roughness: 0.4, metalness: 0.78 });
+    railMat = new THREE.MeshStandardMaterial({ color: '#2b3240', roughness: 0.38, metalness: 0.82 });
   } else {
-    pillarMat = new THREE.MeshStandardMaterial({
-      color: pillarColor,
-      roughness: event.id === 'unicorn' || event.id === 'car' ? 0.3 : 0.72,
-      metalness: event.id === 'unicorn' ? 0.75 : event.id === 'car' ? 0.6 : 0.08,
-    });
+    postMat = new THREE.MeshStandardMaterial({ color: '#61422b', roughness: 0.9 });
+    railMat = new THREE.MeshStandardMaterial({ color: '#7d5636', roughness: 0.88 });
   }
-  disposables.push(pillarMat);
+  disposables.push(postMat, railMat);
 
-  const height = 7.2;
-  const span = halfWidth * 2 + 1.6;
-  const postGeo = new THREE.CylinderGeometry(0.45, 0.52, height, 14);
-  disposables.push(postGeo);
+  const railGeo = new THREE.BoxGeometry(length, 0.12, 0.12);
+  const postGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.95, 8);
+  const finialGeo = new THREE.SphereGeometry(0.15, 8, 6);
+  disposables.push(railGeo, postGeo, finialGeo);
+
+  const postPositions: number[] = [];
+  for (let x = -6; x <= TRACK_LENGTH + 12; x += 6) postPositions.push(x);
+  const posts = new THREE.InstancedMesh(postGeo, postMat, postPositions.length * 2);
+  const finials = new THREE.InstancedMesh(finialGeo, railMat, postPositions.length * 2);
+  let idx = 0;
 
   for (const side of [-1, 1]) {
-    const post = new THREE.Mesh(postGeo, pillarMat);
-    post.position.set(0, height * 0.5, side * (halfWidth + 0.7));
-    post.castShadow = true;
-    post.receiveShadow = true;
-    gantry.add(post);
+    const z = side * (halfWidth + 0.55);
+    const topRail = new THREE.Mesh(railGeo, railMat);
+    topRail.position.set(TRACK_LENGTH * 0.5, 0.78, z);
+    const midRail = new THREE.Mesh(railGeo, railMat);
+    midRail.position.set(TRACK_LENGTH * 0.5, 0.42, z);
+    parent.add(topRail, midRail);
 
-    // Ornamental finial cap
-    const capGeo = new THREE.SphereGeometry(0.62, 14, 10);
-    const capMat = new THREE.MeshStandardMaterial({
-      color: isFinish ? '#f2c14e' : event.accentHex,
-      roughness: 0.28,
-      metalness: isFinish ? 0.8 : 0.2,
+    for (const x of postPositions) {
+      _specDummy.position.set(x, 0.48, z);
+      _specDummy.rotation.set(0, 0, 0);
+      _specDummy.scale.setScalar(1);
+      _specDummy.updateMatrix();
+      posts.setMatrixAt(idx, _specDummy.matrix);
+      _specDummy.position.y = 0.98;
+      _specDummy.updateMatrix();
+      finials.setMatrixAt(idx, _specDummy.matrix);
+      idx++;
+    }
+  }
+  posts.computeBoundingSphere();
+  finials.computeBoundingSphere();
+  parent.add(posts, finials);
+}
+
+/** High-clearance overhead festoon arches with animated blinking lights (skipped on open river/ranch/orchard/speedway skies where authentic!) */
+function addFestoonStringLights(
+  parent: THREE.Group,
+  halfWidth: number,
+  theme: RaceThemeId,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators
+): void {
+  if (theme === 'duck' || theme === 'donkey' || theme === 'unicorn') return; // Natural sunlit open skies / rainbow kingdom
+
+  if (theme === 'car') {
+    // Sleek carbon motorsport gantry light bridges spanning the speedway
+    const steelMat = new THREE.MeshStandardMaterial({ color: '#1b202b', roughness: 0.35, metalness: 0.85 });
+    const trussGeo = new THREE.BoxGeometry(0.55, 0.55, halfWidth * 2 + 4.4);
+    const legGeo = new THREE.BoxGeometry(0.55, 8.2, 0.55);
+    disposables.push(steelMat, trussGeo, legGeo);
+    for (const x of [18, 44, 70]) {
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(legGeo, steelMat);
+        leg.position.set(x, 4.1, side * (halfWidth + 2.0));
+        parent.add(leg);
+      }
+      const truss = new THREE.Mesh(trussGeo, steelMat);
+      truss.position.set(x, 8.2, 0);
+      parent.add(truss);
+      for (let z = -halfWidth; z <= halfWidth; z += 1.9) {
+        pushBlinkBulb(anim, x - 0.32, 8.15, z, Math.round(z) + Math.round(x * 0.2));
+      }
+    }
+    return;
+  }
+
+  const cableMat = new THREE.MeshBasicMaterial({ color: '#1b1d24' });
+  const poleMat = new THREE.MeshStandardMaterial({
+    color: theme === 'turkey' ? '#5c3c24' : '#2b2f3a',
+    roughness: theme === 'turkey' ? 0.82 : 0.45,
+    metalness: theme === 'turkey' ? 0.1 : 0.72,
+  });
+  const poleGeo = new THREE.CylinderGeometry(0.12, 0.16, 8.8, 8);
+  const capGeo = new THREE.SphereGeometry(0.24, 8, 6);
+  const capMat = new THREE.MeshStandardMaterial({
+    color: '#ffe082',
+    emissive: new THREE.Color('#ffbd3a'),
+    emissiveIntensity: 1.9,
+    toneMapped: false,
+  });
+  disposables.push(cableMat, poleMat, poleGeo, capGeo, capMat);
+
+  const span = halfWidth + 1.5;
+  const xs = theme === 'turkey' ? [14, 38, 62, 82] : [8, 18, 28, 38, 48, 58, 68, 78, 88];
+  for (const x of xs) {
+    for (const side of [-1, 1]) {
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.set(x, 4.4, side * span);
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.set(x, 8.95, side * span);
+      parent.add(pole, cap);
+    }
+
+    const pts: THREE.Vector3[] = [];
+    const segs = 16;
+    for (let s = 0; s <= segs; s++) {
+      const t = s / segs;
+      const z = -span + t * span * 2;
+      const sag = Math.sin(t * Math.PI) * 1.15;
+      pts.push(new THREE.Vector3(x, 8.6 - sag, z));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const cableGeo = new THREE.TubeGeometry(curve, 20, 0.04, 6, false);
+    disposables.push(cableGeo);
+    parent.add(new THREE.Mesh(cableGeo, cableMat));
+
+    for (let b = 1; b < segs; b++) {
+      const pt = pts[b];
+      pushBlinkBulb(anim, pt.x, pt.y - 0.19, pt.z, theme === 'turkey' ? 4 : b + Math.round(x * 0.5));
+    }
+  }
+}
+
+/**
+ * 100% Theme-Authentic Trackside World Borders:
+ * - Ducks get shimmering pond banks, weeping willows, cattails, wooden docks, duck houses & buoy ropes!
+ * - Donkeys get canyon mesas, saguaro cacti, wooden ranch rails, hay bales & rustic lanterns!
+ * - Turkeys get crimson/amber autumn maples, pumpkin patches, corn stalks & harvest barrels!
+ * - Cars get tire barriers, floodlight masts, grandstands & racing light arches!
+ * - Holiday/Sweet worlds get blinking fairy lights, spiral-lit trees, wreathed lamps & gift stacks!
+ */
+function addRichTracksideBorder(
+  parent: THREE.Group,
+  halfWidth: number,
+  event: RaceEventDef,
+  isNight: boolean,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators
+): void {
+  const theme = event.id;
+
+  // ========== 1. DUCK DERBY RIVERBANK WORLD (NO SNOW, NO GIFTS, NO CHRISTMAS TREES!) ==========
+  if (theme === 'duck') {
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c4028', roughness: 0.92 });
+    const willowLeafMat = new THREE.MeshStandardMaterial({ color: '#4d8c3e', roughness: 0.82 });
+    const brightLeafMat = new THREE.MeshStandardMaterial({ color: '#6ba84f', roughness: 0.78 });
+    const reedStemMat = new THREE.MeshStandardMaterial({ color: '#3b6e32', roughness: 0.85 });
+    const cattailMat = new THREE.MeshStandardMaterial({ color: '#59331d', roughness: 0.92 });
+    const boulderMat = new THREE.MeshStandardMaterial({ color: '#7e837c', roughness: 0.9 });
+    const dockMat = new THREE.MeshStandardMaterial({ color: '#8a623c', roughness: 0.86 });
+    const duckHouseRoofMat = new THREE.MeshStandardMaterial({ color: '#c44b32', roughness: 0.72 });
+    const duckHouseWallMat = new THREE.MeshStandardMaterial({ color: '#f2ead8', roughness: 0.8 });
+    const buoyRedMat = new THREE.MeshStandardMaterial({ color: '#e63946', roughness: 0.25 });
+    const buoyYellowMat = new THREE.MeshStandardMaterial({ color: '#ffd166', roughness: 0.25 });
+    const hillMat = new THREE.MeshStandardMaterial({ color: '#5f9446', roughness: 0.94 });
+    const ropeMat = new THREE.MeshBasicMaterial({ color: '#dce8ed' });
+    const waterEdgeMat = new THREE.MeshStandardMaterial({
+      color: '#f2fbff',
+      transparent: true,
+      opacity: 0.45,
+      roughness: 0.15,
     });
-    disposables.push(capGeo, capMat);
+    disposables.push(
+      trunkMat, willowLeafMat, brightLeafMat, reedStemMat, cattailMat, boulderMat,
+      dockMat, duckHouseRoofMat, duckHouseWallMat, buoyRedMat, buoyYellowMat,
+      hillMat, ropeMat, waterEdgeMat
+    );
+
+    // Floating buoy lane ropes right along the canal edges
+    const buoyGeo = new THREE.SphereGeometry(0.19, 8, 6);
+    const edgeFoamGeo = new THREE.BoxGeometry(TRACK_LENGTH + 28, 0.04, 0.36);
+    disposables.push(buoyGeo, edgeFoamGeo);
+    for (const side of [-1, 1]) {
+      const foam = new THREE.Mesh(edgeFoamGeo, waterEdgeMat);
+      foam.position.set(TRACK_LENGTH * 0.5, 0.04, side * (halfWidth - 0.18));
+      parent.add(foam);
+      for (let x = 2; x <= TRACK_LENGTH + 6; x += 4.2) {
+        const buoy = new THREE.Mesh(buoyGeo, Math.round(x) % 2 === 0 ? buoyRedMat : buoyYellowMat);
+        buoy.position.set(x, 0.14, side * (halfWidth - 0.25));
+        anim.bobbers.push({ obj: buoy, baseY: 0.14, amp: 0.04, speed: 3.1, phase: x + side });
+        parent.add(buoy);
+      }
+    }
+
+    // Dense cattail reed clusters + mossy boulders along both riverbanks
+    const stemGeo = new THREE.CylinderGeometry(0.035, 0.045, 1.5, 6);
+    const headGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.36, 7);
+    const rockGeo = new THREE.DodecahedronGeometry(0.85, 1);
+    disposables.push(stemGeo, headGeo, rockGeo);
+
+    for (let x = -8; x <= TRACK_LENGTH + 14; x += 3.2) {
+      for (const side of [-1, 1]) {
+        const seed = rng(x * 3.1 + side * 13);
+        const z = side * (halfWidth + 1.55 + seed * 1.4);
+        if (seed > 0.25) {
+          for (let r = 0; r < 4; r++) {
+            const ox = (rng(x + r * 7) - 0.5) * 1.1;
+            const oz = (rng(x * 2 + r * 5) - 0.5) * 0.9;
+            const hScale = 0.72 + rng(x + r * 11) * 0.65;
+            const stem = new THREE.Mesh(stemGeo, reedStemMat);
+            stem.scale.set(1, hScale, 1);
+            stem.position.set(x + ox, 0.75 * hScale, z + oz);
+            stem.rotation.z = (rng(x + r) - 0.5) * 0.18;
+            parent.add(stem);
+            if (r % 2 === 0) {
+              const cat = new THREE.Mesh(headGeo, cattailMat);
+              cat.position.set(x + ox, 1.38 * hScale, z + oz);
+              parent.add(cat);
+            }
+          }
+        } else {
+          const rock = new THREE.Mesh(rockGeo, boulderMat);
+          rock.scale.set(1.1 + seed * 0.8, 0.45 + seed * 0.4, 0.85 + seed * 0.5);
+          rock.position.set(x, 0.22, z);
+          rock.rotation.set(seed, seed * 3, 0);
+          parent.add(rock);
+        }
+      }
+    }
+
+    // Lush overhanging weeping willow trees + wooden duck houses + park docks
+    const trunkGeo = new THREE.CylinderGeometry(0.32, 0.52, 4.6, 8);
+    const canopyGeo = new THREE.SphereGeometry(2.8, 12, 9);
+    const drapeGeo = new THREE.CylinderGeometry(0.18, 0.42, 3.8, 6);
+    const houseBodyGeo = new THREE.BoxGeometry(1.4, 1.1, 1.2);
+    const houseRoofGeo = new THREE.ConeGeometry(1.18, 0.85, 4);
+    const postGeo = new THREE.CylinderGeometry(0.12, 0.14, 1.8, 6);
+    disposables.push(trunkGeo, canopyGeo, drapeGeo, houseBodyGeo, houseRoofGeo, postGeo);
+
+    for (let x = -4; x <= TRACK_LENGTH + 14; x += 12) {
+      for (const side of [-1, 1]) {
+        const seed = rng(x * 1.7 + side * 29);
+        const tz = side * (halfWidth + 5.8 + seed * 4.5);
+        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+        trunk.position.set(x, 2.3, tz);
+        trunk.castShadow = true;
+        const crown = new THREE.Mesh(canopyGeo, seed > 0.5 ? willowLeafMat : brightLeafMat);
+        crown.scale.set(1.25, 0.85, 1.2);
+        crown.position.set(x, 4.9, tz);
+        crown.castShadow = true;
+        parent.add(trunk, crown);
+        // Trailing willow vine curtains
+        for (let v = 0; v < 5; v++) {
+          const ang = (v / 5) * Math.PI * 2;
+          const drape = new THREE.Mesh(drapeGeo, willowLeafMat);
+          drape.position.set(x + Math.cos(ang) * 2.1, 3.2, tz + Math.sin(ang) * 1.9);
+          parent.add(drape);
+        }
+      }
+    }
+
+    // Charming painted wooden duck houses & mini docks on the canal edge
+    for (const dx of [14, 38, 64, 84]) {
+      const side = dx % 24 === 14 ? -1 : 1;
+      const z = side * (halfWidth + 1.85);
+      const stilt = new THREE.Mesh(postGeo, dockMat);
+      stilt.position.set(dx, 0.75, z);
+      const body = new THREE.Mesh(houseBodyGeo, duckHouseWallMat);
+      body.position.set(dx, 2.0, z);
+      const roof = new THREE.Mesh(houseRoofGeo, duckHouseRoofMat);
+      roof.position.set(dx, 2.95, z);
+      roof.rotation.y = Math.PI / 4;
+      parent.add(stilt, body, roof);
+    }
+
+    // Rolling sunlit green park hills framing the river horizon
+    const hillGeo = new THREE.SphereGeometry(20, 14, 10);
+    disposables.push(hillGeo);
+    for (let i = 0; i < 16; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const hill = new THREE.Mesh(hillGeo, hillMat);
+      const sc = 0.85 + rng(i * 3.1) * 1.0;
+      hill.scale.set(sc * 1.4, sc * 0.48, sc * 1.1);
+      hill.position.set(-20 + i * 9, -2.5, side * (halfWidth + 40 + rng(i * 4.3) * 24));
+      parent.add(hill);
+    }
+    return;
+  }
+
+  // ========== 2. DONKEY DESERT RANCH WORLD (NO SNOW, NO CHRISTMAS GIFTS!) ==========
+  if (theme === 'donkey') {
+    const cactusMat = new THREE.MeshStandardMaterial({ color: '#3b7345', roughness: 0.85 });
+    const hayMat = new THREE.MeshStandardMaterial({ color: '#d8aa45', roughness: 0.94 });
+    const mesaMat = new THREE.MeshStandardMaterial({ color: '#b56c42', roughness: 0.95 });
+    const rockMat = new THREE.MeshStandardMaterial({ color: '#8f6246', roughness: 0.92 });
+    const sageMat = new THREE.MeshStandardMaterial({ color: '#6b7e50', roughness: 0.92 });
+    const barnMat = new THREE.MeshStandardMaterial({ color: '#9c2d23', roughness: 0.86 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#6b492c', roughness: 0.88 });
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: '#ffdf8c',
+      emissive: new THREE.Color('#ffaa33'),
+      emissiveIntensity: 1.6,
+      toneMapped: false,
+    });
+    disposables.push(cactusMat, hayMat, mesaMat, rockMat, sageMat, barnMat, woodMat, lanternMat);
+
+    const hayGeo = new THREE.BoxGeometry(1.5, 0.95, 1.05);
+    const cactusBodyGeo = new THREE.CylinderGeometry(0.28, 0.34, 3.6, 8);
+    const cactusArmGeo = new THREE.CylinderGeometry(0.18, 0.2, 1.4, 7);
+    const shrubGeo = new THREE.DodecahedronGeometry(0.75, 1);
+    const postGeo = new THREE.CylinderGeometry(0.1, 0.12, 3.2, 6);
+    const lampGeo = new THREE.SphereGeometry(0.24, 8, 6);
+    const mesaGeo = new THREE.CylinderGeometry(11, 18, 22, 7);
+    disposables.push(hayGeo, cactusBodyGeo, cactusArmGeo, shrubGeo, postGeo, lampGeo, mesaGeo);
+
+    for (let x = -6; x <= TRACK_LENGTH + 12; x += 6.5) {
+      for (const side of [-1, 1]) {
+        const seed = rng(x * 2.9 + side * 17);
+        const z = side * (halfWidth + 2.8 + seed * 3.2);
+        if (seed < 0.34) {
+          const hay = new THREE.Mesh(hayGeo, hayMat);
+          hay.position.set(x, 0.48, z);
+          hay.rotation.y = seed * 3;
+          hay.castShadow = true;
+          parent.add(hay);
+        } else if (seed < 0.68) {
+          const body = new THREE.Mesh(cactusBodyGeo, cactusMat);
+          const sc = 0.75 + seed * 0.7;
+          body.scale.setScalar(sc);
+          body.position.set(x, 1.8 * sc, z + side * 1.4);
+          body.castShadow = true;
+          const arm = new THREE.Mesh(cactusArmGeo, cactusMat);
+          arm.position.set(x + 0.42 * sc, 2.1 * sc, z + side * 1.4);
+          arm.rotation.z = -0.5;
+          parent.add(body, arm);
+        } else {
+          const bush = new THREE.Mesh(shrubGeo, sageMat);
+          bush.scale.set(1.2, 0.65, 1.1);
+          bush.position.set(x, 0.35, z);
+          parent.add(bush);
+        }
+        if (Math.round(x) % 13 === 0) {
+          const post = new THREE.Mesh(postGeo, woodMat);
+          post.position.set(x, 1.6, side * (halfWidth + 1.8));
+          const lamp = new THREE.Mesh(lampGeo, lanternMat);
+          lamp.position.set(x, 3.35, side * (halfWidth + 1.8));
+          parent.add(post, lamp);
+        }
+      }
+    }
+
+    for (let i = 0; i < 16; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const mesa = new THREE.Mesh(mesaGeo, mesaMat);
+      const sc = 0.8 + rng(i * 3.7) * 1.15;
+      mesa.scale.set(sc * 1.35, sc * 0.9, sc);
+      mesa.position.set(-24 + i * 10, 9 * sc, side * (halfWidth + 46 + rng(i * 2.3) * 26));
+      parent.add(mesa);
+    }
+    return;
+  }
+
+  // ========== 3. TURKEY AUTUMN HARVEST ORCHARD (NO SNOW, NO CHRISTMAS GIFTS!) ==========
+  if (theme === 'turkey') {
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#4f3320', roughness: 0.92 });
+    const leafColors = ['#c43b1e', '#e07a22', '#e5a928', '#8f291c', '#b5561e'];
+    const leafMats = leafColors.map((hex) => {
+      const m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86 });
+      disposables.push(m);
+      return m;
+    });
+    const pumpkinMat = new THREE.MeshStandardMaterial({ color: '#e66c1c', roughness: 0.62 });
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#3b5c28', roughness: 0.85 });
+    const hayMat = new THREE.MeshStandardMaterial({ color: '#d4a342', roughness: 0.94 });
+    const hillMat = new THREE.MeshStandardMaterial({ color: '#9c6e38', roughness: 0.95 });
+    disposables.push(trunkMat, pumpkinMat, stemMat, hayMat, hillMat);
+
+    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 3.8, 8);
+    const crownGeo = new THREE.DodecahedronGeometry(2.4, 1);
+    const pumpGeo = new THREE.SphereGeometry(0.48, 10, 8);
+    const pStemGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.25, 6);
+    const hayGeo = new THREE.BoxGeometry(1.5, 0.9, 1.0);
+    const hillGeo = new THREE.SphereGeometry(20, 14, 10);
+    disposables.push(trunkGeo, crownGeo, pumpGeo, pStemGeo, hayGeo, hillGeo);
+
+    // Dense pumpkin patches & hay bales along both sides
+    for (let x = -8; x <= TRACK_LENGTH + 14; x += 4.2) {
+      for (const side of [-1, 1]) {
+        const seed = rng(x * 3.1 + side * 21);
+        const z = side * (halfWidth + 2.4 + seed * 1.8);
+        if (seed < 0.65) {
+          const p = new THREE.Mesh(pumpGeo, pumpkinMat);
+          const sc = 0.72 + seed * 0.85;
+          p.scale.set(sc * 1.15, sc * 0.82, sc * 1.15);
+          p.position.set(x, 0.36 * sc, z);
+          p.castShadow = true;
+          const st = new THREE.Mesh(pStemGeo, stemMat);
+          st.position.set(x, 0.82 * sc, z);
+          parent.add(p, st);
+        } else {
+          const hay = new THREE.Mesh(hayGeo, hayMat);
+          hay.position.set(x, 0.45, z);
+          hay.rotation.y = seed * 2;
+          parent.add(hay);
+        }
+      }
+    }
+
+    // Golden & crimson autumn maple orchard lining both sides
+    for (let x = -10; x <= TRACK_LENGTH + 16; x += 9.5) {
+      for (const side of [-1, 1]) {
+        const seed = rng(x * 2.1 + side * 11);
+        const tz = side * (halfWidth + 6.0 + seed * 4.5);
+        const sc = 0.85 + seed * 0.55;
+        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+        trunk.scale.setScalar(sc);
+        trunk.position.set(x, 1.9 * sc, tz);
+        trunk.castShadow = true;
+        const crown = new THREE.Mesh(crownGeo, leafMats[Math.floor(seed * leafMats.length) % leafMats.length]);
+        crown.scale.set(sc * 1.15, sc * 0.9, sc * 1.05);
+        crown.position.set(x, 4.4 * sc, tz);
+        crown.castShadow = true;
+        parent.add(trunk, crown);
+      }
+    }
+
+    for (let i = 0; i < 16; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const hill = new THREE.Mesh(hillGeo, hillMat);
+      const sc = 0.85 + rng(i * 4.1) * 1.05;
+      hill.scale.set(sc * 1.4, sc * 0.45, sc * 1.1);
+      hill.position.set(-22 + i * 9.5, -2.5, side * (halfWidth + 42 + rng(i * 3.7) * 24));
+      parent.add(hill);
+    }
+    return;
+  }
+
+  // ========== 4. CHAMPIONSHIP NIGHT SPEEDWAY (NO SNOW, NO GIFTS, NO CHRISTMAS TREES!) ==========
+  if (theme === 'car') {
+    const barrierRed = new THREE.MeshStandardMaterial({ color: '#d4222c', roughness: 0.48 });
+    const barrierWhite = new THREE.MeshStandardMaterial({ color: '#eef2f7', roughness: 0.48 });
+    const fenceMat = new THREE.MeshStandardMaterial({ color: '#2b3240', roughness: 0.36, metalness: 0.82 });
+    const pitWallGeo = new THREE.BoxGeometry(2.6, 0.95, 0.72);
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, 3.2, 6);
+    disposables.push(barrierRed, barrierWhite, fenceMat, pitWallGeo, poleGeo);
+
+    for (const side of [-1, 1]) {
+      const z = side * (halfWidth + 1.45);
+      for (let x = -8; x <= TRACK_LENGTH + 14; x += 2.75) {
+        const block = new THREE.Mesh(pitWallGeo, Math.round(x) % 2 === 0 ? barrierRed : barrierWhite);
+        block.position.set(x, 0.48, z);
+        parent.add(block);
+        if (Math.round(x) % 4 === 0) {
+          pushBlinkBulb(anim, x, 1.05, z, Math.round(x) + (side > 0 ? 1 : 0));
+        }
+      }
+      for (let x = -6; x <= TRACK_LENGTH + 12; x += 8) {
+        const pole = new THREE.Mesh(poleGeo, fenceMat);
+        pole.position.set(x, 2.2, z + side * 0.18);
+        parent.add(pole);
+      }
+    }
+    return;
+  }
+
+  // ========== 4B. PURE NON-CHRISTMAS VIVID PATISSERIE & RAINBOW MEADOW WORLDS ==========
+  if (theme === 'cake') {
+    const cakeColors = ['#ff2e88', '#ffd230', '#00c2ff', '#9b5de5', '#00e676'];
+    const frostingMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.24, clearcoat: 0.6 });
+    const cherryMat = new THREE.MeshStandardMaterial({ color: '#ff0a3c', roughness: 0.14, metalness: 0.15 });
+    const balloonGeo = new THREE.SphereGeometry(0.95, 16, 12);
+    const cakeBaseGeo = new THREE.CylinderGeometry(2.6, 2.8, 2.4, 18);
+    const cakeTopGeo = new THREE.CylinderGeometry(1.9, 2.1, 1.8, 18);
+    const hillGeo = new THREE.SphereGeometry(18, 14, 10);
+    const hillMat = new THREE.MeshStandardMaterial({ color: '#ff66b2', roughness: 0.85 });
+    disposables.push(frostingMat, cherryMat, balloonGeo, cakeBaseGeo, cakeTopGeo, hillGeo, hillMat);
+
+    for (let x = -6; x <= TRACK_LENGTH + 14; x += 10) {
+      for (const side of [-1, 1]) {
+        const sc = 0.85 + rng(x * 2.7 + side * 9) * 0.45;
+        const mat = new THREE.MeshStandardMaterial({ color: cakeColors[Math.abs(Math.round(x + side)) % cakeColors.length], roughness: 0.35 });
+        disposables.push(mat);
+        const z = side * (halfWidth + 5.8 + rng(x + side) * 3.5);
+        const base = new THREE.Mesh(cakeBaseGeo, mat);
+        base.scale.setScalar(sc);
+        base.position.set(x, 1.2 * sc, z);
+        const top = new THREE.Mesh(cakeTopGeo, frostingMat);
+        top.scale.setScalar(sc);
+        top.position.set(x, 3.0 * sc, z);
+        const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.42 * sc, 12, 10), cherryMat);
+        cherry.position.set(x, 4.1 * sc, z);
+        parent.add(base, top, cherry);
+        if (Math.round(x) % 20 === 4) {
+          const balloon = new THREE.Mesh(balloonGeo, cherryMat);
+          balloon.position.set(x + 2, 7.6, z);
+          anim.bobbers.push({ obj: balloon, baseY: 7.6, amp: 0.55, speed: 1.5, phase: x + side });
+          parent.add(balloon);
+        }
+      }
+    }
+    for (let i = 0; i < 14; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const hill = new THREE.Mesh(hillGeo, hillMat);
+      hill.scale.set(1.5, 0.45, 1.1);
+      hill.position.set(-20 + i * 10, -2.5, side * (halfWidth + 40));
+      parent.add(hill);
+    }
+    return;
+  }
+
+  if (theme === 'unicorn') {
+    const hillMat = new THREE.MeshStandardMaterial({ color: '#1fa83a', roughness: 0.88 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4426', roughness: 0.9 });
+    const crownColors = ['#00d46a', '#29b6f6', '#ff4da6', '#ffd230', '#a855f7'];
+    const flowerColors = ['#ff1777', '#ffd600', '#00e5ff', '#ff6a00', '#b347ff'];
+    const hillGeo = new THREE.SphereGeometry(22, 16, 12);
+    const flowerGeo = new THREE.SphereGeometry(0.28, 8, 6);
+    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 3.2, 8);
+    const crownGeo = new THREE.DodecahedronGeometry(2.0, 1);
+    disposables.push(hillMat, trunkMat, hillGeo, flowerGeo, trunkGeo, crownGeo);
+
+    // Radiant arching rainbow spanning mid-sky!
+    const rainbowCols = ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#00b0ff', '#aa00ff'];
+    rainbowCols.forEach((hex, idx) => {
+      const rGeo = new THREE.TorusGeometry(34 - idx * 1.15, 0.55, 8, 48, Math.PI);
+      const rMat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.88 });
+      disposables.push(rGeo, rMat);
+      const arc = new THREE.Mesh(rGeo, rMat);
+      arc.position.set(TRACK_LENGTH * 0.58, -1, -halfWidth - 28);
+      arc.rotation.y = Math.PI * 0.08;
+      parent.add(arc);
+    });
+
+    for (let x = -6; x <= TRACK_LENGTH + 14; x += 2.8) {
+      for (const side of [-1, 1]) {
+        const z = side * (halfWidth + 2.0 + rng(x * 2.1 + side) * 3.8);
+        const fMat = new THREE.MeshStandardMaterial({ color: flowerColors[Math.abs(Math.round(x * 3 + side)) % flowerColors.length], emissive: new THREE.Color('#221122'), emissiveIntensity: 0.15, roughness: 0.45 });
+        disposables.push(fMat);
+        const fl = new THREE.Mesh(flowerGeo, fMat);
+        fl.position.set(x, 0.25, z);
+        parent.add(fl);
+      }
+    }
+    for (let x = -8; x <= TRACK_LENGTH + 14; x += 11) {
+      for (const side of [-1, 1]) {
+        const z = side * (halfWidth + 8.5 + rng(x + side) * 4);
+        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+        trunk.position.set(x, 1.6, z);
+        const cMat = new THREE.MeshStandardMaterial({ color: crownColors[Math.abs(Math.round(x + side)) % crownColors.length], roughness: 0.6 });
+        disposables.push(cMat);
+        const crown = new THREE.Mesh(crownGeo, cMat);
+        crown.position.set(x, 4.0, z);
+        parent.add(trunk, crown);
+      }
+    }
+    for (let i = 0; i < 14; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const hill = new THREE.Mesh(hillGeo, hillMat);
+      hill.scale.set(1.5, 0.48, 1.15);
+      hill.position.set(-22 + i * 10, -3.5, side * (halfWidth + 40));
+      parent.add(hill);
+    }
+    return;
+  }
+
+  // ========== 5. HOLIDAY / WINTER / SWEET WONDERLANDS (FULL BLINKING LIGHTS & TREES!) ==========
+  const isSweet = ['gingerbread', 'candy'].includes(theme);
+
+  // Garland blinking lights running along BOTH trackside fences!
+  for (const side of [-1, 1]) {
+    const zFence = side * (halfWidth + 0.62);
+    for (let x = -4; x <= TRACK_LENGTH + 10; x += 2.4) {
+      const sag = Math.abs(Math.sin((x + 4) * 0.52)) * 0.18;
+      pushBlinkBulb(anim, x, 0.96 - sag, zFence, Math.round(x * 0.5) + (side > 0 ? 2 : 0));
+    }
+  }
+
+  // Ornate Victorian / holiday street lamps lining BOTH sides every 10 units
+  const lampPostGeo = new THREE.CylinderGeometry(0.11, 0.18, 4.4, 8);
+  const lampBaseGeo = new THREE.CylinderGeometry(0.32, 0.42, 0.55, 8);
+  const lampGlobeGeo = new THREE.SphereGeometry(0.34, 10, 8);
+  const lampArmGeo = new THREE.BoxGeometry(0.12, 0.12, 0.95);
+  const lampMat = new THREE.MeshStandardMaterial({ color: isSweet ? '#f2ece2' : '#1f2530', roughness: 0.35, metalness: 0.8 });
+  const globeMat = new THREE.MeshStandardMaterial({
+    color: '#fff6d8',
+    emissive: new THREE.Color(isNight ? '#ffbe4a' : '#ffe091'),
+    emissiveIntensity: isNight ? 2.4 : 1.5,
+    roughness: 0.15,
+    toneMapped: false,
+  });
+  const wreathMat = new THREE.MeshStandardMaterial({ color: '#1b6d3c', roughness: 0.78 });
+  const wreathGeo = new THREE.TorusGeometry(0.32, 0.09, 6, 12);
+  disposables.push(lampPostGeo, lampBaseGeo, lampGlobeGeo, lampArmGeo, lampMat, globeMat, wreathMat, wreathGeo);
+
+  for (let x = -6; x <= TRACK_LENGTH + 12; x += 10) {
+    for (const side of [-1, 1]) {
+      const z = side * (halfWidth + 2.05);
+      const post = new THREE.Mesh(lampPostGeo, lampMat);
+      post.position.set(x, 2.2, z);
+      post.castShadow = true;
+      const base = new THREE.Mesh(lampBaseGeo, lampMat);
+      base.position.set(x, 0.275, z);
+      const arm = new THREE.Mesh(lampArmGeo, lampMat);
+      arm.position.set(x, 4.1, z - side * 0.42);
+      const globe = new THREE.Mesh(lampGlobeGeo, globeMat);
+      globe.position.set(x, 4.48, z - side * 0.72);
+      const wreath = new THREE.Mesh(wreathGeo, wreathMat);
+      wreath.position.set(x, 3.0, z - side * 0.22);
+      wreath.rotation.y = Math.PI / 2;
+      parent.add(post, base, arm, globe, wreath);
+      pushBlinkBulb(anim, x - 0.16, 2.86, z - side * 0.28, Math.round(x));
+      pushBlinkBulb(anim, x + 0.16, 3.12, z - side * 0.28, Math.round(x) + 2);
+    }
+  }
+
+  // Abundant foreground wrapped gift stacks, twinkling pine shrubs & snowbanks
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const ribbonGeo = new THREE.BoxGeometry(1.06, 0.14, 0.14);
+  const shrubGeo = new THREE.ConeGeometry(0.75, 1.55, 8);
+  const moundGeo = new THREE.SphereGeometry(1.6, 12, 8);
+  const palette = isSweet
+    ? ['#ff5c93', '#4ecdc4', '#ffe066', '#b388ff', '#ff9f43']
+    : ['#d62839', '#1d7a47', '#f0b93e', '#2669b5', '#9e3e72'];
+  const giftMats = palette.map((hex) => {
+    const m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.34, metalness: 0.14 });
+    disposables.push(m);
+    return m;
+  });
+  const goldRibbon = new THREE.MeshStandardMaterial({ color: '#ffd966', roughness: 0.25, metalness: 0.8 });
+  const shrubMat = new THREE.MeshStandardMaterial({ color: '#1b5539', roughness: 0.86 });
+  const moundMat = new THREE.MeshStandardMaterial({
+    color: isSweet ? '#f2dfeb' : '#d6e2ef',
+    roughness: 0.94,
+  });
+  disposables.push(boxGeo, ribbonGeo, shrubGeo, moundGeo, goldRibbon, shrubMat, moundMat);
+
+  for (let x = -8; x <= TRACK_LENGTH + 14; x += 4.5) {
+    for (const side of [-1, 1]) {
+      const seed = rng(x * 3.7 + side * 19.3);
+      const z = side * (halfWidth + 3.0 + seed * 1.9);
+      const kind = Math.floor(rng(x * 1.9 + side * 7.1) * 3);
+
+      if (kind === 0) {
+        const s1 = 0.65 + rng(x * 5.1) * 0.45;
+        const m1 = giftMats[Math.floor(seed * giftMats.length) % giftMats.length];
+        const b1 = new THREE.Mesh(boxGeo, m1);
+        b1.scale.set(s1, s1 * 0.9, s1);
+        b1.position.set(x, s1 * 0.45, z);
+        b1.rotation.y = seed * Math.PI;
+        b1.castShadow = true;
+        const r1 = new THREE.Mesh(ribbonGeo, goldRibbon);
+        r1.scale.set(s1, s1, s1);
+        r1.position.set(x, s1 * 0.9, z);
+        r1.rotation.y = b1.rotation.y;
+        parent.add(b1, r1);
+        if (seed > 0.42) {
+          const s2 = s1 * 0.68;
+          const m2 = giftMats[(Math.floor(seed * 7) + 2) % giftMats.length];
+          const b2 = new THREE.Mesh(boxGeo, m2);
+          b2.scale.set(s2, s2, s2);
+          b2.position.set(x + s1 * 0.65, s2 * 0.5, z + side * 0.25);
+          b2.rotation.y = seed * 2.1;
+          parent.add(b2);
+        }
+      } else if (kind === 1) {
+        const sc = 0.72 + seed * 0.75;
+        const sh = new THREE.Mesh(shrubGeo, shrubMat);
+        sh.scale.setScalar(sc);
+        sh.position.set(x, 0.72 * sc, z);
+        sh.castShadow = true;
+        parent.add(sh);
+        pushBlinkBulb(anim, x, 1.48 * sc, z, Math.round(x) + side);
+        pushBlinkBulb(anim, x + 0.35 * sc, 0.68 * sc, z - side * 0.3 * sc, Math.round(x) + 3);
+      } else {
+        const mound = new THREE.Mesh(moundGeo, moundMat);
+        mound.scale.set(1.4 + seed * 1.1, 0.42 + seed * 0.3, 1.0 + seed * 0.65);
+        mound.position.set(x, 0.14, z + side * 0.75);
+        parent.add(mound);
+      }
+    }
+  }
+
+  // Dense flanking spiral-lit Christmas trees
+  const treeFoliage = isSweet ? '#26786a' : '#185036';
+  for (let x = -10; x <= TRACK_LENGTH + 16; x += 11.5) {
+    for (const side of [-1, 1]) {
+      const jitter = (rng(x * 2.7 + side) - 0.5) * 3.0;
+      const depth = halfWidth + 6.8 + rng(x * 4.1 + side * 3) * 4.8;
+      const sc = 0.85 + rng(x * 1.3 + side * 5) * 0.55;
+      addDecoratedTree(parent, x + jitter, side * depth, sc, disposables, anim, treeFoliage, true);
+    }
+  }
+
+  // Grand snow-capped alpine mountain skyline
+  const ridgeGeo = new THREE.ConeGeometry(16, 26, 7);
+  const capGeo = new THREE.ConeGeometry(7.2, 11.5, 7);
+  const ridgeMat = new THREE.MeshStandardMaterial({
+    color: isNight ? '#1e2c44' : isSweet ? '#9d8ec4' : '#6c87a6',
+    roughness: 0.96,
+  });
+  const capMat = new THREE.MeshStandardMaterial({
+    color: isSweet ? '#f2dfeb' : '#d8e4f0',
+    roughness: 0.9,
+  });
+  disposables.push(ridgeGeo, capGeo, ridgeMat, capMat);
+
+  for (let i = 0; i < 20; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = -34 + (i / 2) * 19 + rng(i * 3.3) * 8;
+    const z = side * (halfWidth + 46 + rng(i * 5.9) * 28);
+    const scX = 0.9 + rng(i * 2.1) * 1.25;
+    const scY = 0.72 + rng(i * 7.7) * 1.05;
+    const peak = new THREE.Mesh(ridgeGeo, ridgeMat);
+    peak.scale.set(scX, scY, scX * 0.92);
+    peak.position.set(x, 12.2 * scY - 0.5, z);
+    peak.rotation.y = rng(i * 4.5) * Math.PI;
+    parent.add(peak);
     const cap = new THREE.Mesh(capGeo, capMat);
-    cap.position.set(0, height + 0.32, side * (halfWidth + 0.7));
-    gantry.add(cap);
+    cap.scale.set(scX, scY, scX * 0.92);
+    cap.position.set(x, 19.8 * scY - 0.5, z);
+    cap.rotation.y = peak.rotation.y;
+    parent.add(cap);
+  }
+}
+
+/** Towering golden championship trophy & victory podium beyond the finish line */
+function addVictoryPodium(
+  parent: THREE.Group,
+  event: RaceEventDef,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators
+): void {
+  const g = new THREE.Group();
+  g.position.set(TRACK_FINISH_X + 7.5, 0, 0);
+
+  const baseMat = new THREE.MeshStandardMaterial({ color: '#1b202c', roughness: 0.45, metalness: 0.5 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: event.accentHex, roughness: 0.35, metalness: 0.25 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: '#f5ca5a',
+    emissive: new THREE.Color('#7a5308'),
+    emissiveIntensity: 0.28,
+    roughness: 0.14,
+    metalness: 0.94,
+    envMapIntensity: 1.6,
+  });
+  const plinthGeo = new THREE.CylinderGeometry(3.2, 3.6, 1.1, 20);
+  const trimGeo = new THREE.TorusGeometry(3.25, 0.12, 8, 24);
+  const cupBaseGeo = new THREE.CylinderGeometry(0.9, 1.25, 0.85, 16);
+  const stemGeo = new THREE.CylinderGeometry(0.32, 0.48, 1.5, 12);
+  const bowlGeo = new THREE.CylinderGeometry(1.45, 0.65, 1.9, 20);
+  const handleGeo = new THREE.TorusGeometry(0.65, 0.12, 8, 16, Math.PI);
+  const starGeo = new THREE.OctahedronGeometry(0.55, 0);
+  disposables.push(baseMat, accentMat, goldMat, plinthGeo, trimGeo, cupBaseGeo, stemGeo, bowlGeo, handleGeo, starGeo);
+
+  const plinth = new THREE.Mesh(plinthGeo, baseMat);
+  plinth.position.y = 0.55;
+  plinth.receiveShadow = true;
+  const trim = new THREE.Mesh(trimGeo, goldMat);
+  trim.rotation.x = Math.PI / 2;
+  trim.position.y = 1.05;
+  const cupBase = new THREE.Mesh(cupBaseGeo, accentMat);
+  cupBase.position.y = 1.5;
+
+  const trophy = new THREE.Group();
+  trophy.position.y = 2.6;
+  const stem = new THREE.Mesh(stemGeo, goldMat);
+  const bowl = new THREE.Mesh(bowlGeo, goldMat);
+  bowl.position.y = 1.45;
+  const hL = new THREE.Mesh(handleGeo, goldMat);
+  hL.position.set(0, 1.65, 1.22);
+  hL.rotation.set(0, Math.PI / 2, -Math.PI / 2);
+  const hR = new THREE.Mesh(handleGeo, goldMat);
+  hR.position.set(0, 1.65, -1.22);
+  hR.rotation.set(0, Math.PI / 2, Math.PI / 2);
+  const topStar = new THREE.Mesh(starGeo, goldMat);
+  topStar.position.y = 3.1;
+  trophy.add(stem, bowl, hL, hR, topStar);
+  anim.spinners.push({ obj: trophy, axis: 'y', speed: 0.75 });
+  anim.bobbers.push({ obj: topStar, baseY: 3.1, amp: 0.16, speed: 2.8, phase: 0 });
+
+  g.add(plinth, trim, cupBase, trophy);
+  parent.add(g);
+}
+
+function addSpectatorSnowman(
+  parent: THREE.Group,
+  x: number,
+  z: number,
+  rotY: number,
+  hatColor: string,
+  scarfColor: string,
+  disposables: Array<{ dispose: () => void }>
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.86 });
+  const coalMat = new THREE.MeshStandardMaterial({ color: '#1b1f26', roughness: 0.4 });
+  const scarfMat = new THREE.MeshStandardMaterial({ color: scarfColor, roughness: 0.78 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.55 });
+  const carrotMat = new THREE.MeshStandardMaterial({ color: '#ee6b17', roughness: 0.5 });
+
+  const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), snowMat);
+  b1.position.y = 0.62;
+  b1.castShadow = true;
+  const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 10), snowMat);
+  b2.position.y = 1.48;
+  const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), snowMat);
+  b3.position.y = 2.15;
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.09, 8, 14), scarfMat);
+  scarf.rotation.x = Math.PI / 2;
+  scarf.position.y = 1.85;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.34, 8), carrotMat);
+  nose.rotation.z = -Math.PI / 2;
+  nose.position.set(0.38, 2.14, 0);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.42, 12), hatMat);
+  hat.position.y = 2.58;
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 12), coalMat);
+  brim.position.y = 2.38;
+  disposables.push(snowMat, coalMat, scarfMat, hatMat, carrotMat, b1.geometry, b2.geometry, b3.geometry, scarf.geometry, nose.geometry, hat.geometry, brim.geometry);
+  g.add(b1, b2, b3, scarf, nose, hat, brim);
+  parent.add(g);
+}
+
+/** 4 distinct animated gingerbread architecture styles */
+function addGingerbreadBuilding(
+  parent: THREE.Group,
+  x: number,
+  z: number,
+  rotY: number,
+  scale: number,
+  variant: number,
+  wallTex: THREE.CanvasTexture,
+  stripeTex: THREE.CanvasTexture,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators
+): void {
+  const house = new THREE.Group();
+  house.position.set(x, 0, z);
+  house.rotation.y = rotY;
+  house.scale.setScalar(scale);
+
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78 });
+  const roofColors = ['#6e3418', '#b82436', '#1f7a4c', '#5b3822'];
+  const roofMat = new THREE.MeshStandardMaterial({ color: roofColors[variant % roofColors.length], roughness: 0.72 });
+  const icingMat = new THREE.MeshPhysicalMaterial({ color: '#fff9f0', roughness: 0.28, clearcoat: 0.65 });
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: '#fff2c4',
+    emissive: new THREE.Color('#ffaa38'),
+    emissiveIntensity: 1.35,
+  });
+  const candyMat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.26 });
+  disposables.push(wallMat, roofMat, icingMat, glowMat, candyMat);
+
+  if (variant % 4 === 0) {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.8, 4.8), wallMat);
+    base.position.y = 1.9;
+    base.castShadow = true;
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.3, 5.3), icingMat);
+    skirt.position.y = 0.15;
+    const rGeo = new THREE.BoxGeometry(6.3, 0.42, 3.6);
+    const roofL = new THREE.Mesh(rGeo, roofMat);
+    roofL.position.set(0, 4.75, 1.38);
+    roofL.rotation.x = 0.62;
+    const roofR = new THREE.Mesh(rGeo, roofMat);
+    roofR.position.set(0, 4.75, -1.38);
+    roofR.rotation.x = -0.62;
+    const iceSlabGeo = new THREE.BoxGeometry(6.45, 0.28, 3.75);
+    const iceL = new THREE.Mesh(iceSlabGeo, icingMat);
+    iceL.position.set(0, 4.96, 1.4);
+    iceL.rotation.x = 0.62;
+    const iceR = new THREE.Mesh(iceSlabGeo, icingMat);
+    iceR.position.set(0, 4.96, -1.4);
+    iceR.rotation.x = -0.62;
+    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 6.5, 12), icingMat);
+    ridge.rotation.z = Math.PI / 2;
+    ridge.position.set(0, 5.82, 0);
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.2, 1.0), roofMat);
+    chimney.position.set(1.7, 5.4, -0.9);
+    const chCap = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.28, 1.22), icingMat);
+    chCap.position.set(1.7, 6.55, -0.9);
+    disposables.push(base.geometry, skirt.geometry, rGeo, iceSlabGeo, ridge.geometry, chimney.geometry, chCap.geometry);
+    house.add(base, skirt, roofL, roofR, iceL, iceR, ridge, chimney, chCap);
+    addChimneySmoke(house, 1.7, 6.85, -0.9, disposables, anim);
+  } else if (variant % 4 === 1) {
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.4, 4.6), wallMat);
+    lower.position.y = 1.7;
+    lower.castShadow = true;
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.0, 3.8), wallMat);
+    upper.position.y = 4.9;
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.45, 4.4), icingMat);
+    trim.position.y = 3.45;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(3.2, 4.2, 4), roofMat);
+    spire.position.y = 8.4;
+    spire.rotation.y = Math.PI / 4;
+    const icingTip = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.6, 4), icingMat);
+    icingTip.position.y = 9.8;
+    icingTip.rotation.y = Math.PI / 4;
+    const gumMat = new THREE.MeshStandardMaterial({ color: '#e03545', roughness: 0.2 });
+    const gum = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), gumMat);
+    gum.position.y = 10.7;
+    disposables.push(lower.geometry, upper.geometry, trim.geometry, spire.geometry, icingTip.geometry, gum.geometry, gumMat);
+    house.add(lower, upper, trim, spire, icingTip, gum);
+  } else if (variant % 4 === 2) {
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.7, 5.4, 14), wallMat);
+    tower.position.y = 2.7;
+    tower.castShadow = true;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.35, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), icingMat);
+    dome.position.y = 5.35;
+    const rotor = new THREE.Group();
+    rotor.position.set(2.38, 4.2, 0);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.45, 12), candyMat);
+    hub.rotation.z = Math.PI / 2;
+    rotor.add(hub);
+    const bladeGeo = new THREE.BoxGeometry(0.18, 3.6, 0.85);
+    disposables.push(tower.geometry, dome.geometry, hub.geometry, bladeGeo);
+    for (let i = 0; i < 4; i++) {
+      const blade = new THREE.Mesh(bladeGeo, candyMat);
+      blade.rotation.x = (i * Math.PI) / 2;
+      rotor.add(blade);
+    }
+    anim.spinners.push({ obj: rotor, axis: 'x', speed: 1.05 });
+    house.add(tower, dome, rotor);
+  } else {
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 3.1, 0.5, 16), icingMat);
+    floor.position.y = 0.25;
+    const colGeo = new THREE.CylinderGeometry(0.24, 0.24, 3.6, 10);
+    disposables.push(floor.geometry, colGeo);
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      const col = new THREE.Mesh(colGeo, candyMat);
+      col.position.set(Math.cos(ang) * 2.2, 2.0, Math.sin(ang) * 2.2);
+      house.add(col);
+    }
+    const dome = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.6, 14), roofMat);
+    dome.position.y = 5.1;
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), glowMat);
+    orb.position.y = 2.6;
+    anim.bobbers.push({ obj: orb, baseY: 2.6, amp: 0.2, speed: 2.1, phase: x });
+    disposables.push(dome.geometry, orb.geometry);
+    house.add(floor, dome, orb);
   }
 
-  // Top cross-banner facing toward start/camera side
-  const bannerHeight = 2.05;
-  const bannerGeo = new THREE.BoxGeometry(0.55, bannerHeight, span);
-  const bannerTex = isFinish
-    ? createBannerTextTexture('FINISH', '#191d24', '#f7d560', event.accentHex, maxAnisotropy)
-    : createBannerTextTexture('START', event.accentHex, '#fff8ed', '#f5d27a', maxAnisotropy);
-  const checkerTex = createCheckerTexture(maxAnisotropy);
-  disposables.push(bannerGeo, bannerTex, checkerTex);
-
-  const bannerFrontMat = new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.48, metalness: 0.1 });
-  const sideMat = new THREE.MeshStandardMaterial({ color: isFinish ? '#1f242e' : event.accentHex, roughness: 0.6 });
-  disposables.push(bannerFrontMat, sideMat);
-
-  const beam = new THREE.Mesh(bannerGeo, [bannerFrontMat, bannerFrontMat, sideMat, sideMat, sideMat, sideMat]);
-  beam.position.set(0, height - 0.5, 0);
-  beam.castShadow = true;
-  gantry.add(beam);
-
-  // Subtle checker strip below finish gantry
-  if (isFinish) {
-    const stripGeo = new THREE.BoxGeometry(0.58, 0.52, span);
-    const stripMat = new THREE.MeshStandardMaterial({ map: checkerTex, roughness: 0.5 });
-    disposables.push(stripGeo, stripMat);
-    const strip = new THREE.Mesh(stripGeo, stripMat);
-    strip.position.set(0, height - 1.78, 0);
-    gantry.add(strip);
+  if (variant % 4 !== 3) {
+    const doorMat = new THREE.MeshStandardMaterial({ color: '#c42432', roughness: 0.42 });
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.0, 0.24), doorMat);
+    door.position.set(0, 1.0, 2.48);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.32, 12), glowMat);
+    glass.position.set(0, 1.35, 2.63);
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 6, 12), new THREE.MeshStandardMaterial({ color: '#1f7a44', roughness: 0.8 }));
+    wreath.position.set(0, 1.55, 2.64);
+    disposables.push(door.geometry, doorMat, glass.geometry, wreath.geometry, wreath.material as THREE.Material);
+    house.add(door, glass, wreath);
   }
 
-  // Ground start / finish line mat
-  const groundLineGeo = new THREE.PlaneGeometry(isFinish ? 2.4 : 1.0, halfWidth * 2);
-  const groundLineMat = isFinish
-    ? new THREE.MeshStandardMaterial({
-        map: checkerTex,
-        roughness: 0.6,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      })
-    : new THREE.MeshStandardMaterial({
-        color: '#faf6ee',
-        roughness: 0.55,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      });
-  disposables.push(groundLineGeo, groundLineMat);
-  const line = new THREE.Mesh(groundLineGeo, groundLineMat);
-  line.rotation.x = -Math.PI / 2;
-  line.rotation.z = Math.PI / 2;
-  line.position.y = 0.04;
-  line.receiveShadow = true;
-  gantry.add(line);
+  parent.add(house);
+}
 
-  return gantry;
+function addVillageCottage(
+  parent: THREE.Group,
+  x: number,
+  z: number,
+  rotY: number,
+  scale: number,
+  wallTex: THREE.CanvasTexture,
+  roofHex: string,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators,
+  width = 5.8,
+  height = 3.6,
+  snowy = true
+): void {
+  const cottage = new THREE.Group();
+  cottage.position.set(x, 0, z);
+  cottage.rotation.y = rotY;
+  cottage.scale.setScalar(scale);
+
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.84 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: roofHex, roughness: 0.78 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, 4.6), wallMat);
+  body.position.y = height * 0.5;
+  body.castShadow = true;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(width * 0.82, 3.0, 4), roofMat);
+  roof.position.y = height + 1.45;
+  roof.rotation.y = Math.PI / 4;
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.8, 0.75), roofMat);
+  chim.position.set(width * 0.25, height + 1.9, -0.8);
+  disposables.push(wallMat, roofMat, body.geometry, roof.geometry, chim.geometry);
+  cottage.add(body, roof, chim);
+
+  if (snowy) {
+    const snowMat = new THREE.MeshStandardMaterial({ color: '#f2f7fc', roughness: 0.88 });
+    const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(width * 0.72, 1.5, 4), snowMat);
+    snowRoof.position.y = height + 2.3;
+    snowRoof.rotation.y = Math.PI / 4;
+    const baseSkirt = new THREE.Mesh(new THREE.BoxGeometry(width + 0.5, 0.24, 5.1), snowMat);
+    baseSkirt.position.y = 0.12;
+    disposables.push(snowMat, snowRoof.geometry, baseSkirt.geometry);
+    cottage.add(snowRoof, baseSkirt);
+    addChimneySmoke(cottage, width * 0.25, height + 3.0, -0.8, disposables, anim);
+  }
+  parent.add(cottage);
+}
+
+function addLanternRow(
+  parent: THREE.Group,
+  halfWidth: number,
+  spacing: number,
+  glowHex: string,
+  postHex: string,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators,
+  withWreath = false
+): void {
+  const postGeo = new THREE.CylinderGeometry(0.11, 0.16, 3.4, 8);
+  const postMat = new THREE.MeshStandardMaterial({ color: postHex, roughness: 0.5, metalness: 0.45 });
+  const glowGeo = new THREE.BoxGeometry(0.42, 0.56, 0.42);
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: glowHex,
+    emissive: new THREE.Color(glowHex),
+    emissiveIntensity: 1.55,
+    roughness: 0.16,
+  });
+  const haloGeo = new THREE.SphereGeometry(0.68, 10, 8);
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: glowHex,
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false,
+  });
+  const wreathMat = new THREE.MeshStandardMaterial({ color: '#1f7a44', roughness: 0.8 });
+  const wreathGeo = new THREE.TorusGeometry(0.28, 0.08, 6, 12);
+  disposables.push(postGeo, postMat, glowGeo, glowMat, haloGeo, haloMat, wreathMat, wreathGeo);
+  anim.flickerMats.push({ mat: glowMat, base: 1.55, amp: 0.18, phase: 0.5, speed: 3.1 });
+
+  for (let x = 5; x < TRACK_LENGTH; x += spacing) {
+    for (const side of [-1, 1]) {
+      const z = side * (halfWidth + 1.3);
+      const post = new THREE.Mesh(postGeo, postMat);
+      post.position.set(x, 1.7, z);
+      const lamp = new THREE.Mesh(glowGeo, glowMat);
+      lamp.position.set(x, 3.55, z);
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.position.set(x, 3.55, z);
+      parent.add(post, lamp, halo);
+      if (withWreath) {
+        const w = new THREE.Mesh(wreathGeo, wreathMat);
+        w.position.set(x, 2.55, side * (halfWidth + 1.12));
+        parent.add(w);
+      }
+    }
+  }
 }
 
 function addPineForest(
   parent: THREE.Group,
   halfWidth: number,
   isSnowy: boolean,
+  foliageHex: string,
   count: number,
   disposables: Array<{ dispose: () => void }>
 ): void {
@@ -157,10 +1449,9 @@ function addPineForest(
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#4c3424', roughness: 0.92 });
   const tier1Geo = new THREE.ConeGeometry(2.3, 3.8, 9);
   const tier2Geo = new THREE.ConeGeometry(1.75, 3.3, 9);
-  const foliageColor = isSnowy ? '#214a42' : '#2e5d3d';
-  const foliageMat = new THREE.MeshStandardMaterial({ color: foliageColor, roughness: 0.85 });
+  const foliageMat = new THREE.MeshStandardMaterial({ color: foliageHex, roughness: 0.85 });
   const snowCapGeo = new THREE.ConeGeometry(1.15, 1.8, 9);
-  const snowCapMat = new THREE.MeshStandardMaterial({ color: '#f2f7fc', roughness: 0.9 });
+  const snowCapMat = new THREE.MeshStandardMaterial({ color: '#f3f8fc', roughness: 0.9 });
   disposables.push(trunkGeo, trunkMat, tier1Geo, tier2Geo, foliageMat, snowCapGeo, snowCapMat);
 
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
@@ -173,12 +1464,12 @@ function addPineForest(
 
   for (let i = 0; i < count; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const x = -18 + Math.random() * (TRACK_LENGTH + 48);
-    const z = side * (halfWidth + 4.5 + Math.random() * 24);
-    const scale = 0.78 + Math.random() * 0.65;
+    const x = -18 + rng(i * 3.1) * (TRACK_LENGTH + 48);
+    const z = side * (halfWidth + 8.5 + rng(i * 5.7) * 26);
+    const scale = 0.72 + rng(i * 7.3) * 0.78;
 
     dummy.position.set(x, 1.1 * scale, z);
-    dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+    dummy.rotation.set(0, rng(i * 11.1) * Math.PI * 2, 0);
     dummy.scale.setScalar(scale);
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
@@ -191,7 +1482,7 @@ function addPineForest(
     dummy.updateMatrix();
     tier2s.setMatrixAt(i, dummy.matrix);
 
-    tint.set(foliageColor).offsetHSL((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08);
+    tint.set(foliageHex).offsetHSL((rng(i * 2.9) - 0.5) * 0.03, (rng(i * 4.3) - 0.5) * 0.08, (rng(i * 6.7) - 0.5) * 0.08);
     tier1s.setColorAt(i, tint);
     tier2s.setColorAt(i, tint);
 
@@ -212,29 +1503,158 @@ function addPineForest(
   }
 }
 
+function buildGantry(
+  x: number,
+  halfWidth: number,
+  event: RaceEventDef,
+  isFinish: boolean,
+  maxAnisotropy: number,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators
+): THREE.Group {
+  const gantry = new THREE.Group();
+  gantry.position.set(x, 0, 0);
+
+  let pillarMat: THREE.Material;
+  if (event.id === 'gingerbread' || event.id === 'candy' || event.id === 'cake') {
+    const tex = createStripeTexture('#d12836', '#fff8ef', maxAnisotropy, 1);
+    tex.repeat.set(1, 3);
+    disposables.push(tex);
+    pillarMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.08 });
+  } else {
+    const pillarColor =
+      event.id === 'donkey' ? '#c88d5c'
+      : event.id === 'duck' ? '#6d4c33'
+      : event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' ? '#f0ca69'
+      : event.id === 'car' || event.id === 'train' ? '#242934'
+      : '#523426';
+    pillarMat = new THREE.MeshStandardMaterial({
+      color: pillarColor,
+      roughness: event.id === 'unicorn' || event.id === 'car' || event.id === 'sleigh' ? 0.2 : 0.62,
+      metalness: event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' ? 0.88 : event.id === 'car' ? 0.72 : 0.14,
+      envMapIntensity: 1.4,
+    });
+  }
+  disposables.push(pillarMat);
+
+  const height = 7.6;
+  const span = halfWidth * 2 + 1.8;
+  const postGeo = new THREE.CylinderGeometry(0.46, 0.56, height, 14);
+  const plinthGeo = new THREE.CylinderGeometry(0.82, 0.92, 0.48, 12);
+  const finialGeo = isFinish ? new THREE.OctahedronGeometry(0.68, 0) : new THREE.SphereGeometry(0.64, 14, 10);
+  disposables.push(postGeo, plinthGeo, finialGeo);
+
+  for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(postGeo, pillarMat);
+    post.position.set(0, height * 0.5, side * (halfWidth + 0.8));
+    post.castShadow = true;
+    post.receiveShadow = true;
+    const base = new THREE.Mesh(plinthGeo, pillarMat);
+    base.position.set(0, 0.24, side * (halfWidth + 0.8));
+    gantry.add(post, base);
+
+    const capMat = new THREE.MeshStandardMaterial({
+      color: isFinish ? '#f5cb5c' : event.accentHex,
+      emissive: new THREE.Color(isFinish ? '#b87d10' : event.accentHex),
+      emissiveIntensity: isFinish ? 0.62 : 0.28,
+      roughness: 0.18,
+      metalness: isFinish ? 0.92 : 0.35,
+      envMapIntensity: 1.5,
+    });
+    disposables.push(capMat);
+    const cap = new THREE.Mesh(finialGeo, capMat);
+    cap.position.set(0, height + 0.55, side * (halfWidth + 0.8));
+    if (isFinish) {
+      anim.spinners.push({ obj: cap, axis: 'y', speed: 1.8 });
+    }
+    gantry.add(cap);
+  }
+
+  const bannerHeight = 2.15;
+  const bannerGeo = new THREE.BoxGeometry(0.58, bannerHeight, span);
+  const bannerTex = isFinish
+    ? createBannerTextTexture('FINISH', '#141923', '#ffe078', event.accentHex, maxAnisotropy)
+    : createBannerTextTexture('START', event.accentHex, '#fff9ee', '#ffd978', maxAnisotropy);
+  const checkerTex = createCheckerTexture(maxAnisotropy);
+  disposables.push(bannerGeo, bannerTex, checkerTex);
+
+  const bannerFrontMat = new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.38, metalness: 0.18 });
+  const sideMat = new THREE.MeshStandardMaterial({ color: isFinish ? '#1c222c' : event.accentHex, roughness: 0.48 });
+  disposables.push(bannerFrontMat, sideMat);
+
+  const beam = new THREE.Mesh(bannerGeo, [bannerFrontMat, bannerFrontMat, sideMat, sideMat, sideMat, sideMat]);
+  beam.position.set(0, height - 0.55, 0);
+  beam.castShadow = true;
+  gantry.add(beam);
+
+  if (isFinish) {
+    const stripGeo = new THREE.BoxGeometry(0.64, 0.54, span);
+    const stripMat = new THREE.MeshStandardMaterial({ map: checkerTex, roughness: 0.45 });
+    disposables.push(stripGeo, stripMat);
+    const strip = new THREE.Mesh(stripGeo, stripMat);
+    strip.position.set(0, height - 1.88, 0);
+    gantry.add(strip);
+  }
+
+  const groundLineGeo = new THREE.PlaneGeometry(isFinish ? 2.6 : 1.1, halfWidth * 2);
+  const groundLineMat = isFinish
+    ? new THREE.MeshStandardMaterial({
+        map: checkerTex,
+        roughness: 0.52,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: '#faf6ee',
+        roughness: 0.52,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
+  disposables.push(groundLineGeo, groundLineMat);
+  const line = new THREE.Mesh(groundLineGeo, groundLineMat);
+  line.rotation.x = -Math.PI / 2;
+  line.rotation.z = Math.PI / 2;
+  line.position.y = 0.04;
+  line.receiveShadow = true;
+  gantry.add(line);
+
+  return gantry;
+}
+
+/**
+ * 18 distinct, richly animated, non-repetitive 3D worlds!
+ */
 function addThemeProps(
   theme: RaceThemeId,
   parent: THREE.Group,
   halfWidth: number,
   maxAnisotropy: number,
-  disposables: Array<{ dispose: () => void }>
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators
 ): void {
-  // Distant mountain / ridge silhouette horizon ring so the world feels vast
-  if (theme === 'snowman' || theme === 'reindeer' || theme === 'donkey') {
-    const peakGeo = new THREE.ConeGeometry(16, 28, 6);
-    const peakColor = theme === 'donkey' ? '#b88b61' : theme === 'reindeer' ? '#2c485e' : '#8da9c4';
-    const peakMat = new THREE.MeshStandardMaterial({ color: peakColor, roughness: 0.95, flatShading: true });
+  // Varied distant horizon silhouettes
+  if (['snowman', 'reindeer', 'sleigh', 'santa', 'donkey', 'train'].includes(theme)) {
+    const peakGeo = new THREE.ConeGeometry(16, 32, 6);
+    const peakColor =
+      theme === 'donkey' ? '#c28c5c'
+      : theme === 'reindeer' ? '#24465e'
+      : theme === 'sleigh' ? '#8c6e8e'
+      : theme === 'santa' ? '#3d5878'
+      : '#8aaac8';
+    const peakMat = new THREE.MeshStandardMaterial({ color: peakColor, roughness: 0.94, flatShading: true });
     disposables.push(peakGeo, peakMat);
-    const peaks = new THREE.InstancedMesh(peakGeo, peakMat, 18);
+    const peaks = new THREE.InstancedMesh(peakGeo, peakMat, 22);
     const d = new THREE.Object3D();
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 22; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const x = -25 + (i / 18) * (TRACK_LENGTH + 75);
-      const z = side * (halfWidth + 46 + Math.random() * 20);
-      const s = 0.8 + Math.random() * 1.1;
-      d.position.set(x, 12 * s, z);
+      const x = -28 + (i / 22) * (TRACK_LENGTH + 95);
+      const z = side * (halfWidth + 46 + rng(i * 4.1) * 20);
+      const s = 0.72 + rng(i * 6.3) * 1.25;
+      d.position.set(x, 14 * s, z);
       d.scale.set(s * 1.4, s, s);
-      d.rotation.y = Math.random() * Math.PI;
+      d.rotation.y = rng(i * 8.2) * Math.PI;
       d.updateMatrix();
       peaks.setMatrixAt(i, d.matrix);
     }
@@ -242,248 +1662,929 @@ function addThemeProps(
     parent.add(peaks);
   }
 
-  // Side curb rails / decorative border posts running the entire course
-  if (theme === 'gingerbread') {
-    const stripeTex = createStripeTexture('#cc2b36', '#fff8ee', maxAnisotropy, 1);
-    stripeTex.repeat.set(1, 2);
-    const poleGeo = new THREE.CylinderGeometry(0.22, 0.22, 2.8, 12);
-    const poleMat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.35, metalness: 0.05 });
-    const gumGeo = new THREE.SphereGeometry(0.85, 14, 12);
-    const gumColors = ['#e04652', '#2ca56f', '#f0a630', '#9254c4'];
-    disposables.push(stripeTex, poleGeo, poleMat, gumGeo);
+  switch (theme) {
+    case 'gingerbread': {
+      const gbWallA = createGingerbreadWallTexture(maxAnisotropy, '#9c5629');
+      const gbWallB = createGingerbreadWallTexture(maxAnisotropy, '#7d411c');
+      const stripeTex = createStripeTexture('#cc2432', '#fff8ee', maxAnisotropy, 1);
+      const mintTex = createStripeTexture('#24a874', '#fff8ee', maxAnisotropy, 1);
+      stripeTex.repeat.set(1, 3);
+      mintTex.repeat.set(1, 3);
+      disposables.push(gbWallA, gbWallB, stripeTex, mintTex);
 
-    for (let x = 2; x < TRACK_LENGTH; x += 10) {
-      for (const side of [-1, 1]) {
-        const cane = new THREE.Mesh(poleGeo, poleMat);
-        cane.position.set(x, 1.4, side * (halfWidth + 1.1));
-        cane.castShadow = true;
-        parent.add(cane);
+      for (let i = 0; i < 12; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const hx = 4 + i * 8.1 + (rng(i * 2.1) - 0.5) * 1.8;
+        const hz = side * (halfWidth + 9.4 + (i % 3) * 2.1);
+        addGingerbreadBuilding(
+          parent, hx, hz, side > 0 ? Math.PI : 0, 0.88 + (i % 3) * 0.14,
+          i, i % 2 === 0 ? gbWallA : gbWallB, i % 3 === 0 ? mintTex : stripeTex, disposables, anim
+        );
+      }
+      addSignpost(parent, 14, -halfWidth - 2.6, 0.35, 'BAKERY', '#9e471e', '#fff8ee', '#f5cb66', disposables);
+      addSignpost(parent, 54, halfWidth + 2.6, Math.PI - 0.35, 'SUGAR LN', '#c42436', '#fff8ee', '#fff0d6', disposables);
 
-        const gumMat = new THREE.MeshStandardMaterial({
-          color: gumColors[(x + (side > 0 ? 1 : 0)) % gumColors.length],
-          roughness: 0.28,
-          metalness: 0.05,
-        });
-        disposables.push(gumMat);
-        const gum = new THREE.Mesh(gumGeo, gumMat);
-        gum.scale.set(1.2, 0.85, 1.2);
-        gum.position.set(x + 4.5, 0.55, side * (halfWidth + 3.2 + Math.random() * 6));
-        parent.add(gum);
+      const lolliColors = ['#e03545', '#27a86c', '#f5b82e', '#9254c4'];
+      const stickMat = new THREE.MeshStandardMaterial({ color: '#fff8ee', roughness: 0.5 });
+      const marshMat = new THREE.MeshStandardMaterial({ color: '#fffdf8', roughness: 0.9 });
+      disposables.push(stickMat, marshMat);
+      for (let x = 3; x < TRACK_LENGTH; x += 7) {
+        for (const side of [-1, 1]) {
+          const roll = rng(x * 3 + side * 11);
+          const zOff = halfWidth + 2.4 + roll * 2.8;
+          if (roll < 0.36) {
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 4.0, 8), stickMat);
+            stick.position.set(x, 2.0, side * zOff);
+            const swirl = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.36, 20), new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.18 }));
+            swirl.rotation.x = Math.PI / 2;
+            swirl.position.set(x, 4.3, side * zOff);
+            anim.spinners.push({ obj: swirl, axis: 'y', speed: 0.9 + roll });
+            disposables.push(stick.geometry, swirl.geometry, swirl.material as THREE.Material);
+            parent.add(stick, swirl);
+          } else if (roll < 0.68) {
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1.1, 12), marshMat);
+            m.position.set(x, 0.55, side * zOff);
+            disposables.push(m.geometry);
+            parent.add(m);
+          } else {
+            const gm = new THREE.MeshPhysicalMaterial({ color: lolliColors[Math.floor(roll * 16) % lolliColors.length], roughness: 0.18, clearcoat: 0.9 });
+            const gum = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), gm);
+            gum.scale.set(1.2, 0.85, 1.2);
+            gum.position.set(x, 0.55, side * zOff);
+            disposables.push(gm, gum.geometry);
+            parent.add(gum);
+          }
+        }
       }
+      addLanternRow(parent, halfWidth + 0.5, 16, '#ffe5a8', '#fff8ee', disposables, anim);
+      break;
     }
-    // Frosted gingerbread cottages in the distance
-    const wallGeo = new THREE.BoxGeometry(5.5, 4.2, 4.8);
-    const wallMat = new THREE.MeshStandardMaterial({ color: '#8f4f28', roughness: 0.85 });
-    const roofGeo = new THREE.ConeGeometry(4.6, 3.2, 4);
-    const roofMat = new THREE.MeshStandardMaterial({ color: '#fff8ef', roughness: 0.65 });
-    disposables.push(wallGeo, wallMat, roofGeo, roofMat);
-    for (let i = 0; i < 10; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const hx = 6 + i * 9;
-      const hz = side * (halfWidth + 12 + (i % 3) * 4);
-      const wall = new THREE.Mesh(wallGeo, wallMat);
-      wall.position.set(hx, 2.1, hz);
-      const roof = new THREE.Mesh(roofGeo, roofMat);
-      roof.position.set(hx, 5.6, hz);
-      roof.rotation.y = Math.PI / 4;
-      parent.add(wall, roof);
-    }
-  } else if (theme === 'snowman' || theme === 'reindeer') {
-    addPineForest(parent, halfWidth, true, 76, disposables);
-    // Warm wooden lantern posts lining track edge
-    const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 3.0, 8);
-    const postMat = new THREE.MeshStandardMaterial({ color: '#3b281c', roughness: 0.88 });
-    const glowGeo = new THREE.BoxGeometry(0.42, 0.55, 0.42);
-    const glowMat = new THREE.MeshStandardMaterial({
-      color: '#ffdfa0',
-      emissive: new THREE.Color('#ffaa38'),
-      emissiveIntensity: 1.35,
-      roughness: 0.2,
-    });
-    disposables.push(postGeo, postMat, glowGeo, glowMat);
-    for (let x = 4; x < TRACK_LENGTH; x += 14) {
-      for (const side of [-1, 1]) {
-        const post = new THREE.Mesh(postGeo, postMat);
-        post.position.set(x, 1.5, side * (halfWidth + 1.2));
-        const lamp = new THREE.Mesh(glowGeo, glowMat);
-        lamp.position.set(x, 3.1, side * (halfWidth + 1.2));
-        parent.add(post, lamp);
+
+    case 'snowman': {
+      const chaletTex = createCottageWallTexture('#5e402b', maxAnisotropy);
+      const stoneMat = new THREE.MeshStandardMaterial({ color: '#d8e7f4', roughness: 0.88 });
+      const iceMat = new THREE.MeshPhysicalMaterial({ color: '#a8e2ff', roughness: 0.1, transparent: true, opacity: 0.8, clearcoat: 1.0, envMapIntensity: 1.6 });
+      disposables.push(chaletTex, stoneMat, iceMat);
+
+      addVillageCottage(parent, 12, -halfWidth - 11.5, 0, 1.12, chaletTex, '#3a5575', disposables, anim);
+      addVillageCottage(parent, 44, halfWidth + 12.2, Math.PI, 1.05, chaletTex, '#4c3424', disposables, anim);
+      addVillageCottage(parent, 76, -halfWidth - 11, 0, 1.15, chaletTex, '#2b4a68', disposables, anim);
+
+      const hats = ['#1d222b', '#c82832', '#1f7a4c', '#2864a8'];
+      const scarves = ['#c82832', '#f0a630', '#2882c8', '#9c3fa8'];
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const sx = 6 + i * 8.6;
+        if (i % 3 === 0) {
+          addSpectatorSnowman(parent, sx, side * (halfWidth + 3.2), side > 0 ? -Math.PI / 2 : Math.PI / 2, hats[i % 4], scarves[i % 4], disposables);
+        } else if (i % 3 === 1) {
+          for (let k = -1; k <= 1; k++) {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 0.9), stoneMat);
+            b.position.set(sx + k * 1.4, 0.5, side * (halfWidth + 2.6));
+            disposables.push(b.geometry);
+            parent.add(b);
+          }
+          const top = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 0.9), stoneMat);
+          top.position.set(sx, 1.4, side * (halfWidth + 2.6));
+          disposables.push(top.geometry);
+          parent.add(top);
+        } else {
+          const c = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4.6, 6), iceMat);
+          c.position.set(sx, 2.3, side * (halfWidth + 3.4));
+          disposables.push(c.geometry);
+          parent.add(c);
+        }
       }
+      addSignpost(parent, 22, -halfWidth - 2.6, 0.25, 'FROST WAY', '#1f4f82', '#ffffff', '#d8f0ff', disposables);
+      addPineForest(parent, halfWidth + 5, true, '#1e4e44', 58, disposables);
+      addLanternRow(parent, halfWidth, 14, '#d9f2ff', '#2a3748', disposables, anim);
+      break;
     }
-    if (theme === 'reindeer') {
-      // Soft glowing aurora ribbons across the Nordic sky
-      const auroraColors = ['#3be3b8', '#4d9ee8'];
-      for (let i = 0; i < 2; i++) {
-        const aGeo = new THREE.PlaneGeometry(140, 22, 24, 1);
+
+    case 'santa': {
+      const redHouse = createCottageWallTexture('#7d1e28', maxAnisotropy, true);
+      const creamHouse = createCottageWallTexture('#a89378', maxAnisotropy);
+      const stripeTex = createStripeTexture('#c81d25', '#fff8ee', maxAnisotropy, 1);
+      stripeTex.repeat.set(1, 4);
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#f2c44d', roughness: 0.16, metalness: 0.94, envMapIntensity: 1.6 });
+      const boxMat = new THREE.MeshStandardMaterial({ color: '#c41e2e', roughness: 0.32, metalness: 0.28 });
+      disposables.push(redHouse, creamHouse, stripeTex, goldMat, boxMat);
+
+      addVillageCottage(parent, 10, -halfWidth - 11.5, 0, 1.18, redHouse, '#471219', disposables, anim, 6.8, 4.2);
+      addVillageCottage(parent, 34, halfWidth + 11.5, Math.PI, 1.1, creamHouse, '#5e1a20', disposables, anim, 6.0, 3.8);
+      addVillageCottage(parent, 60, -halfWidth - 11.8, 0, 1.2, redHouse, '#471219', disposables, anim, 7.0, 4.4);
+      addVillageCottage(parent, 82, halfWidth + 11.5, Math.PI, 1.08, creamHouse, '#1b4730', disposables, anim, 6.2, 3.9);
+
+      addSignpost(parent, 18, -halfWidth - 2.6, 0.3, 'NORTH POLE', '#a81c28', '#fff8ee', '#f5cb66', disposables);
+      addSignpost(parent, 58, halfWidth + 2.6, Math.PI - 0.3, 'TOY SHOP', '#1f6a40', '#fff8ee', '#f5cb66', disposables);
+
+      for (let x = 8; x < TRACK_LENGTH; x += 14) {
+        for (const side of [-1, 1]) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 3.8, 10), new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.32 }));
+          pole.position.set(x, 1.9, side * (halfWidth + 1.8));
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), goldMat);
+          orb.position.set(x, 4.0, side * (halfWidth + 1.8));
+          disposables.push(pole.geometry, pole.material as THREE.Material, orb.geometry);
+          parent.add(pole, orb);
+
+          if ((x + (side > 0 ? 7 : 0)) % 28 === 8) {
+            const mBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.9), boxMat);
+            mBox.position.set(x + 6, 1.1, side * (halfWidth + 3.8));
+            const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 12, 1, false, 0, Math.PI), boxMat);
+            dome.rotation.z = Math.PI / 2;
+            dome.rotation.y = Math.PI / 2;
+            dome.position.set(x + 6, 1.9, side * (halfWidth + 3.8));
+            disposables.push(mBox.geometry, dome.geometry);
+            parent.add(mBox, dome);
+          } else {
+            addDecoratedTree(parent, x + 6, side * (halfWidth + 5.2), 1.15, disposables, anim);
+          }
+        }
+      }
+      addLanternRow(parent, halfWidth + 0.5, 16, '#ffe49e', '#26201e', disposables, anim, true);
+      break;
+    }
+
+    case 'sleigh': {
+      const lodgeTex = createCottageWallTexture('#6e482b', maxAnisotropy);
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#5c3c24', roughness: 0.88 });
+      const bannerMat = new THREE.MeshStandardMaterial({ color: '#c42434', roughness: 0.55 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#f5ca5a', roughness: 0.22, metalness: 0.88 });
+      const flareMat = new THREE.MeshStandardMaterial({
+        color: '#ffb84a',
+        emissive: new THREE.Color('#ff7b1c'),
+        emissiveIntensity: 1.8,
+      });
+      disposables.push(lodgeTex, woodMat, bannerMat, goldMat, flareMat);
+      anim.flickerMats.push({ mat: flareMat, base: 1.8, amp: 0.45, phase: 1.2, speed: 6.2 });
+
+      for (const [sx, sz, rot] of [[24, -halfWidth - 9.5, 0], [64, halfWidth + 9.5, Math.PI]] as const) {
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(14, 3.8, 4.2), woodMat);
+        stand.position.set(sx, 1.9, sz);
+        stand.castShadow = true;
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.55, 5.4), bannerMat);
+        roof.position.set(sx, 4.2, sz);
+        roof.rotation.x = rot === 0 ? 0.2 : -0.2;
+        disposables.push(stand.geometry, roof.geometry);
+        parent.add(stand, roof);
+      }
+
+      for (let x = 8; x < TRACK_LENGTH; x += 10) {
+        for (const side of [-1, 1]) {
+          const slalom = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.2, 8), x % 20 === 8 ? bannerMat : goldMat);
+          slalom.position.set(x, 2.1, side * (halfWidth + 1.2));
+          slalom.rotation.x = side * -0.14;
+          const flag = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.08), x % 20 === 8 ? bannerMat : goldMat);
+          flag.position.set(x, 3.6, side * (halfWidth + 1.7));
+          const flare = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), flareMat);
+          flare.position.set(x + 4.5, 0.45, side * (halfWidth + 1.6));
+          disposables.push(slalom.geometry, flag.geometry, flare.geometry);
+          parent.add(slalom, flag, flare);
+        }
+      }
+      addVillageCottage(parent, 48, -halfWidth - 13, 0, 1.25, lodgeTex, '#473022', disposables, anim, 7.6, 4.2);
+      addSignpost(parent, 14, halfWidth + 2.8, Math.PI - 0.3, 'SUMMIT RUN', '#702648', '#fff5ea', '#f5cb66', disposables);
+      addPineForest(parent, halfWidth + 6, true, '#21424c', 50, disposables);
+      break;
+    }
+
+    case 'caroler': {
+      const brickA = createCottageWallTexture('#5e322e', maxAnisotropy, true);
+      const brickB = createCottageWallTexture('#3a3e4d', maxAnisotropy, true);
+      const ironMat = new THREE.MeshStandardMaterial({ color: '#1b1f28', roughness: 0.38, metalness: 0.78 });
+      const stoneMat = new THREE.MeshStandardMaterial({ color: '#9ca6b8', roughness: 0.85 });
+      disposables.push(brickA, brickB, ironMat, stoneMat);
+
+      for (let i = 0; i < 8; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const bx = 6 + i * 11.2;
+        addVillageCottage(parent, bx, side * (halfWidth + 10.2), side > 0 ? Math.PI : 0, 1.05 + (i % 2) * 0.2, i % 2 === 0 ? brickA : brickB, '#242936', disposables, anim, 6.2, 5.2);
+      }
+
+      const gz = new THREE.Group();
+      gz.position.set(TRACK_LENGTH * 0.5, 0, -halfWidth - 6.8);
+      const deck = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 0.9, 8), stoneMat);
+      deck.position.y = 0.45;
+      const dome = new THREE.Mesh(new THREE.ConeGeometry(4.8, 3.0, 8), ironMat);
+      dome.position.y = 5.6;
+      const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshStandardMaterial({ color: '#f5ca5a', metalness: 0.9, roughness: 0.18 }));
+      spire.position.y = 7.4;
+      anim.spinners.push({ obj: spire, axis: 'y', speed: 1.1 });
+      disposables.push(deck.geometry, dome.geometry, spire.geometry, spire.material as THREE.Material);
+      gz.add(deck, dome, spire);
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.8, 8), ironMat);
+        col.position.set(Math.cos(ang) * 3.4, 2.6, Math.sin(ang) * 3.4);
+        disposables.push(col.geometry);
+        gz.add(col);
+      }
+      parent.add(gz);
+      addDecoratedTree(parent, TRACK_LENGTH * 0.5, -halfWidth - 6.8, 0.65, disposables, anim);
+
+      for (let x = 8; x < TRACK_LENGTH; x += 14) {
+        for (const side of [-1, 1]) {
+          const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 0.8), ironMat);
+          bench.position.set(x, 0.45, side * (halfWidth + 2.8));
+          const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.1, 8), stoneMat);
+          bollard.position.set(x + 5, 0.55, side * (halfWidth + 1.3));
+          disposables.push(bench.geometry, bollard.geometry);
+          parent.add(bench, bollard);
+        }
+      }
+      addLanternRow(parent, halfWidth, 11, '#ffcf70', '#1c2029', disposables, anim, true);
+      break;
+    }
+
+    case 'market': {
+      const colors = [['#a8202c', '#faf4e8'], ['#1d6b42', '#faf4e8'], ['#264b7a', '#fff5de'], ['#8c561e', '#fff5de']];
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#5c3b26', roughness: 0.88 });
+      const glowMat = new THREE.MeshStandardMaterial({
+        color: '#ffefc2',
+        emissive: new THREE.Color('#ffaa38'),
+        emissiveIntensity: 1.5,
+      });
+      const barrelMat = new THREE.MeshStandardMaterial({ color: '#4a2e1a', roughness: 0.85 });
+      disposables.push(woodMat, glowMat, barrelMat);
+      anim.flickerMats.push({ mat: glowMat, base: 1.5, amp: 0.2, phase: 2.0, speed: 3.8 });
+
+      for (let i = 0; i < 12; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = 6 + Math.floor(i / 2) * 14.5 + (side > 0 ? 3.5 : 0);
+        const [a, b] = colors[i % colors.length];
+        const awnTex = createStripeTexture(a, b, maxAnisotropy, 2);
+        const awnMat = new THREE.MeshStandardMaterial({ map: awnTex, roughness: 0.62 });
+        disposables.push(awnTex, awnMat);
+
+        const stall = new THREE.Group();
+        stall.position.set(x, 0, side * (halfWidth + 4.8));
+        stall.rotation.y = side > 0 ? Math.PI : 0;
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.5, 2.8), woodMat);
+        counter.position.y = 0.75;
+        counter.castShadow = true;
+        const back = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.0, 0.3), woodMat);
+        back.position.set(0, 2.0, -1.25);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.3, 3.6), awnMat);
+        roof.position.set(0, 4.1, 0.1);
+        roof.rotation.x = 0.22;
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), glowMat);
+        lamp.position.set(0, 3.25, 0.55);
+        disposables.push(counter.geometry, back.geometry, roof.geometry, lamp.geometry);
+        stall.add(counter, back, roof, lamp);
+        parent.add(stall);
+
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 1.3, 12), barrelMat);
+        barrel.position.set(x + 3.8, 0.65, side * (halfWidth + 2.7));
+        disposables.push(barrel.geometry);
+        parent.add(barrel);
+      }
+
+      // Iconic animated German wooden 3-tier Christmas Pyramid!
+      const pyr = new THREE.Group();
+      pyr.position.set(TRACK_LENGTH * 0.5, 0, -halfWidth - 11.2);
+      const pBase = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 1.2, 12), woodMat);
+      pBase.position.y = 0.6;
+      const pTier1 = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 2.0, 12), new THREE.MeshStandardMaterial({ color: '#b82434', roughness: 0.5 }));
+      pTier1.position.y = 2.4;
+      const pTier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.0, 2.0, 12), new THREE.MeshStandardMaterial({ color: '#1f7a4c', roughness: 0.5 }));
+      pTier2.position.y = 4.6;
+      const blades = new THREE.Group();
+      blades.position.y = 6.8;
+      const bGeo = new THREE.BoxGeometry(5.6, 0.16, 0.9);
+      for (let i = 0; i < 3; i++) {
+        const bl = new THREE.Mesh(bGeo, woodMat);
+        bl.rotation.y = (i * Math.PI) / 3;
+        blades.add(bl);
+      }
+      anim.spinners.push({ obj: pTier1, axis: 'y', speed: 0.45 });
+      anim.spinners.push({ obj: pTier2, axis: 'y', speed: -0.6 });
+      anim.spinners.push({ obj: blades, axis: 'y', speed: 1.4 });
+      disposables.push(pBase.geometry, pTier1.geometry, pTier1.material as THREE.Material, pTier2.geometry, pTier2.material as THREE.Material, bGeo);
+      pyr.add(pBase, pTier1, pTier2, blades);
+      parent.add(pyr);
+
+      addDecoratedTree(parent, TRACK_LENGTH * 0.5, halfWidth + 11.5, 1.85, disposables, anim);
+      addDecoratedTree(parent, 22, -halfWidth - 11.5, 1.45, disposables, anim);
+      addSignpost(parent, 12, -halfWidth - 2.6, 0.3, 'COCOA DASH', '#d90429', '#fff8ee', '#ffd230', disposables);
+      addLanternRow(parent, halfWidth, 12, '#ffd888', '#2a2220', disposables, anim, true);
+      break;
+    }
+
+    case 'turkey': {
+      const barnMat = new THREE.MeshStandardMaterial({ color: '#9c2822', roughness: 0.84 });
+      const siloMat = new THREE.MeshStandardMaterial({ color: '#b5afa6', roughness: 0.68, metalness: 0.28 });
+      const trunkMat = new THREE.MeshStandardMaterial({ color: '#4d311d', roughness: 0.92 });
+      const baleMat = new THREE.MeshStandardMaterial({ color: '#d4ab48', roughness: 0.95 });
+      const pumpMat = new THREE.MeshStandardMaterial({ color: '#e0721e', roughness: 0.62 });
+      const vaneMat = new THREE.MeshStandardMaterial({ color: '#f5cb5c', roughness: 0.25, metalness: 0.88 });
+      const leafColors = ['#b8461c', '#d98a28', '#8f241c', '#c96f24', '#e3aa2b'];
+      disposables.push(barnMat, siloMat, trunkMat, baleMat, pumpMat, vaneMat);
+
+      const barn = new THREE.Mesh(new THREE.BoxGeometry(10, 6.2, 6.5), barnMat);
+      barn.position.set(28, 3.1, -halfWidth - 13);
+      barn.castShadow = true;
+      const bRoof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 3.4, 4), trunkMat);
+      bRoof.position.set(28, 7.6, -halfWidth - 13);
+      bRoof.rotation.y = Math.PI / 4;
+      const vane = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.16, 0.16), vaneMat);
+      vane.position.set(28, 9.6, -halfWidth - 13);
+      anim.spinners.push({ obj: vane, axis: 'y', speed: 0.7 });
+      const silo = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 10.5, 16), siloMat);
+      silo.position.set(35.5, 5.25, -halfWidth - 12.5);
+      const siloCap = new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), siloMat);
+      siloCap.position.set(35.5, 10.5, -halfWidth - 12.5);
+      disposables.push(barn.geometry, bRoof.geometry, vane.geometry, silo.geometry, siloCap.geometry);
+      parent.add(barn, bRoof, vane, silo, siloCap);
+
+      for (let i = 0; i < 14; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const tx = 4 + i * 6.5;
+        const zOff = halfWidth + 4.8 + rng(i * 4.2) * 5.0;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 3.6, 8), trunkMat);
+        trunk.position.set(tx, 1.8, side * zOff);
+        const lMat = new THREE.MeshStandardMaterial({ color: leafColors[i % leafColors.length], roughness: 0.86 });
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3 + rng(i) * 0.8, 1), lMat);
+        crown.position.set(tx, 4.9, side * zOff);
+        crown.castShadow = true;
+        disposables.push(trunk.geometry, lMat, crown.geometry);
+        parent.add(trunk, crown);
+
+        if (i % 2 === 0) {
+          const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.5, 12), baleMat);
+          bale.rotation.z = Math.PI / 2;
+          bale.position.set(tx + 2, 0.72, side * (halfWidth + 1.8));
+          disposables.push(bale.geometry);
+          parent.add(bale);
+        } else {
+          const p = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 10), pumpMat);
+          p.scale.set(1.2, 0.82, 1.2);
+          p.position.set(tx + 2, 0.46, side * (halfWidth + 1.7));
+          disposables.push(p.geometry);
+          parent.add(p);
+        }
+      }
+      addSignpost(parent, 54, halfWidth + 2.8, Math.PI - 0.35, 'ORCHARD', '#9e451e', '#fff5e2', '#e8b854', disposables);
+      addLanternRow(parent, halfWidth, 16, '#ffd27a', '#4a311e', disposables, anim);
+      break;
+    }
+
+    case 'gifts': {
+      const giftColors = [['#c82d38', '#f7d560'], ['#1f7a4c', '#fff4d6'], ['#2864a8', '#f7d560'], ['#8c3fb5', '#f5c2d8'], ['#d99622', '#fff8ee']];
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#f7d560', roughness: 0.18, metalness: 0.88, envMapIntensity: 1.5 });
+      const redMat = new THREE.MeshStandardMaterial({ color: '#c82330', roughness: 0.34 });
+      const blackMat = new THREE.MeshStandardMaterial({ color: '#1b1d24', roughness: 0.45 });
+      disposables.push(goldMat, redMat, blackMat);
+
+      for (let i = 0; i < 12; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = 5 + i * 7.6;
+        const [pCol, sCol] = giftColors[i % giftColors.length];
+        const wrapTex = createGiftWrapTexture(pCol, sCol, i);
+        const boxMat = new THREE.MeshPhysicalMaterial({ map: wrapTex, roughness: 0.2, clearcoat: 0.85, envMapIntensity: 1.4 });
+        disposables.push(wrapTex, boxMat);
+
+        if (i % 4 === 1) {
+          const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 2.2, 10), blackMat);
+          legs.position.set(x, 1.1, side * (halfWidth + 3.2));
+          const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.56, 2.4, 12), redMat);
+          coat.position.set(x, 3.2, side * (halfWidth + 3.2));
+          coat.castShadow = true;
+          const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 1.5, 12), blackMat);
+          hat.position.set(x, 5.4, side * (halfWidth + 3.2));
+          const headMat = new THREE.MeshStandardMaterial({ color: '#f2c7a5', roughness: 0.6 });
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 10), headMat);
+          head.position.set(x, 4.5, side * (halfWidth + 3.2));
+          disposables.push(legs.geometry, coat.geometry, hat.geometry, head.geometry, headMat);
+          parent.add(legs, coat, hat, head);
+        } else {
+          const s = 1.6 + rng(i * 3.3) * 1.1;
+          const b1 = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.9, s), boxMat);
+          b1.position.set(x, s * 0.45, side * (halfWidth + 3.6));
+          b1.rotation.y = rng(i) * 0.9;
+          b1.castShadow = true;
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(s + 0.08, s * 0.95, 0.25), goldMat);
+          rib.position.copy(b1.position);
+          rib.rotation.y = b1.rotation.y;
+          disposables.push(b1.geometry, rib.geometry);
+          parent.add(b1, rib);
+
+          if (i % 2 === 0) {
+            const b2 = new THREE.Mesh(new THREE.BoxGeometry(s * 0.66, s * 0.6, s * 0.66), redMat);
+            b2.position.set(x, s * 1.2, side * (halfWidth + 3.6));
+            b2.rotation.y = b1.rotation.y + 0.4;
+            disposables.push(b2.geometry);
+            parent.add(b2);
+          }
+        }
+      }
+      addSignpost(parent, 18, -halfWidth - 2.6, 0.35, 'GIFT HALL', '#7b2248', '#fff8ee', '#f5cb66', disposables);
+      addLanternRow(parent, halfWidth, 14, '#ffe5a8', '#3c2552', disposables, anim);
+      break;
+    }
+
+    case 'candy': {
+      const stripeTex = createStripeTexture('#d42436', '#fff8ee', maxAnisotropy, 1);
+      stripeTex.repeat.set(1, 3);
+      const poleMat = new THREE.MeshPhysicalMaterial({ map: stripeTex, roughness: 0.2, clearcoat: 0.95, envMapIntensity: 1.4 });
+      const stickMat = new THREE.MeshStandardMaterial({ color: '#fff8f0', roughness: 0.5 });
+      const sweetColors = ['#ff6b9d', '#4ad4a5', '#ffd24d', '#b570f5', '#ff8552'];
+      disposables.push(stripeTex, poleMat, stickMat);
+
+      for (let i = 0; i < 14; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = 5 + i * 6.5;
+        if (i % 3 === 0) {
+          const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 5.2, 12), poleMat);
+          cane.position.set(x, 2.6, side * (halfWidth + 2.0));
+          cane.castShadow = true;
+          const hook = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.28, 10, 16, Math.PI), poleMat);
+          hook.position.set(x + 0.95, 5.2, side * (halfWidth + 2.0));
+          disposables.push(cane.geometry, hook.geometry);
+          parent.add(cane, hook);
+        } else if (i % 3 === 1) {
+          const col = sweetColors[i % sweetColors.length];
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.8, 8), stickMat);
+          tr.position.set(x, 1.9, side * (halfWidth + 4.4));
+          const puffMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 });
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 1), puffMat);
+          puff.position.set(x, 4.4, side * (halfWidth + 4.4));
+          anim.bobbers.push({ obj: puff, baseY: 4.4, amp: 0.14, speed: 1.8, phase: i });
+          disposables.push(tr.geometry, puff.geometry, puffMat);
+          parent.add(tr, puff);
+        } else {
+          const mCol = sweetColors[(i + 2) % sweetColors.length];
+          const mat = new THREE.MeshPhysicalMaterial({ color: mCol, roughness: 0.28, clearcoat: 0.65 });
+          const cream = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.36, 16), stickMat);
+          cream.position.set(x, 0.65, side * (halfWidth + 3.4));
+          const bot = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.0, 0.4, 16), mat);
+          bot.position.set(x, 0.28, side * (halfWidth + 3.4));
+          const top = bot.clone();
+          top.position.y = 1.0;
+          disposables.push(mat, cream.geometry, bot.geometry);
+          parent.add(bot, cream, top);
+        }
+      }
+      addSignpost(parent, 28, -halfWidth - 2.6, 0.3, 'MINT PARK', '#d22a40', '#fff8f5', '#fff8f5', disposables);
+      break;
+    }
+
+    case 'elf': {
+      const woodTex = createCottageWallTexture('#6e4425', maxAnisotropy);
+      const blockColors = ['#d92e3a', '#268a52', '#2f6aa6', '#e8b638'];
+      disposables.push(woodTex);
+
+      addVillageCottage(parent, 14, -halfWidth - 10.5, 0, 1.08, woodTex, '#1f6a42', disposables, anim);
+      addVillageCottage(parent, 46, halfWidth + 10.5, Math.PI, 1.12, woodTex, '#a82230', disposables, anim);
+      addVillageCottage(parent, 78, -halfWidth - 10.5, 0, 1.05, woodTex, '#1f6a42', disposables, anim);
+
+      for (let i = 0; i < 12; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = 6 + i * 7.6;
+        const s = 1.2 + (i % 3) * 0.28;
+        const bMat = new THREE.MeshStandardMaterial({ color: blockColors[i % blockColors.length], roughness: 0.48 });
+        const block = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), bMat);
+        block.position.set(x, s * 0.5, side * (halfWidth + 2.6));
+        block.rotation.y = rng(i * 4.5) * 1.1;
+        block.castShadow = true;
+        disposables.push(bMat, block.geometry);
+        parent.add(block);
+        if (i % 2 === 0) {
+          const b2Mat = new THREE.MeshStandardMaterial({ color: blockColors[(i + 2) % blockColors.length], roughness: 0.48 });
+          const b2 = new THREE.Mesh(new THREE.BoxGeometry(s * 0.72, s * 0.72, s * 0.72), b2Mat);
+          b2.position.set(x, s + s * 0.36, side * (halfWidth + 2.6));
+          b2.rotation.y = block.rotation.y + 0.5;
+          disposables.push(b2Mat, b2.geometry);
+          parent.add(b2);
+        }
+      }
+      addSignpost(parent, 30, -halfWidth - 2.6, 0.3, 'WORKSHOP', '#1e7044', '#fff8ee', '#f5cb66', disposables);
+      addPineForest(parent, halfWidth + 6, true, '#1a4c3e', 44, disposables);
+      addLanternRow(parent, halfWidth, 14, '#ffe59c', '#3d281a', disposables, anim);
+      break;
+    }
+
+    case 'reindeer': {
+      addPineForest(parent, halfWidth, true, '#1a3f3a', 70, disposables);
+      addLanternRow(parent, halfWidth, 14, '#7af5d8', '#2a333c', disposables, anim);
+
+      const iceMat = new THREE.MeshPhysicalMaterial({ color: '#9de5ff', roughness: 0.08, transparent: true, opacity: 0.78, metalness: 0.18, clearcoat: 1.0, envMapIntensity: 1.6 });
+      const fireMat = new THREE.MeshStandardMaterial({ color: '#ffcf66', emissive: new THREE.Color('#ff6a1a'), emissiveIntensity: 2.0 });
+      disposables.push(iceMat, fireMat);
+      anim.flickerMats.push({ mat: fireMat, base: 2.0, amp: 0.55, phase: 0, speed: 7.5 });
+
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = 6 + i * 8.8;
+        if (i % 2 === 0) {
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(1.4, 5.5 + (i % 3) * 1.4, 6), iceMat);
+          spire.position.set(x, 2.7, side * (halfWidth + 4.2));
+          spire.rotation.z = (rng(i) - 0.5) * 0.25;
+          disposables.push(spire.geometry);
+          parent.add(spire);
+        } else {
+          const flame = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.5, 8), fireMat);
+          flame.position.set(x, 0.85, side * (halfWidth + 3.2));
+          disposables.push(flame.geometry);
+          parent.add(flame);
+        }
+      }
+      const auroraColors = ['#3be3b8', '#4d9ee8', '#a06be8'];
+      for (let i = 0; i < 3; i++) {
+        const aGeo = new THREE.PlaneGeometry(165, 28, 28, 1);
         const pos = aGeo.attributes.position;
         for (let v = 0; v < pos.count; v++) {
-          const px = pos.getX(v);
-          pos.setZ(v, Math.sin(px * 0.06 + i * 2) * 12);
+          pos.setZ(v, Math.sin(pos.getX(v) * 0.052 + i * 1.8) * 15);
         }
         aGeo.computeVertexNormals();
         const aMat = new THREE.MeshBasicMaterial({
           color: auroraColors[i],
           transparent: true,
-          opacity: 0.2,
+          opacity: 0.3,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        });
+        disposables.push(aGeo, aMat);
+        const ribbon = new THREE.Mesh(aGeo, aMat);
+        const baseZ = -halfWidth - 36 - i * 8;
+        ribbon.position.set(TRACK_LENGTH * 0.5, 34 + i * 7, baseZ);
+        ribbon.rotation.x = 0.22;
+        anim.auroraCurtains.push({ mesh: ribbon, baseOpacity: 0.3, phase: i * 1.7, baseZ });
+        parent.add(ribbon);
+      }
+      break;
+    }
+
+    case 'tree': {
+      const palette = ['#1b5438', '#226650', '#184232', '#2b6b58'];
+      const orbColors = ['#e03545', '#f5cb52', '#3896d4', '#e868a6'];
+      for (let i = 0; i < 14; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = 5 + i * 6.4;
+        addDecoratedTree(parent, x, side * (halfWidth + 3.6 + (i % 2) * 2.4), 0.92 + (i % 3) * 0.26, disposables, anim, palette[i % palette.length], i % 2 === 0);
+
+        if (i % 2 === 1) {
+          const om = new THREE.MeshPhysicalMaterial({ color: orbColors[i % orbColors.length], roughness: 0.1, metalness: 0.88, clearcoat: 1.0, envMapIntensity: 1.6 });
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12), om);
+          orb.position.set(x + 2.8, 0.82, side * (halfWidth + 2.2));
+          orb.castShadow = true;
+          disposables.push(om, orb.geometry);
+          parent.add(orb);
+        }
+      }
+      addDecoratedTree(parent, TRACK_LENGTH * 0.5, -halfWidth - 13, 2.15, disposables, anim, '#1a5a3a', true);
+      addPineForest(parent, halfWidth + 8, true, '#184032', 54, disposables);
+      addLanternRow(parent, halfWidth, 14, '#ffdf88', '#2a3830', disposables, anim);
+      break;
+    }
+
+    case 'cake': {
+      const creamMat = new THREE.MeshStandardMaterial({ color: '#fff4f8', roughness: 0.55 });
+      const spongeMat = new THREE.MeshStandardMaterial({ color: '#e8b67a', roughness: 0.8 });
+      const waferMat = new THREE.MeshStandardMaterial({ color: '#d49a5a', roughness: 0.78 });
+      const cherryMat = new THREE.MeshPhysicalMaterial({ color: '#d41f35', roughness: 0.08, clearcoat: 1.0, envMapIntensity: 1.5 });
+      const frostCols = ['#ff2e88', '#00c2ff', '#ffd230', '#9b5de5'];
+      disposables.push(creamMat, spongeMat, waferMat, cherryMat);
+
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = 6 + i * 8.8;
+        if (i % 2 === 0) {
+          const fm = new THREE.MeshPhysicalMaterial({ color: frostCols[i % frostCols.length], roughness: 0.38, clearcoat: 0.55 });
+          const t1 = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 1.8, 18), spongeMat);
+          t1.position.set(x, 0.9, side * (halfWidth + 4.8));
+          t1.castShadow = true;
+          const t2 = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 1.6, 18), fm);
+          t2.position.set(x, 2.6, side * (halfWidth + 4.8));
+          const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), cherryMat);
+          cherry.position.set(x, 3.7, side * (halfWidth + 4.8));
+          disposables.push(fm, t1.geometry, t2.geometry, cherry.geometry);
+          parent.add(t1, t2, cherry);
+        } else {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5, 4.4, 12), waferMat);
+          cone.position.set(x, 2.2, side * (halfWidth + 4.2));
+          const scoopMat = new THREE.MeshStandardMaterial({ color: frostCols[(i + 1) % 4], roughness: 0.5 });
+          const scoop = new THREE.Mesh(new THREE.SphereGeometry(1.35, 14, 12), scoopMat);
+          scoop.position.set(x, 4.5, side * (halfWidth + 4.2));
+          disposables.push(cone.geometry, scoop.geometry, scoopMat);
+          parent.add(cone, scoop);
+        }
+      }
+      addSignpost(parent, 20, -halfWidth - 2.6, 0.3, 'PATISSERIE', '#c44880', '#fff8fb', '#ffe8a8', disposables);
+      break;
+    }
+
+    case 'train': {
+      const stationTex = createCottageWallTexture('#7a3228', maxAnisotropy, true);
+      const signalMat = new THREE.MeshStandardMaterial({ color: '#242933', roughness: 0.38, metalness: 0.72 });
+      const greenGlow = new THREE.MeshStandardMaterial({ color: '#4aff96', emissive: new THREE.Color('#19c462'), emissiveIntensity: 1.7 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#5c3c22', roughness: 0.9 });
+      disposables.push(stationTex, signalMat, greenGlow, woodMat);
+      anim.flickerMats.push({ mat: greenGlow, base: 1.7, amp: 0.35, phase: 0.3, speed: 2.2 });
+
+      addVillageCottage(parent, 22, -halfWidth - 10.5, 0, 1.25, stationTex, '#2b3545', disposables, anim, 8.8, 4.2);
+      addVillageCottage(parent, 70, halfWidth + 10.5, Math.PI, 1.15, stationTex, '#2b3545', disposables, anim, 7.6, 4.0);
+
+      const wt = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 3.2, 14), woodMat);
+      wt.position.set(48, 5.2, -halfWidth - 9.2);
+      const wtRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.0, 14), signalMat);
+      wtRoof.position.set(48, 7.8, -halfWidth - 9.2);
+      const wtLegs = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 3.6, 8), signalMat);
+      wtLegs.position.set(48, 1.8, -halfWidth - 9.2);
+      disposables.push(wt.geometry, wtRoof.geometry, wtLegs.geometry);
+      parent.add(wt, wtRoof, wtLegs);
+
+      for (let x = 12; x < TRACK_LENGTH; x += 22) {
+        for (const side of [-1, 1]) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.6, 8), signalMat);
+          pole.position.set(x, 2.3, side * (halfWidth + 1.8));
+          const light = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), greenGlow);
+          light.position.set(x, 4.3, side * (halfWidth + 1.8));
+          disposables.push(pole.geometry, light.geometry);
+          parent.add(pole, light);
+        }
+      }
+      addSignpost(parent, 16, halfWidth + 2.6, Math.PI - 0.3, 'EXPRESS', '#204d7a', '#fff8ee', '#f2c45a', disposables);
+      addPineForest(parent, halfWidth + 5, true, '#214a3e', 58, disposables);
+      addLanternRow(parent, halfWidth, 14, '#ffe088', '#282d38', disposables, anim);
+      break;
+    }
+
+    case 'donkey': {
+      const stuccoTex = createCottageWallTexture('#e5cda8', maxAnisotropy);
+      const cTrunkGeo = new THREE.CylinderGeometry(0.28, 0.35, 2.0, 8);
+      const cTrunkMat = new THREE.MeshStandardMaterial({ color: '#5c4028', roughness: 0.92 });
+      const cLeafGeo = new THREE.ConeGeometry(1.3, 8.2, 10);
+      const cLeafMat = new THREE.MeshStandardMaterial({ color: '#3b5c34', roughness: 0.88 });
+      const terraMat = new THREE.MeshStandardMaterial({ color: '#b85c34', roughness: 0.8 });
+      const umbMat = new THREE.MeshStandardMaterial({ color: '#d96b34', roughness: 0.65 });
+      disposables.push(stuccoTex, cTrunkGeo, cTrunkMat, cLeafGeo, cLeafMat, terraMat, umbMat);
+
+      addVillageCottage(parent, 20, -halfWidth - 11.5, 0, 1.15, stuccoTex, '#b55630', disposables, anim, 6.8, 4.2, false);
+      addVillageCottage(parent, 64, halfWidth + 11.5, Math.PI, 1.1, stuccoTex, '#a84b2a', disposables, anim, 6.2, 4.0, false);
+
+      const trunks = new THREE.InstancedMesh(cTrunkGeo, cTrunkMat, 48);
+      const leaves = new THREE.InstancedMesh(cLeafGeo, cLeafMat, 48);
+      const d = new THREE.Object3D();
+      for (let i = 0; i < 48; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = -12 + rng(i * 3.1) * (TRACK_LENGTH + 32);
+        const z = side * (halfWidth + 4.8 + rng(i * 5.3) * 20);
+        const s = 0.72 + rng(i * 7.1) * 0.62;
+        d.position.set(x, 1.0 * s, z);
+        d.scale.setScalar(s);
+        d.updateMatrix();
+        trunks.setMatrixAt(i, d.matrix);
+        d.position.y = 5.2 * s;
+        d.updateMatrix();
+        leaves.setMatrixAt(i, d.matrix);
+      }
+      trunks.computeBoundingSphere();
+      leaves.computeBoundingSphere();
+      parent.add(trunks, leaves);
+
+      for (let x = 6; x < TRACK_LENGTH; x += 12) {
+        for (const side of [-1, 1]) {
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.45, 1.1, 12), terraMat);
+          pot.position.set(x, 0.55, side * (halfWidth + 1.8));
+          disposables.push(pot.geometry);
+          parent.add(pot);
+          if (x % 24 === 6) {
+            const uPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.6, 8), cTrunkMat);
+            uPole.position.set(x + 4, 1.8, side * (halfWidth + 3.4));
+            const umb = new THREE.Mesh(new THREE.ConeGeometry(2.0, 0.85, 8), umbMat);
+            umb.position.set(x + 4, 3.6, side * (halfWidth + 3.4));
+            disposables.push(uPole.geometry, umb.geometry);
+            parent.add(uPole, umb);
+          }
+        }
+      }
+      break;
+    }
+
+    case 'unicorn': {
+      const marbleMat = new THREE.MeshStandardMaterial({ color: '#faf6f2', roughness: 0.22, metalness: 0.14 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#f2cb68', roughness: 0.16, metalness: 0.92, envMapIntensity: 1.5 });
+      const cloudMat = new THREE.MeshStandardMaterial({ color: '#fff9fc', roughness: 0.92 });
+      const colors = ['#ff2e88', '#9b5de5', '#00d2ff', '#ffd230'];
+      disposables.push(marbleMat, goldMat, cloudMat);
+
+      const rbCols = ['#ff1744', '#ff9100', '#ffe600', '#00e676', '#00b0ff', '#aa00ff'];
+      rbCols.forEach((c, idx) => {
+        const arcGeo = new THREE.TorusGeometry(34 - idx * 1.4, 0.85, 10, 48, Math.PI);
+        const arcMat = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.62 });
+        disposables.push(arcGeo, arcMat);
+        const arc = new THREE.Mesh(arcGeo, arcMat);
+        arc.position.set(TRACK_LENGTH * 0.5, 4, -halfWidth - 28);
+        parent.add(arc);
+      });
+
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = 6 + i * 9.0;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 5.2, 12), marbleMat);
+        col.position.set(x, 2.6, side * (halfWidth + 2.4));
+        const capMat = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], emissive: new THREE.Color(colors[i % colors.length]), emissiveIntensity: 0.45, roughness: 0.16, metalness: 0.35 });
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), capMat);
+        cap.position.set(x, 5.75, side * (halfWidth + 2.4));
+        anim.spinners.push({ obj: cap, axis: 'y', speed: 1.5 });
+        anim.bobbers.push({ obj: cap, baseY: 5.75, amp: 0.25, speed: 2.2, phase: i });
+        const cloud = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 10), cloudMat);
+        cloud.scale.set(1.8, 0.65, 1.2);
+        cloud.position.set(x + 3.8, 0.7, side * (halfWidth + 5.8));
+        anim.bobbers.push({ obj: cloud, baseY: 0.7, amp: 0.12, speed: 1.1, phase: i * 0.7 });
+        disposables.push(col.geometry, cap.geometry, capMat, cloud.geometry);
+        parent.add(col, cap, cloud);
+      }
+      break;
+    }
+
+    case 'penguin': {
+      // Dazzling Antarctic Glacier Wonderland: Aurora Borealis + Igloos + Crystal Icebergs + Candy Buoys!
+      const iceMat = new THREE.MeshPhysicalMaterial({
+        color: '#00d2ff',
+        emissive: new THREE.Color('#004d80'),
+        emissiveIntensity: 0.35,
+        roughness: 0.14,
+        metalness: 0.18,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+      });
+      const snowMat = new THREE.MeshStandardMaterial({ color: '#edf9ff', roughness: 0.68 });
+      const glowDoorMat = new THREE.MeshStandardMaterial({
+        color: '#ffe299',
+        emissive: new THREE.Color('#ffaa22'),
+        emissiveIntensity: 1.8,
+        toneMapped: false,
+      });
+      const caneTex = createStripeTexture('#ff1738', '#ffffff', 4, 2);
+      const caneMat = new THREE.MeshStandardMaterial({ map: caneTex, roughness: 0.22 });
+      disposables.push(iceMat, snowMat, glowDoorMat, caneTex, caneMat);
+
+      // Soaring vivid Emerald, Cyan & Magenta Aurora Borealis curtains!
+      const auroraColors = ['#00ffa6', '#00d2ff', '#ff2ee6'];
+      for (let a = 0; a < 3; a++) {
+        const aGeo = new THREE.PlaneGeometry(TRACK_LENGTH + 90, 18, 20, 2);
+        const pos = aGeo.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) {
+          const px = pos.getX(i);
+          pos.setZ(i, Math.sin(px * 0.06 + a * 1.4) * 5.5);
+        }
+        aGeo.computeVertexNormals();
+        const aMat = new THREE.MeshBasicMaterial({
+          color: auroraColors[a],
+          transparent: true,
+          opacity: 0.38,
           side: THREE.DoubleSide,
           depthWrite: false,
         });
         disposables.push(aGeo, aMat);
         const ribbon = new THREE.Mesh(aGeo, aMat);
-        ribbon.position.set(TRACK_LENGTH * 0.5, 34 + i * 8, -halfWidth - 36 - i * 10);
-        ribbon.rotation.x = 0.2;
+        ribbon.position.set(TRACK_LENGTH * 0.5, 25 + a * 3.8, -halfWidth - 36 - a * 5);
+        anim.bobbers.push({ obj: ribbon, baseY: 25 + a * 3.8, amp: 1.2, speed: 0.6 + a * 0.15, phase: a });
         parent.add(ribbon);
       }
-    }
-  } else if (theme === 'elf') {
-    addPineForest(parent, halfWidth, true, 54, disposables);
-    // Colorful stacked gift boxes lining the workshop lane
-    const giftGeo = new THREE.BoxGeometry(1.7, 1.4, 1.7);
-    const giftPalette = ['#c82d38', '#1f7a4c', '#d9a426', '#2864a8'];
-    const ribbonMat = new THREE.MeshStandardMaterial({ color: '#f7d560', roughness: 0.3, metalness: 0.55 });
-    disposables.push(giftGeo, ribbonMat);
-    for (let x = 4; x < TRACK_LENGTH; x += 9) {
-      for (const side of [-1, 1]) {
-        const mat = new THREE.MeshStandardMaterial({
-          color: giftPalette[(x + (side > 0 ? 2 : 0)) % giftPalette.length],
-          roughness: 0.5,
-        });
-        disposables.push(mat);
-        const gift = new THREE.Mesh(giftGeo, mat);
-        const s = 0.75 + (x % 3) * 0.22;
-        gift.scale.setScalar(s);
-        gift.position.set(x, 0.7 * s, side * (halfWidth + 2.2));
-        gift.rotation.y = (x * 0.3) % 0.8;
-        gift.castShadow = true;
-        parent.add(gift);
 
-        const ribGeo = new THREE.BoxGeometry(1.74 * s, 0.22 * s, 1.74 * s);
-        disposables.push(ribGeo);
-        const rib = new THREE.Mesh(ribGeo, ribbonMat);
-        rib.position.copy(gift.position);
-        rib.rotation.y = gift.rotation.y;
-        parent.add(rib);
+      // Cozy glowing Snow Igloos along both banks!
+      const iglooGeo = new THREE.SphereGeometry(2.6, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55);
+      const tunnelGeo = new THREE.CylinderGeometry(0.95, 1.05, 1.6, 12, 1, false, 0, Math.PI);
+      disposables.push(iglooGeo, tunnelGeo);
+      for (let x = 10; x < TRACK_LENGTH; x += 22) {
+        for (const side of [-1, 1]) {
+          const ig = new THREE.Group();
+          ig.position.set(x + (side > 0 ? 7 : 0), -0.05, side * (halfWidth + 7.2));
+          ig.rotation.y = side > 0 ? Math.PI : 0;
+          const dome = new THREE.Mesh(iglooGeo, snowMat);
+          const tun = new THREE.Mesh(tunnelGeo, snowMat);
+          tun.rotation.z = Math.PI / 2;
+          tun.rotation.y = Math.PI / 2;
+          tun.position.set(0, 0, 2.2);
+          const door = new THREE.Mesh(new THREE.CircleGeometry(0.82, 12), glowDoorMat);
+          door.position.set(0, 0.4, 2.95);
+          ig.add(dome, tun, door);
+          parent.add(ig);
+        }
       }
-    }
-  } else if (theme === 'donkey') {
-    // Tall Italian cypress trees & terracotta stone bollards
-    const cTrunkGeo = new THREE.CylinderGeometry(0.28, 0.35, 2.0, 8);
-    const cTrunkMat = new THREE.MeshStandardMaterial({ color: '#5c4028', roughness: 0.92 });
-    const cLeafGeo = new THREE.ConeGeometry(1.3, 8.2, 10);
-    const cLeafMat = new THREE.MeshStandardMaterial({ color: '#3b5c34', roughness: 0.88 });
-    disposables.push(cTrunkGeo, cTrunkMat, cLeafGeo, cLeafMat);
-    const trunks = new THREE.InstancedMesh(cTrunkGeo, cTrunkMat, 52);
-    const leaves = new THREE.InstancedMesh(cLeafGeo, cLeafMat, 52);
-    const d = new THREE.Object3D();
-    for (let i = 0; i < 52; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const x = -12 + Math.random() * (TRACK_LENGTH + 32);
-      const z = side * (halfWidth + 4 + Math.random() * 20);
-      const s = 0.75 + Math.random() * 0.55;
-      d.position.set(x, 1.0 * s, z);
-      d.scale.setScalar(s);
-      d.updateMatrix();
-      trunks.setMatrixAt(i, d.matrix);
-      d.position.y = 5.2 * s;
-      d.updateMatrix();
-      leaves.setMatrixAt(i, d.matrix);
-    }
-    trunks.computeBoundingSphere();
-    leaves.computeBoundingSphere();
-    parent.add(trunks, leaves);
 
-    // Low terracotta fence posts
-    const fenceGeo = new THREE.BoxGeometry(0.65, 1.2, 0.65);
-    const fenceMat = new THREE.MeshStandardMaterial({ color: '#c47b4a', roughness: 0.85 });
-    disposables.push(fenceGeo, fenceMat);
-    for (let x = 2; x < TRACK_LENGTH; x += 8) {
-      for (const side of [-1, 1]) {
-        const post = new THREE.Mesh(fenceGeo, fenceMat);
-        post.position.set(x, 0.6, side * (halfWidth + 0.9));
-        post.castShadow = true;
-        parent.add(post);
+      // Sculpted vivid crystal icebergs framing the glacier!
+      const bergGeo = new THREE.ConeGeometry(4.2, 11.5, 6);
+      disposables.push(bergGeo);
+      for (let x = -8; x < TRACK_LENGTH + 20; x += 14) {
+        for (const side of [-1, 1]) {
+          const sc = 0.75 + rng(x * 3.1 + side) * 1.1;
+          const berg = new THREE.Mesh(bergGeo, iceMat);
+          berg.scale.set(sc * 1.1, sc, sc * 0.9);
+          berg.position.set(x, 4.8 * sc, side * (halfWidth + 13.5 + rng(x + side) * 8));
+          berg.rotation.y = rng(x * 5) * Math.PI;
+          parent.add(berg);
+        }
       }
-    }
-  } else if (theme === 'unicorn') {
-    // Silk golden pennant poles + fluffy cloud clusters
-    const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, 4.2, 8);
-    const poleMat = new THREE.MeshStandardMaterial({ color: '#f2cb68', roughness: 0.25, metalness: 0.85 });
-    const flagGeo = new THREE.ConeGeometry(0.65, 1.9, 4);
-    const colors = ['#f28db2', '#b983ff', '#7bdff2', '#ffcf70'];
-    disposables.push(poleGeo, poleMat, flagGeo);
-    for (let x = 4; x < TRACK_LENGTH; x += 10) {
-      for (const side of [-1, 1]) {
-        const pole = new THREE.Mesh(poleGeo, poleMat);
-        pole.position.set(x, 2.1, side * (halfWidth + 1.2));
-        const fMat = new THREE.MeshStandardMaterial({ color: colors[x % colors.length], roughness: 0.55 });
-        disposables.push(fMat);
-        const flag = new THREE.Mesh(flagGeo, fMat);
-        flag.rotation.z = Math.PI / 2;
-        flag.position.set(x - 0.8, 3.7, side * (halfWidth + 1.2));
-        parent.add(pole, flag);
+
+      // Candy-cane glacier lane markers with blinking bulbs
+      const canePostGeo = new THREE.CylinderGeometry(0.18, 0.2, 2.6, 10);
+      disposables.push(canePostGeo);
+      for (let x = 4; x < TRACK_LENGTH + 4; x += 8) {
+        for (const side of [-1, 1]) {
+          const p = new THREE.Mesh(canePostGeo, caneMat);
+          p.position.set(x, 1.3, side * (halfWidth + 1.15));
+          parent.add(p);
+          pushBlinkBulb(anim, x, 2.75, side * (halfWidth + 1.15), Math.round(x * 0.25) + (side > 0 ? 1 : 0));
+        }
       }
+
+      addSignpost(parent, 16, -halfWidth - 2.8, 0.3, 'ICE SLIDE', '#0066cc', '#ffffff', '#00ffc8', disposables);
+      break;
     }
-    const cloudGeo = new THREE.SphereGeometry(2.8, 12, 10);
-    const cloudMat = new THREE.MeshStandardMaterial({ color: '#fff8fc', roughness: 0.9 });
-    disposables.push(cloudGeo, cloudMat);
-    for (let i = 0; i < 18; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const cl = new THREE.Mesh(cloudGeo, cloudMat);
-      cl.scale.set(1.8, 0.75, 1.2);
-      cl.position.set(i * 6.5 - 5, 1.1, side * (halfWidth + 14 + (i % 3) * 5));
-      parent.add(cl);
-    }
-  } else if (theme === 'duck') {
-    addPineForest(parent, halfWidth + 3, false, 40, disposables);
-    // Stone canal walls + lily pads
-    const wallGeo = new THREE.BoxGeometry(TRACK_LENGTH + 30, 0.75, 1.1);
-    const wallMat = new THREE.MeshStandardMaterial({ color: '#a8a296', roughness: 0.9 });
-    disposables.push(wallGeo, wallMat);
-    for (const side of [-1, 1]) {
-      const wall = new THREE.Mesh(wallGeo, wallMat);
-      wall.position.set(TRACK_LENGTH * 0.5, 0.25, side * (halfWidth + 0.55));
-      wall.receiveShadow = true;
-      parent.add(wall);
-    }
-    const padGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.06, 12);
-    const padMat = new THREE.MeshStandardMaterial({ color: '#3b8c4e', roughness: 0.6 });
-    disposables.push(padGeo, padMat);
-    for (let x = 3; x < TRACK_LENGTH; x += 6) {
+
+    case 'duck': {
+      const wallMat = new THREE.MeshStandardMaterial({ color: '#9c9588', roughness: 0.86 });
+      const padMat = new THREE.MeshStandardMaterial({ color: '#3b9450', roughness: 0.42, envMapIntensity: 1.1 });
+      const lotusMat = new THREE.MeshStandardMaterial({ color: '#ffa3ca', emissive: new THREE.Color('#ff6e9c'), emissiveIntensity: 0.35, roughness: 0.35 });
+      const pierMat = new THREE.MeshStandardMaterial({ color: '#6b4c30', roughness: 0.82 });
+      disposables.push(wallMat, padMat, lotusMat, pierMat);
+
       for (const side of [-1, 1]) {
-        const pad = new THREE.Mesh(padGeo, padMat);
-        pad.position.set(x + Math.random() * 2, 0.05, side * (halfWidth - 0.85));
-        parent.add(pad);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(TRACK_LENGTH + 30, 0.82, 1.2), wallMat);
+        wall.position.set(TRACK_LENGTH * 0.5, 0.26, side * (halfWidth + 0.58));
+        wall.receiveShadow = true;
+        disposables.push(wall.geometry);
+        parent.add(wall);
       }
+      for (let x = 4; x < TRACK_LENGTH; x += 6) {
+        for (const side of [-1, 1]) {
+          const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.06, 12), padMat);
+          pad.position.set(x + rng(x + side) * 2, 0.05, side * (halfWidth - 0.85));
+          anim.bobbers.push({ obj: pad, baseY: 0.05, amp: 0.03, speed: 2.0, phase: x + side });
+          disposables.push(pad.geometry);
+          parent.add(pad);
+          if (x % 12 === 4) {
+            const bloom = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.3, 8), lotusMat);
+            bloom.position.set(pad.position.x, 0.2, pad.position.z);
+            anim.bobbers.push({ obj: bloom, baseY: 0.2, amp: 0.03, speed: 2.0, phase: x + side });
+            disposables.push(bloom.geometry);
+            parent.add(bloom);
+          }
+          if (x % 18 === 4) {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.9, 10), pierMat);
+            post.position.set(x, 0.95, side * (halfWidth + 1.85));
+            disposables.push(post.geometry);
+            parent.add(post);
+          }
+        }
+      }
+      // Graceful arched stone bridge spanning mid-canal background
+      const bridgeGeo = new THREE.TorusGeometry(halfWidth + 2.2, 0.9, 10, 32, Math.PI);
+      const bridge = new THREE.Mesh(bridgeGeo, wallMat);
+      bridge.rotation.y = Math.PI / 2;
+      bridge.position.set(TRACK_LENGTH * 0.56, 2.2, 0);
+      disposables.push(bridgeGeo);
+      parent.add(bridge);
+
+      addSignpost(parent, 32, -halfWidth - 2.6, 0.3, 'REGATTA', '#1c6d92', '#fff9ee', '#ffd86b', disposables);
+      break;
     }
-  } else {
-    // Car: red/white kerbs + floodlight towers
-    const kerbGeo = new THREE.BoxGeometry(TRACK_LENGTH + 20, 0.16, 0.95);
-    const kerbTex = createStripeTexture('#cc222a', '#f7f5f0', maxAnisotropy, 18);
-    const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.7 });
-    disposables.push(kerbGeo, kerbTex, kerbMat);
-    for (const side of [-1, 1]) {
-      const kerb = new THREE.Mesh(kerbGeo, kerbMat);
-      kerb.position.set(TRACK_LENGTH * 0.5, 0.08, side * (halfWidth + 0.45));
-      parent.add(kerb);
-    }
-    const mastGeo = new THREE.CylinderGeometry(0.16, 0.24, 11, 8);
-    const mastMat = new THREE.MeshStandardMaterial({ color: '#39404d', roughness: 0.4, metalness: 0.8 });
-    const headGeo = new THREE.BoxGeometry(1.4, 0.7, 2.2);
-    const headMat = new THREE.MeshStandardMaterial({
-      color: '#fff4da',
-      emissive: new THREE.Color('#ffefc2'),
-      emissiveIntensity: 1.5,
-      roughness: 0.2,
-    });
-    disposables.push(mastGeo, mastMat, headGeo, headMat);
-    for (let x = 5; x < TRACK_LENGTH + 5; x += 18) {
+
+    default: {
+      const kerbTex = createStripeTexture('#cc222a', '#f7f5f0', maxAnisotropy, 18);
+      const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.58 });
+      const standMat = new THREE.MeshStandardMaterial({ color: '#1f2430', roughness: 0.62, metalness: 0.48 });
+      const ledMat = new THREE.MeshStandardMaterial({ color: '#ffd966', emissive: new THREE.Color('#ff8c1a'), emissiveIntensity: 1.5 });
+      const mastMat = new THREE.MeshStandardMaterial({ color: '#39404d', roughness: 0.36, metalness: 0.88 });
+      const headMat = new THREE.MeshStandardMaterial({ color: '#fff6de', emissive: new THREE.Color('#ffefc2'), emissiveIntensity: 1.9 });
+      const flareGeo = new THREE.SphereGeometry(2.0, 10, 8);
+      const flareMat = new THREE.MeshBasicMaterial({ color: '#ffefc2', transparent: true, opacity: 0.14, depthWrite: false });
+      disposables.push(kerbTex, kerbMat, standMat, ledMat, mastMat, headMat, flareGeo, flareMat);
+      anim.flickerMats.push({ mat: ledMat, base: 1.5, amp: 0.32, phase: 0, speed: 4.5 });
+
       for (const side of [-1, 1]) {
-        const mast = new THREE.Mesh(mastGeo, mastMat);
-        mast.position.set(x, 5.5, side * (halfWidth + 3.2));
-        const head = new THREE.Mesh(headGeo, headMat);
-        head.position.set(x, 11, side * (halfWidth + 3.0));
-        parent.add(mast, head);
+        const kerb = new THREE.Mesh(new THREE.BoxGeometry(TRACK_LENGTH + 20, 0.16, 0.95), kerbMat);
+        kerb.position.set(TRACK_LENGTH * 0.5, 0.08, side * (halfWidth + 0.45));
+        disposables.push(kerb.geometry);
+        parent.add(kerb);
       }
+
+      for (const [gx, gz] of [[24, -halfWidth - 9.5], [68, -halfWidth - 9.5], [46, halfWidth + 9.5]] as const) {
+        const gstand = new THREE.Mesh(new THREE.BoxGeometry(26, 6.2, 6.2), standMat);
+        gstand.position.set(gx, 3.1, gz);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(25.6, 0.65, 6.35), ledMat);
+        led.position.set(gx, 2.2, gz);
+        disposables.push(gstand.geometry, led.geometry);
+        parent.add(gstand, led);
+      }
+
+      for (let x = 6; x < TRACK_LENGTH + 5; x += 18) {
+        for (const side of [-1, 1]) {
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 11.5, 8), mastMat);
+          mast.position.set(x, 5.75, side * (halfWidth + 3.4));
+          const head = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.72, 2.4), headMat);
+          head.position.set(x, 11.5, side * (halfWidth + 3.2));
+          const flare = new THREE.Mesh(flareGeo, flareMat);
+          flare.position.set(x, 11.5, side * (halfWidth + 3.0));
+          disposables.push(mast.geometry, head.geometry);
+          parent.add(mast, head, flare);
+        }
+      }
+      break;
     }
   }
 }
@@ -496,99 +2597,125 @@ export function buildRaceWorld(
   isSoftwareGl: boolean
 ): WorldHandles {
   const disposables: Array<{ dispose: () => void }> = [];
+  const anim = makeAnimators(disposables, event.id);
   const group = new THREE.Group();
   scene.add(group);
 
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
-  const isNight = event.id !== 'donkey' && event.id !== 'duck' && event.id !== 'unicorn' && event.id !== 'car';
+  const isNight = ['reindeer', 'penguin', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market'].includes(event.id);
 
-  // Horizon-matched atmospheric fog
-  scene.fog = new THREE.FogExp2(event.fogHex, isNight ? 0.0068 : 0.0055);
+  // Ultra-clear air (no foggy haze wash) so jewel tones pop sharply to the horizon!
+  scene.fog = new THREE.FogExp2(event.fogHex, isNight ? 0.0012 : 0.0009);
   scene.background = new THREE.Color(event.skyHorizonHex);
 
-  // Gradient sky dome
   const skyTex = createSkyDomeTexture(event.skyTopHex, event.skyHorizonHex, isNight);
-  const skyGeo = new THREE.SphereGeometry(220, 24, 16);
+  const skyGeo = new THREE.SphereGeometry(220, 28, 18);
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
   disposables.push(skyTex, skyGeo, skyMat);
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
   skyDome.position.set(TRACK_LENGTH * 0.5, 0, 0);
   group.add(skyDome);
 
-  // Warm / cool 3-point lighting rig
-  const hemi = new THREE.HemisphereLight(
-    event.skyHorizonHex,
-    event.groundHex,
-    isNight ? 0.85 : 1.05
-  );
+  // Upgraded 3-point lighting rig with warm/cool contrast + crisp rim backlight
+  const hemi = new THREE.HemisphereLight(event.skyHorizonHex, event.groundHex, isNight ? 1.05 : 1.24);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(
-    isNight ? '#fff2d8' : '#fff7e6',
-    isNight ? 1.85 : 2.15
-  );
+  const keyLight = new THREE.DirectionalLight(isNight ? '#fff0d4' : '#fff8e8', isNight ? 2.15 : 2.45);
   keyLight.position.set(22, 34, 24);
   keyLight.castShadow = !isSoftwareGl;
-  keyLight.shadow.mapSize.width = 1024;
-  keyLight.shadow.mapSize.height = 1024;
+  keyLight.shadow.mapSize.width = isSoftwareGl ? 512 : 2048;
+  keyLight.shadow.mapSize.height = isSoftwareGl ? 512 : 2048;
   keyLight.shadow.camera.near = 2;
-  keyLight.shadow.camera.far = 110;
+  keyLight.shadow.camera.far = 115;
   keyLight.shadow.camera.left = -28;
   keyLight.shadow.camera.right = 28;
   keyLight.shadow.camera.top = 24;
   keyLight.shadow.camera.bottom = -24;
-  keyLight.shadow.bias = -0.0005;
-  keyLight.shadow.normalBias = 0.025;
+  keyLight.shadow.bias = -0.00035;
+  keyLight.shadow.normalBias = 0.022;
   group.add(keyLight);
   group.add(keyLight.target);
 
   const rimLight = new THREE.DirectionalLight(
-    event.id === 'reindeer' ? '#58e2c4' : event.id === 'unicorn' ? '#f7b2d9' : '#9cc7f2',
-    0.7
+    event.id === 'reindeer' || event.id === 'penguin' ? '#00ffc8'
+    : event.id === 'unicorn' || event.id === 'candy' || event.id === 'cake' ? '#ff6ec7'
+    : event.id === 'car' ? '#ffd040'
+    : '#ffdba8',
+    1.2
   );
-  rimLight.position.set(-20, 16, -28);
+  rimLight.position.set(-22, 18, -28);
   group.add(rimLight);
 
-  // Vast surrounding ground plane
+  // Subtle golden finish-line accent light illuminating the trophy podium
+  const finishGlow = new THREE.PointLight('#ffd97a', isNight ? 3.5 : 2.0, 28, 1.4);
+  finishGlow.position.set(TRACK_FINISH_X + 4, 8, 0);
+  group.add(finishGlow);
+
+  // Ground with procedural bump relief
   const groundTex = createGroundTexture(event.id, maxAnisotropy);
+  const groundBump = createGroundBumpTexture(maxAnisotropy);
   const groundGeo = new THREE.PlaneGeometry(340, 260);
   const groundMat = new THREE.MeshStandardMaterial({
     map: groundTex,
-    roughness: 0.94,
-    metalness: 0.0,
+    bumpMap: groundBump,
+    bumpScale: 0.14,
+    roughness: 0.92,
   });
-  disposables.push(groundTex, groundGeo, groundMat);
+  disposables.push(groundTex, groundBump, groundGeo, groundMat);
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(TRACK_LENGTH * 0.5, -0.04, 0);
   ground.receiveShadow = true;
   group.add(ground);
 
-  // Textured race course surface
+  // Track with aligned color + bump + roughness maps!
   const trackTexture = createTrackTexture(event.id, laneCount, maxAnisotropy);
+  const trackBump = createTrackBumpTexture(event.id, laneCount, maxAnisotropy);
+  const trackRough = createTrackRoughnessTexture(event.id, laneCount, maxAnisotropy);
   const trackGeo = new THREE.PlaneGeometry(TRACK_LENGTH + 34, trackHalfWidth * 2);
-  const trackMat = new THREE.MeshStandardMaterial({
-    map: trackTexture,
-    roughness: event.id === 'duck' ? 0.16 : event.id === 'car' ? 0.72 : 0.85,
-    metalness: event.id === 'duck' ? 0.25 : 0.04,
-  });
-  disposables.push(trackTexture, trackGeo, trackMat);
+  const trackMat = event.id === 'duck' || event.id === 'penguin' || event.id === 'reindeer'
+    ? new THREE.MeshPhysicalMaterial({
+        map: trackTexture,
+        bumpMap: trackBump,
+        bumpScale: event.id === 'duck' ? 0.14 : 0.06,
+        roughnessMap: trackRough,
+        roughness: event.id === 'penguin' ? 0.1 : 0.14,
+        metalness: event.id === 'penguin' ? 0.38 : 0.34,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+        reflectivity: 0.96,
+        envMapIntensity: 2.25,
+      })
+    : new THREE.MeshStandardMaterial({
+        map: trackTexture,
+        bumpMap: trackBump,
+        bumpScale: event.id === 'gingerbread' || event.id === 'caroler' || event.id === 'market' ? 0.18 : 0.08,
+        roughnessMap: trackRough,
+        roughness: 1.0,
+        metalness: event.id === 'train' ? 0.25 : 0.05,
+        envMapIntensity: 0.9,
+      });
+  disposables.push(trackTexture, trackBump, trackRough, trackGeo, trackMat);
   const trackMesh = new THREE.Mesh(trackGeo, trackMat);
   trackMesh.rotation.x = -Math.PI / 2;
   trackMesh.position.set(TRACK_LENGTH * 0.5 - 2, 0.015, 0);
   trackMesh.receiveShadow = true;
   group.add(trackMesh);
 
-  // Grand Start & Finish arches
-  const startGate = buildGantry(TRACK_START_X + 0.6, trackHalfWidth, event, false, maxAnisotropy, disposables);
-  const finishGate = buildGantry(TRACK_FINISH_X, trackHalfWidth, event, true, maxAnisotropy, disposables);
+  const startGate = buildGantry(TRACK_START_X + 0.6, trackHalfWidth, event, false, maxAnisotropy, disposables, anim);
+  const finishGate = buildGantry(TRACK_FINISH_X, trackHalfWidth, event, true, maxAnisotropy, disposables, anim);
   group.add(startGate, finishGate);
 
-  // Rich environmental props
-  addThemeProps(event.id, group, trackHalfWidth, maxAnisotropy, disposables);
+  addVictoryPodium(group, event, disposables, anim);
+  addTracksideFences(group, trackHalfWidth, event.id, maxAnisotropy, disposables);
+  addFestoonStringLights(group, trackHalfWidth, event.id, disposables, anim);
+  addTracksideSpectators(group, trackHalfWidth, event.id, disposables, anim);
+  addThemeProps(event.id, group, trackHalfWidth, maxAnisotropy, disposables, anim);
+  addRichTracksideBorder(group, trackHalfWidth, event, isNight, disposables, anim);
+  flushBlinkBulbs(group, anim, disposables, 0.18);
 
-  // Floating atmospheric particles
-  const particleCount = isSoftwareGl ? 140 : 280;
+  // Atmospheric particle system using soft glowing sprite textures
+  const particleCount = isSoftwareGl ? 170 : 420;
   const pGeo = new THREE.BufferGeometry();
   const positions = new Float32Array(particleCount * 3);
   const velocities = new Float32Array(particleCount * 3);
@@ -602,39 +2729,111 @@ export function buildRaceWorld(
     positions[i * 3 + 1] = Math.random() * maxY;
     positions[i * 3 + 2] = (Math.random() * 2 - 1) * maxZ;
 
-    if (['snowman', 'elf', 'reindeer', 'santa', 'tree', 'gifts', 'candy', 'cake', 'train', 'market'].includes(event.id)) {
-      velocities[i * 3] = -0.6 - Math.random() * 1.1;
-      velocities[i * 3 + 1] = -1.6 - Math.random() * 1.8;
-      velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
-    } else if (event.id === 'gingerbread' || event.id === 'unicorn') {
-      velocities[i * 3] = (Math.random() - 0.5) * 0.8;
-      velocities[i * 3 + 1] = 0.5 + Math.random() * 0.9;
-      velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
-    } else {
-      velocities[i * 3] = -1.2 - Math.random() * 1.2;
-      velocities[i * 3 + 1] = (Math.random() - 0.5) * 0.6;
+    if (['gingerbread', 'unicorn', 'cake', 'candy'].includes(event.id)) {
+      velocities[i * 3] = (Math.random() - 0.5) * 0.85;
+      velocities[i * 3 + 1] = 0.45 + Math.random() * 0.9;
+      velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.85;
+    } else if (event.id === 'donkey' || event.id === 'turkey' || event.id === 'car') {
+      velocities[i * 3] = -1.2 - Math.random() * 1.4;
+      velocities[i * 3 + 1] = (Math.random() - 0.5) * 0.65;
       velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.5;
+    } else {
+      velocities[i * 3] = -0.6 - Math.random() * 1.1;
+      velocities[i * 3 + 1] = -1.5 - Math.random() * 1.9;
+      velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
     }
   }
   pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+  const spriteKind =
+    ['gingerbread', 'unicorn', 'cake', 'candy', 'gifts', 'tree'].includes(event.id) ? 'sparkle'
+    : ['snowman', 'santa', 'sleigh', 'reindeer', 'elf', 'caroler', 'train', 'market', 'penguin'].includes(event.id) ? 'flake'
+    : 'soft';
+  const pSprite = createParticleSpriteTexture(spriteKind);
   const pColor =
-    ['snowman', 'elf', 'reindeer', 'santa', 'tree', 'gifts', 'candy', 'cake', 'train', 'market'].includes(event.id) ? '#ffffff'
-    : event.id === 'gingerbread' ? '#ffe2b0'
-    : event.id === 'unicorn' ? '#ffdcf5'
-    : event.id === 'donkey' ? '#f5dbb3'
-    : event.id === 'duck' ? '#dff5ff'
-    : '#ffd080';
+    event.id === 'gingerbread' || event.id === 'gifts' ? '#ffe5ad'
+    : event.id === 'unicorn' || event.id === 'cake' || event.id === 'candy' ? '#ffddf5'
+    : event.id === 'donkey' || event.id === 'turkey' ? '#f5d8a8'
+    : event.id === 'duck' ? '#dff6ff'
+    : event.id === 'car' ? '#ffd080'
+    : '#ffffff';
   const pMat = new THREE.PointsMaterial({
+    map: pSprite,
     color: pColor,
-    size: ['snowman', 'reindeer', 'santa', 'tree', 'gifts', 'candy', 'cake', 'train', 'market'].includes(event.id) ? 0.42 : 0.34,
+    size: spriteKind === 'sparkle' ? 0.72 : spriteKind === 'flake' ? 0.62 : 0.48,
     transparent: true,
-    opacity: event.id === 'donkey' || event.id === 'car' ? 0.55 : 0.82,
+    opacity: event.id === 'donkey' || event.id === 'car' ? 0.62 : 0.9,
     depthWrite: false,
+    blending: spriteKind === 'sparkle' ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
-  disposables.push(pGeo, pMat);
+  disposables.push(pGeo, pSprite, pMat);
   const ambientParticles = new THREE.Points(pGeo, pMat);
   ambientParticles.frustumCulled = false;
   group.add(ambientParticles);
+
+  const update = (elapsed: number, dt: number): void => {
+    for (let i = 0; i < anim.spinners.length; i++) {
+      const s = anim.spinners[i];
+      s.obj.rotation[s.axis] += s.speed * dt;
+    }
+    for (let i = 0; i < anim.bobbers.length; i++) {
+      const b = anim.bobbers[i];
+      b.obj.position.y = b.baseY + Math.sin(elapsed * b.speed + b.phase) * b.amp;
+    }
+    for (let i = 0; i < anim.smokePuffs.length; i++) {
+      const sp = anim.smokePuffs[i];
+      const t = (elapsed * sp.speed + sp.phase) % 1;
+      sp.mesh.position.set(
+        sp.baseX + Math.sin(t * 5 + sp.phase) * 0.45 + t * 1.4,
+        sp.baseY + t * 3.8,
+        sp.baseZ
+      );
+      sp.mesh.scale.setScalar(0.55 + t * 1.25);
+    }
+    for (let i = 0; i < anim.auroraCurtains.length; i++) {
+      const a = anim.auroraCurtains[i];
+      a.mesh.position.z = a.baseZ + Math.sin(elapsed * 0.35 + a.phase) * 2.5;
+      (a.mesh.material as THREE.MeshBasicMaterial).opacity =
+        a.baseOpacity + Math.sin(elapsed * 0.8 + a.phase) * 0.1;
+    }
+    for (let i = 0; i < anim.flickerMats.length; i++) {
+      const f = anim.flickerMats[i];
+      f.mat.emissiveIntensity = f.base + Math.sin(elapsed * f.speed + f.phase) * f.amp;
+    }
+    // Animated blinking / chasing / twinkling Christmas fairy lights!
+    for (let i = 0; i < anim.blinkChannels.length; i++) {
+      const ch = anim.blinkChannels[i];
+      const wave = elapsed * ch.speed + ch.phaseOffset;
+      if (ch.mode === 'chase') {
+        const s = Math.sin(wave);
+        ch.mat.emissiveIntensity = s > 0 ? ch.baseIntensity + s * ch.ampIntensity * 1.15 : 0.35;
+      } else if (ch.mode === 'twinkle') {
+        const spark = Math.pow(Math.max(0, Math.sin(wave) * 0.5 + 0.5), 3);
+        ch.mat.emissiveIntensity = 0.55 + spark * (ch.baseIntensity + ch.ampIntensity);
+      } else {
+        ch.mat.emissiveIntensity = ch.baseIntensity * 0.8 + (Math.sin(wave) * 0.5 + 0.5) * ch.ampIntensity;
+      }
+    }
+    if (anim.spectators) {
+      const { bodies, heads, basePos, phases, count } = anim.spectators;
+      for (let i = 0; i < count; i++) {
+        const bounce = Math.abs(Math.sin(elapsed * 3.4 + phases[i])) * 0.24;
+        const bx = basePos[i * 3];
+        const by = basePos[i * 3 + 1] + bounce;
+        const bz = basePos[i * 3 + 2];
+        _specDummy.position.set(bx, by, bz);
+        _specDummy.rotation.set(0, bz > 0 ? Math.PI : 0, 0);
+        _specDummy.scale.setScalar(1);
+        _specDummy.updateMatrix();
+        bodies.setMatrixAt(i, _specDummy.matrix);
+        _specDummy.position.y = by + 0.62;
+        _specDummy.updateMatrix();
+        heads.setMatrixAt(i, _specDummy.matrix);
+      }
+      bodies.instanceMatrix.needsUpdate = true;
+      heads.instanceMatrix.needsUpdate = true;
+    }
+  };
 
   return {
     group,
@@ -646,6 +2845,7 @@ export function buildRaceWorld(
     startX: TRACK_START_X,
     trackHalfWidth,
     trackTexture,
+    update,
     dispose: () => {
       scene.remove(group);
       disposables.forEach((d) => d.dispose());

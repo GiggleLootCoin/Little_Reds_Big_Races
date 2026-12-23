@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type {
   CameraMode,
   RaceDramaStyle,
@@ -11,12 +15,13 @@ import type {
 import { generateDrawCode, secureRandomFloat, secureRandomInt } from '../lib/random';
 import { buildRaceWorld, computeTrackHalfWidth, TRACK_FINISH_X, TRACK_LENGTH, TRACK_START_X, type WorldHandles } from './environments';
 import { animateRacerRig, createRacerRig, type RacerRig } from './racers';
-import { createContactShadowTexture } from './textures';
+import { createContactShadowTexture, createParticleSpriteTexture } from './textures';
 
 interface RacerSimState {
   slot: RacerSlot;
   rig: RacerRig;
   laneZ: number;
+  startX: number;
   currentX: number;
   prevX: number;
   finalFraction: number; // 1.0 for winner, 0.82..0.992 for others
@@ -59,6 +64,8 @@ export class RaceEngine {
   private labelNodes: HTMLDivElement[] = [];
 
   private renderer: THREE.WebGLRenderer;
+  private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private pmremGenerator: THREE.PMREMGenerator;
@@ -71,7 +78,19 @@ export class RaceEngine {
   private racers: RacerSimState[] = [];
   private confettiGroup: THREE.Group = new THREE.Group();
   private confetti: ConfettiPiece[] = [];
+  private confettiGeos: THREE.BufferGeometry[] = [];
   private winnerHalo: THREE.Mesh | null = null;
+
+  // Pooled zero-GC racer trail particle system
+  private trailPoints: THREE.Points | null = null;
+  private trailPos: Float32Array;
+  private trailVel: Float32Array;
+  private trailLife: Float32Array;
+  private trailCursor = 0;
+  private trailMax: number;
+  private trailSprite: THREE.CanvasTexture;
+  private trailMat: THREE.PointsMaterial;
+  private trailEmitAccum = 0;
 
   private currentEvent: RaceEventDef;
   private phase: RacePhase = 'title';
@@ -145,8 +164,30 @@ export class RaceEngine {
     this.camera.lookAt(8, 1.5, 0);
 
     this.shadowTex = createContactShadowTexture();
+    this.trailSprite = createParticleSpriteTexture('soft');
+    this.trailMax = this.isSoftwareGl ? 90 : 280;
+    this.trailPos = new Float32Array(this.trailMax * 3);
+    this.trailVel = new Float32Array(this.trailMax * 3);
+    this.trailLife = new Float32Array(this.trailMax);
+    for (let i = 0; i < this.trailMax; i++) {
+      this.trailPos[i * 3 + 1] = -999; // parked hidden below track
+    }
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3));
+    this.trailMat = new THREE.PointsMaterial({
+      map: this.trailSprite,
+      color: '#ffffff',
+      size: 0.72,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    });
+    this.trailPoints = new THREE.Points(trailGeo, this.trailMat);
+    this.trailPoints.frustumCulled = false;
+
     this.scene.add(this.racersGroup);
     this.scene.add(this.confettiGroup);
+    this.scene.add(this.trailPoints);
 
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost, false);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored, false);
@@ -157,6 +198,20 @@ export class RaceEngine {
     this.rebuildScene(initialEvent, initialSlots);
 
     if (!this.isSoftwareGl) {
+      const composer = new EffectComposer(this.renderer);
+      const renderPass = new RenderPass(this.scene, this.camera);
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        0.22, // crisp jewel sparkle on blinking lights & gold, zero foggy haze
+        0.22,
+        0.98
+      );
+      const outputPass = new OutputPass();
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      composer.addPass(outputPass);
+      this.composer = composer;
+      this.bloomPass = bloomPass;
       this.renderer.compile(this.scene, this.camera);
     }
 
@@ -184,6 +239,12 @@ export class RaceEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    if (this.composer) {
+      this.composer.setSize(width, height);
+    }
+    if (this.bloomPass) {
+      this.bloomPass.setSize(width, height);
+    }
   }
 
   public setPhase(phase: RacePhase): void {
@@ -208,8 +269,35 @@ export class RaceEngine {
     }
 
     this.world = buildRaceWorld(this.scene, event, slots.length, this.maxAnisotropy, this.isSoftwareGl);
+    // Tune exposure subtly per theme mood for vivid, jewel-toned clarity
+    const brightDay = ['snowman', 'duck', 'donkey', 'unicorn', 'cake', 'candy'].includes(event.id);
+    this.renderer.toneMappingExposure = brightDay
+      ? 1.12
+      : event.id === 'car' || event.id === 'reindeer' || event.id === 'penguin'
+        ? 1.24
+        : 1.18;
+    this.trailMat.color.set(
+      event.id === 'duck' ? '#c8f4ff'
+      : event.id === 'gingerbread' || event.id === 'cake' ? '#fff0d6'
+      : event.id === 'unicorn' || event.id === 'candy' ? '#ffc4ee'
+      : event.id === 'car' ? '#ffd280'
+      : event.id === 'turkey' || event.id === 'donkey' ? '#e8c496'
+      : event.id === 'gifts' || event.id === 'tree' ? '#ffe08a'
+      : '#eef6ff'
+    );
+    this.resetTrailPool();
     this.rebuildRacers(slots);
     this.resetCameraImmediate();
+  }
+
+  private resetTrailPool(): void {
+    for (let i = 0; i < this.trailMax; i++) {
+      this.trailLife[i] = 0;
+      this.trailPos[i * 3 + 1] = -999;
+    }
+    if (this.trailPoints) {
+      (this.trailPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    }
   }
 
   public rebuildRacers(slots: RacerSlot[]): void {
@@ -234,29 +322,40 @@ export class RaceEngine {
     this.clearWinnerHalo();
 
     const count = Math.max(1, slots.length);
-    const halfWidth = computeTrackHalfWidth(count) - 0.85;
-    const step = count === 1 ? 0 : (halfWidth * 2) / (count - 1);
+    const cols = Math.min(count, 22);
+    const halfWidth = computeTrackHalfWidth(count) - 0.9;
+    const step = cols === 1 ? 0 : (halfWidth * 2) / (cols - 1);
 
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i];
-      const laneZ = count === 1 ? 0 : -halfWidth + i * step;
+      const row = Math.floor(i / cols);
+      const col = i % cols;
+      const laneZBase = cols === 1 ? 0 : -halfWidth + col * step;
+      const rowZShift = row % 2 === 1 && cols > 1 ? step * 0.25 : 0;
+      const laneZ = Math.max(-halfWidth, Math.min(halfWidth, laneZBase + rowZShift));
+      const startX = TRACK_START_X - 1.1 - row * 1.95;
+
       const rig = createRacerRig(
         this.currentEvent.id,
         slot.colorHex,
         slot.secondaryColorHex,
         this.shadowTex,
-        count,
+        Math.min(count, 28),
         i
       );
-      rig.root.position.set(TRACK_START_X - 1.1, 0, laneZ);
+      if (count > 40) {
+        rig.root.scale.multiplyScalar(0.84);
+      }
+      rig.root.position.set(startX, 0, laneZ);
       this.racersGroup.add(rig.root);
 
       this.racers.push({
         slot,
         rig,
         laneZ,
-        currentX: TRACK_START_X - 1.1,
-        prevX: TRACK_START_X - 1.1,
+        startX,
+        currentX: startX,
+        prevX: startX,
         finalFraction: 0.9,
         waveFreq1: 1.5 + secureRandomFloat() * 1.6,
         waveFreq2: 3.1 + secureRandomFloat() * 2.1,
@@ -373,7 +472,7 @@ export class RaceEngine {
 
     let runnerIdx = 0;
     for (const r of this.racers) {
-      r.currentX = TRACK_START_X - 1.1;
+      r.currentX = r.startX;
       r.prevX = r.currentX;
       r.rig.root.position.set(r.currentX, 0, r.laneZ);
       r.waveFreq1 = 1.4 + secureRandomFloat() * 1.6;
@@ -431,7 +530,7 @@ export class RaceEngine {
       this.rebuildRacers(slots);
     } else {
       for (const r of this.racers) {
-        r.currentX = TRACK_START_X - 1.1;
+        r.currentX = r.startX;
         r.prevX = r.currentX;
         r.rig.root.position.set(r.currentX, 0, r.laneZ);
         r.rig.body.rotation.set(0, 0, 0);
@@ -474,9 +573,11 @@ export class RaceEngine {
     this.winnerHalo.position.set(winner.currentX, 0.08, winner.laneZ);
     this.scene.add(this.winnerHalo);
 
-    // 3D confetti burst
-    const count = this.isSoftwareGl ? 50 : 110;
-    const geo = new THREE.PlaneGeometry(0.28, 0.16);
+    // Mixed metallic ribbons & bright tumbling confetti burst
+    const count = this.isSoftwareGl ? 60 : 140;
+    const sqGeo = new THREE.PlaneGeometry(0.26, 0.18);
+    const ribGeo = new THREE.PlaneGeometry(0.46, 0.09);
+    this.confettiGeos = [sqGeo, ribGeo];
     const colors = ['#f7d560', '#c82d38', '#4fd1c5', '#fff8eb', '#ed8936', '#9f7aea'];
 
     for (let i = 0; i < count; i++) {
@@ -484,19 +585,19 @@ export class RaceEngine {
         color: colors[i % colors.length],
         side: THREE.DoubleSide,
       });
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new THREE.Mesh(i % 3 === 0 ? ribGeo : sqGeo, mat);
       mesh.position.set(
-        winner.currentX + (Math.random() - 0.5) * 3.5,
-        1.5 + Math.random() * 1.5,
-        winner.laneZ + (Math.random() - 0.5) * 4.5
+        winner.currentX + (Math.random() - 0.5) * 3.8,
+        1.5 + Math.random() * 1.8,
+        winner.laneZ + (Math.random() - 0.5) * 4.8
       );
       const angle = Math.random() * Math.PI * 2;
-      const spd = 2.5 + Math.random() * 5.5;
+      const spd = 2.6 + Math.random() * 5.8;
       this.confettiGroup.add(mesh);
       this.confetti.push({
         mesh,
-        vel: new THREE.Vector3(Math.cos(angle) * spd, 6 + Math.random() * 7, Math.sin(angle) * spd),
-        rotVel: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8),
+        vel: new THREE.Vector3(Math.cos(angle) * spd, 6.2 + Math.random() * 7.5, Math.sin(angle) * spd),
+        rotVel: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9),
       });
     }
   }
@@ -506,9 +607,10 @@ export class RaceEngine {
       this.confettiGroup.remove(c.mesh);
       (c.mesh.material as THREE.Material).dispose();
     }
-    if (this.confetti.length > 0) {
-      this.confetti[0].mesh.geometry.dispose();
+    for (const g of this.confettiGeos) {
+      g.dispose();
     }
+    this.confettiGeos = [];
     this.confetti = [];
   }
 
@@ -554,8 +656,10 @@ export class RaceEngine {
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
     this.globalClock += dt;
 
-    // 1. Update ambient world particles
+    // 1. Update living world animations & ambient particles
     if (this.world) {
+      this.world.update(this.globalClock, dt);
+
       const posAttr = this.world.ambientParticles.geometry.attributes.position as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
       const vel = this.world.particleVelocities;
@@ -575,6 +679,42 @@ export class RaceEngine {
       if (this.currentEvent.id === 'duck') {
         this.world.trackTexture.offset.x -= dt * 0.14;
       }
+    }
+
+    // 1b. Update pooled racer speed-trail particles (zero GC) during racing AND live title showcase
+    if (this.trailPoints) {
+      if ((this.phase === 'racing' || this.phase === 'title') && this.racers.length > 0) {
+        this.trailEmitAccum += dt;
+        if (this.trailEmitAccum >= (this.phase === 'title' ? 0.06 : 0.045)) {
+          this.trailEmitAccum = 0;
+          const emitCount = Math.min(this.racers.length, this.isSoftwareGl ? 3 : 8);
+          for (let e = 0; e < emitCount; e++) {
+            const pick = this.racers[Math.floor(Math.random() * this.racers.length)];
+            const idx = this.trailCursor;
+            this.trailCursor = (this.trailCursor + 1) % this.trailMax;
+            this.trailPos[idx * 3] = pick.currentX - 0.65 - Math.random() * 0.35;
+            this.trailPos[idx * 3 + 1] = 0.18 + Math.random() * 0.35;
+            this.trailPos[idx * 3 + 2] = pick.laneZ + (Math.random() - 0.5) * 0.55;
+            this.trailVel[idx * 3] = -1.1 - Math.random() * 0.9;
+            this.trailVel[idx * 3 + 1] = 0.65 + Math.random() * 0.85;
+            this.trailVel[idx * 3 + 2] = (Math.random() - 0.5) * 0.5;
+            this.trailLife[idx] = 0.65 + Math.random() * 0.45;
+          }
+        }
+      }
+      for (let i = 0; i < this.trailMax; i++) {
+        if (this.trailLife[i] > 0) {
+          this.trailLife[i] -= dt;
+          if (this.trailLife[i] <= 0) {
+            this.trailPos[i * 3 + 1] = -999;
+          } else {
+            this.trailPos[i * 3] += this.trailVel[i * 3] * dt;
+            this.trailPos[i * 3 + 1] += this.trailVel[i * 3 + 1] * dt;
+            this.trailPos[i * 3 + 2] += this.trailVel[i * 3 + 2] * dt;
+          }
+        }
+      }
+      (this.trailPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     }
 
     // 2. Update confetti celebration physics
@@ -652,7 +792,9 @@ export class RaceEngine {
         }
 
         fraction = Math.max(0, Math.min(1.01, fraction));
-        r.currentX = TRACK_START_X + fraction * TRACK_LENGTH;
+        const gridFade = 1 - smoothstep(0.0, 0.22, progress);
+        const startOffset = (r.startX - (TRACK_START_X - 1.1)) * gridFade;
+        r.currentX = TRACK_START_X + startOffset + fraction * TRACK_LENGTH;
         r.rig.root.position.x = r.currentX;
 
         const instSpeed = Math.max(0.2, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 6.5);
@@ -704,6 +846,25 @@ export class RaceEngine {
         this.spawnWinnerCelebration(winnerRacer);
         this.callbacks.onRaceFinished(this.activeResult);
       }
+    } else if (this.phase === 'title') {
+      // Live high-motion showcase parade: racers dash, weave, hop & splash down the vivid track continuously!
+      const loopSpan = TRACK_LENGTH + 14;
+      for (let i = 0; i < this.racers.length; i++) {
+        const r = this.racers[i];
+        r.prevX = r.currentX;
+        const speedMult = 1.0 + Math.sin(i * 1.7 + this.globalClock * 0.55) * 0.08;
+        const rawProgress = (this.globalClock * 7.2 * speedMult + i * 2.15 + Math.sin(this.globalClock * 0.8 + i) * 1.8) % loopSpan;
+        r.currentX = TRACK_START_X - 4 + rawProgress;
+        r.rig.root.position.x = r.currentX;
+        animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, 1.35 * speedMult, false);
+        if (r.currentX > leadX) {
+          leadX = r.currentX;
+          leaderRacer = r;
+        }
+        avgX += r.currentX;
+        if (r.slot.isWinner) winnerRacer = r;
+      }
+      if (this.racers.length > 0) avgX /= this.racers.length;
     } else {
       // Idle / Paused / Finished animations
       for (const r of this.racers) {
@@ -736,7 +897,11 @@ export class RaceEngine {
       this.world.keyLight.target.updateMatrixWorld();
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     this.updateLabelProjections();
 
     this.scheduleNextFrame();
@@ -754,10 +919,14 @@ export class RaceEngine {
     const portraitZoom = isPortrait ? 1.38 : 1.0;
 
     if (this.phase === 'title') {
-      // Sweeping heroic showcase along the starting line
-      const sway = Math.sin(this.globalClock * 0.28) * 4.5;
-      _camPos.set(-10.5 + sway * 0.35, 6.2 + hw * 0.28, (hw * 0.92 + 8.5) * portraitZoom + sway * 0.5);
-      _camTarget.set(6.5, 1.4, -0.5);
+      // Dramatic sweeping cinematic drone tracking the live moving showcase pack!
+      const t = this.globalClock;
+      const focusX = TRACK_START_X + 18 + Math.sin(t * 0.22) * 18;
+      const camLift = 5.4 + hw * 0.22 + Math.sin(t * 0.34) * 2.1;
+      const camDist = (hw * 0.72 + 8.6) * portraitZoom + Math.cos(t * 0.26) * 2.6;
+      const camLead = Math.sin(t * 0.22) * 7.5 - 6.0;
+      _camPos.set(focusX + camLead, camLift, camDist);
+      _camTarget.set(focusX + 8.5, 1.5, -0.4 + Math.sin(t * 0.2) * 1.1);
     } else if (this.phase === 'finished' && winnerRacer) {
       const orbit = Math.sin(this.globalClock * 0.65) * 3.5;
       _camPos.set(winnerRacer.currentX - 8.5, 4.6, winnerRacer.laneZ + 8.2 * portraitZoom + orbit * 0.6);
@@ -810,12 +979,27 @@ export class RaceEngine {
     if (!showLabels) return;
 
     const hideNonWinners = this.phase === 'finished';
+    const isHugePack = this.racers.length > 26;
+    let visibleSet: Set<number> | null = null;
+    if (isHugePack && !hideNonWinners) {
+      visibleSet = new Set(
+        this.racers
+          .map((r, idx) => ({ idx, x: r.currentX }))
+          .sort((a, b) => b.x - a.x)
+          .slice(0, 14)
+          .map((item) => item.idx)
+      );
+    }
 
     for (let i = 0; i < this.racers.length; i++) {
       const r = this.racers[i];
       const node = this.labelNodes[i];
 
       if (hideNonWinners && !r.slot.isWinner) {
+        node.style.opacity = '0';
+        continue;
+      }
+      if (visibleSet && !visibleSet.has(i)) {
         node.style.opacity = '0';
         continue;
       }
@@ -860,8 +1044,20 @@ export class RaceEngine {
     if (this.world) this.world.dispose();
     this.clearConfetti();
     this.clearWinnerHalo();
+    if (this.trailPoints) {
+      this.trailPoints.geometry.dispose();
+      this.scene.remove(this.trailPoints);
+      this.trailPoints = null;
+    }
+    this.trailMat.dispose();
+    this.trailSprite.dispose();
     this.shadowTex.dispose();
     this.pmremGenerator.dispose();
+    if (this.composer) {
+      this.composer.dispose();
+      this.composer = null;
+      this.bloomPass = null;
+    }
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
