@@ -145,6 +145,8 @@ export class RaceEngine {
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.info.autoReset = true;
+    this.renderer.sortObjects = true;
     this.maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
 
     const width = Math.max(1, container.clientWidth);
@@ -158,6 +160,7 @@ export class RaceEngine {
     this.scene = new THREE.Scene();
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = this.pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 1.12;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 420);
     this.camera.position.set(-14, 9.5, 16);
