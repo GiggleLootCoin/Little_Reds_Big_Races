@@ -724,8 +724,8 @@ export default function App() {
               </div>
               <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#ffe08a] bg-[#171923] shadow-[0_3px_18px_rgba(0,0,0,0.75),0_0_14px_rgba(245,210,122,0.2)]">
                 <div
-                  className="loading-candy-stripes relative h-full rounded-full transition-[width] duration-100"
-                  style={{ width: `${loadingProgress}%` }}
+                  className="relative h-full rounded-full transition-[width] duration-100"
+                  style={{ width: `${loadingProgress}%`, backgroundColor: "#c51f30", backgroundImage: "repeating-linear-gradient(135deg, #fff9e9 0 9px, #c51f30 9px 18px)", backgroundSize: "36px 36px", boxShadow: "inset 0 1px 2px rgba(255,255,255,.4), 0 0 10px rgba(255,220,130,.25)", animation: "candyStripeTravel .65s linear infinite" }}
                 />
               </div>
             </div>
