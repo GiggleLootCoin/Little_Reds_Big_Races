@@ -61,7 +61,7 @@
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
-.scroll-clean::-webkit-scrollbar {
+.scroll-clean {\n  overscroll-behavior: contain;\n  -webkit-overflow-scrolling: touch;\n}\n\n.scroll-clean::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
@@ -236,7 +236,7 @@
     opacity: 0.65;
   }
   100% {
-    transform: translate3d(-18px, 108vh, 0);
+    transform: translate3d(-34px, 108vh, 0) rotate(160deg);
     opacity: 0;
   }
 }
