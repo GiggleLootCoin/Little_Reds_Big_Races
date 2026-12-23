@@ -1,4 +1,4 @@
-name: Build and publish 3D racing app
+name: Build and publish 3D racing app (Vite dist)
 on:
   push:
     branches: [main]
