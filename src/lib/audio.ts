@@ -373,7 +373,7 @@ class RaceAudioEngine {
       osc.start(now); osc.stop(now + duration + 0.02);
     };
     switch (profile) {
-      case 'ice': note(tick % 2 ? 1680 : 1320, 'sine', 0.3, 0.035, 760); break;
+      case 'nutcracker': note([392,523,659,784][tick%4], 'triangle', 0.38, 0.05); if(tick%2===0) this.playSleighBellBurst(now+0.05,0.04); note(98,'sine',0.18,0.025,196); break;\n      case 'ice': note(tick % 2 ? 1680 : 1320, 'sine', 0.3, 0.035, 760); break;
       case 'santa': case 'gift': note(tick % 2 ? 1046 : 784, 'triangle', 0.42, 0.055, 1568); this.playSleighBellBurst(now + 0.04, 0.035); break;
       case 'caroler': case 'market': note([523, 659, 784, 988][tick % 4], 'sine', 0.34, 0.04); break;
       case 'candy': note(tick % 2 ? 1568 : 1175, 'sine', 0.18, 0.035, 1900); break;
@@ -496,7 +496,7 @@ class RaceAudioEngine {
         this.playEngineRev(now, 0.065, 0.24);
       } else if (profile === 'turkey') {
         if (tick % 4 === 0) this.playTurkeyGobble(now, 0.08);
-      } else if (['ice','santa','caroler','market','gift','candy','workshop','reindeer','forest','steam','cupcake','unicorn'].includes(profile)) {
+      } else if (['ice','santa','caroler','market','gift','candy','workshop','reindeer','forest','steam','cupcake','unicorn','nutcracker'].includes(profile)) {
         this.playTrackAccent(profile, now, tick);
       } else if (profile === 'chime' || profile === 'sparkle') {
         const notes = [659.25, 783.99, 987.77, 1174.66, 1318.51];
