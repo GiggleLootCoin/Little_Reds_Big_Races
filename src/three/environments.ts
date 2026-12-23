@@ -500,7 +500,7 @@ export function buildRaceWorld(
   scene.add(group);
 
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
-  const isNight = event.id === 'reindeer' || event.id === 'car' || event.id === 'elf';
+  const isNight = event.id !== 'donkey' && event.id !== 'duck' && event.id !== 'unicorn' && event.id !== 'car';
 
   // Horizon-matched atmospheric fog
   scene.fog = new THREE.FogExp2(event.fogHex, isNight ? 0.0068 : 0.0055);
@@ -602,7 +602,7 @@ export function buildRaceWorld(
     positions[i * 3 + 1] = Math.random() * maxY;
     positions[i * 3 + 2] = (Math.random() * 2 - 1) * maxZ;
 
-    if (event.id === 'snowman' || event.id === 'elf' || event.id === 'reindeer') {
+    if (['snowman', 'elf', 'reindeer', 'santa', 'tree', 'gifts', 'candy', 'cake', 'train', 'market'].includes(event.id)) {
       velocities[i * 3] = -0.6 - Math.random() * 1.1;
       velocities[i * 3 + 1] = -1.6 - Math.random() * 1.8;
       velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
@@ -618,7 +618,7 @@ export function buildRaceWorld(
   }
   pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const pColor =
-    event.id === 'snowman' || event.id === 'elf' || event.id === 'reindeer' ? '#ffffff'
+    ['snowman', 'elf', 'reindeer', 'santa', 'tree', 'gifts', 'candy', 'cake', 'train', 'market'].includes(event.id) ? '#ffffff'
     : event.id === 'gingerbread' ? '#ffe2b0'
     : event.id === 'unicorn' ? '#ffdcf5'
     : event.id === 'donkey' ? '#f5dbb3'
@@ -626,7 +626,7 @@ export function buildRaceWorld(
     : '#ffd080';
   const pMat = new THREE.PointsMaterial({
     color: pColor,
-    size: event.id === 'snowman' || event.id === 'reindeer' ? 0.42 : 0.34,
+    size: ['snowman', 'reindeer', 'santa', 'tree', 'gifts', 'candy', 'cake', 'train', 'market'].includes(event.id) ? 0.42 : 0.34,
     transparent: true,
     opacity: event.id === 'donkey' || event.id === 'car' ? 0.55 : 0.82,
     depthWrite: false,
