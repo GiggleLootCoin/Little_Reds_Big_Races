@@ -93,7 +93,7 @@ function formatTimer(seconds: number): string {
 export default function App() {
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
-  const [loadingProgress, setLoadingProgress] = useState(6);
+  const [loadingProgress, setLoadingProgress] = useState(0);
   const [christmasMusicOn, setChristmasMusicOn] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<MusicTrackInfo>(() => christmasMusic.getCurrentTrack());
   const [phase, setPhase] = useState<RacePhase>('title');
@@ -137,20 +137,22 @@ export default function App() {
     window.setTimeout(() => setNotice((prev) => (prev === msg ? null : prev)), 2600);
   }, []);
 
-  // Staged branded loading screen (~7.5s) so users can enjoy the animated logo GIF while 3D worlds prepare.
+  // Reliable visible loading animation: begin at 0%, progress smoothly, then reveal the landing screen at 100%.
   useEffect(() => {
     if (!showOpeningScreen) return;
-    const totalMs = 4200;
+    setLoadingProgress(0);
+    const totalMs = 5200;
     const startedAt = performance.now();
     const interval = window.setInterval(() => {
       const elapsed = performance.now() - startedAt;
-      const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+      const pct = Math.min(100, Math.floor((elapsed / totalMs) * 100));
       setLoadingProgress(pct);
       if (elapsed >= totalMs) {
         window.clearInterval(interval);
-        setShowOpeningScreen(false);
+        setLoadingProgress(100);
+        window.setTimeout(() => setShowOpeningScreen(false), 250);
       }
-    }, 65);
+    }, 50);
     return () => window.clearInterval(interval);
   }, [showOpeningScreen]);
 
@@ -662,12 +664,12 @@ export default function App() {
   return (
     <div
       ref={appRootRef}
-      className="relative h-full w-full overflow-hidden bg-[#14171f] text-[#f8f5ef] select-none"
+      className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#14171f] text-[#f8f5ef] select-none"
     >
       {/* Branded Opening Loading Screen */}
       {showOpeningScreen && (
         <div
-          className="fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#0b101a] p-3 sm:p-5 text-center safe-top safe-bottom"
+          className="fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#080b12] px-4 py-5 text-center safe-top safe-bottom"
           role="status"
           aria-label="Loading Little Red's Big Races"
         >
@@ -675,9 +677,9 @@ export default function App() {
             src={`${import.meta.env.BASE_URL}images/banner-sleds.jpg`}
             alt=""
             aria-hidden="true"
-            className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
+            className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
           />
-          <div className="pointer-events-none absolute inset-0 bg-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#080b12]/55 via-[#080b12]/75 to-[#080b12]/95" />
 
           {/* Gentle falling snow */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -696,8 +698,8 @@ export default function App() {
             ))}
           </div>
 
-          <div className="relative z-10 my-auto flex w-full max-w-md flex-col items-center py-3">
-            <div className="relative h-[clamp(9rem,30dvh,15rem)] w-[clamp(9rem,30dvh,15rem)] overflow-hidden rounded-3xl border-[3px] border-[#ffe08a] bg-[#141923] shadow-[0_26px_80px_rgba(0,0,0,0.85),0_0_52px_rgba(245,210,122,0.34)]">
+          <div className="relative z-10 my-auto flex w-full max-w-md flex-col items-center gap-1 py-4">
+            <div className="relative h-[clamp(7rem,24dvh,12rem)] w-[clamp(7rem,24dvh,12rem)] shrink-0 overflow-hidden rounded-2xl border-[3px] border-[#ffe08a] bg-[#141923] shadow-[0_18px_50px_rgba(0,0,0,0.85),0_0_32px_rgba(245,210,122,0.3)]">
               <img
                 src={`${import.meta.env.BASE_URL}images/loading-logo.gif`}
                 alt="Little Red's Big Races animated logo"
@@ -715,14 +717,14 @@ export default function App() {
               {RACE_EVENTS.length} Vivid 3D Worlds · Up to 100 Racers Free
             </p>
 
-            <div className="mt-4 w-full max-w-[20rem]">
+            <div className="mt-5 w-full max-w-[22rem]">
               <div className="flex items-center justify-between text-[11px] font-semibold text-[#ffe8b5]/90 mb-1.5">
                 <span className="truncate">{loadingStageLabel}</span>
                 <span className="font-mono-tabular">{loadingProgress}%</span>
               </div>
-              <div className="relative h-2.5 w-full overflow-hidden rounded-full border border-[#ffe08a]/60 bg-black/55 shadow-inner">
+              <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#ffe08a] bg-[#171923] shadow-[0_3px_18px_rgba(0,0,0,0.75),0_0_14px_rgba(245,210,122,0.2)]">
                 <div
-                  className="loading-shimmer relative h-full rounded-full bg-gradient-to-r from-[#a81825] via-[#f5c75d] to-[#fff6d6] transition-[width] duration-100"
+                  className="loading-candy-stripes relative h-full rounded-full transition-[width] duration-100"
                   style={{ width: `${loadingProgress}%` }}
                 />
               </div>
@@ -731,7 +733,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowOpeningScreen(false)}
-              className="btn-obsidian mt-4 min-h-[42px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#fff8ed]"
+              className="btn-obsidian mt-5 min-h-[42px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#fff8ed]"
             >
               Skip Intro
             </button>
