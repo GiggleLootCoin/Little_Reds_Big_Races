@@ -24,6 +24,10 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
+          const rootArtwork = path.resolve(__dirname, 'file_00000000acc08212b9b34e03e1c9192e.png');
+          if (fs.existsSync(distDir) && fs.existsSync(rootArtwork)) {
+            fs.copyFileSync(rootArtwork, path.resolve(distDir, 'file_00000000acc08212b9b34e03e1c9192e.png'));
+          }
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
