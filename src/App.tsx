@@ -763,7 +763,7 @@ export default function App() {
 
       {/* CRYSTAL-CLEAR CINEMATIC TITLE SCREEN OVERLAY (NO foggy wash over the 3D world!) */}
       {phase === 'title' && (
-        <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-8 safe-top safe-bottom">
+        <div className="pointer-events-none absolute inset-0 z-20 flex min-h-0 flex-col justify-between gap-3 overflow-y-auto p-3 sm:p-5 lg:p-8 safe-top safe-bottom">
           {/* Top bar — compact crisp controls hugging the corners */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 rounded-xl border border-[#ffe08a]/50 bg-[#0d111b]/82 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#ffe8b5] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
@@ -833,9 +833,9 @@ export default function App() {
           </div>
 
           {/* Unobstructed Bottom Hero Showcase: crisp left lockup + Ultra-HD World Cards along bottom edge */}
-          <div className="mt-auto flex flex-col gap-5 pt-4">
-            <div className="pointer-events-auto flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-              <div className="max-w-xl space-y-3.5">
+          <div className="mt-auto flex min-w-0 flex-col gap-3 pt-2 sm:gap-4 sm:pt-3">
+            <div className="pointer-events-auto flex min-w-0 flex-col gap-3 md:flex-row md:items-end md:justify-between">
+              <div className="min-w-0 max-w-xl space-y-2 sm:space-y-3">
                 <BrandMark size="hero" className="hero-entrance" />
                 <p
                   className="max-w-lg text-sm sm:text-base font-medium leading-snug text-[#fff9ee]"
@@ -844,7 +844,7 @@ export default function App() {
                   {RACE_EVENTS.length} crystal-clear 3D worlds · Up to 100 racers free · {CHRISTMAS_TRACKS.length} holiday &amp; everyday songs with live preview.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <button
                     type="button"
                     onClick={handleEnterReady}
@@ -899,7 +899,7 @@ export default function App() {
                   Space Start · R Reset · C Camera · F Fullscreen
                 </div>
               </div>
-              <div className="scroll-clean flex items-stretch gap-3 overflow-x-auto pb-1">
+              <div className="scroll-clean flex max-w-full items-stretch gap-2 overflow-x-auto pb-2">
                 {featuredEvents.slice(0, 7).map((ev) => {
                   const active = ev.id === state.selectedEventId;
                   return (
