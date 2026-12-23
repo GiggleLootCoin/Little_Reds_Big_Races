@@ -6,7 +6,14 @@ export type RaceThemeId =
   | 'reindeer'
   | 'unicorn'
   | 'duck'
-  | 'car';
+  | 'car'
+  | 'santa'
+  | 'tree'
+  | 'gifts'
+  | 'candy'
+  | 'cake'
+  | 'train'
+  | 'market';
 
 export type RacePhase =
   | 'title'
