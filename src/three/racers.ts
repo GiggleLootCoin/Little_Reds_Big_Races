@@ -810,6 +810,9 @@ export function createRacerRig(
     case 'car':
       parts = buildCar(primary, secondary);
       break;
+    default:
+      parts = buildElf(primary, secondary);
+      break;
   }
 
   // Slight natural size adaptation when crowding up to 30 racers
