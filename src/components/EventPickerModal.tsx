@@ -53,9 +53,9 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2 sm:p-5 safe-top safe-bottom" role="dialog" aria-modal="true" aria-label="Choose Racing Event" onClick={onClose}>
-      <section className="flex h-[94dvh] max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#f5d27a]/50 bg-[#121620] text-[#fbf7ee] shadow-[0_32px_90px_rgba(0,0,0,0.88)]" onClick={(event) => event.stopPropagation()}>
-        <header className="shrink-0 border-b border-[#f5d27a]/24 bg-gradient-to-r from-[#241319] via-[#191c28] to-[#121620] px-4 py-4 sm:px-7 sm:py-5">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center overflow-hidden bg-black/90 p-0 sm:items-center sm:p-5 safe-top safe-bottom" role="dialog" aria-modal="true" aria-label="Choose Racing Event" onClick={onClose}>
+      <section className="flex h-[100dvh] max-h-[100dvh] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-none border-0 bg-[#121620] text-[#fbf7ee] shadow-[0_32px_90px_rgba(0,0,0,0.88)] sm:h-[94dvh] sm:max-h-[94dvh] sm:rounded-2xl sm:border" onClick={(event) => event.stopPropagation()}>
+        <header className="shrink-0 border-b border-[#f5d27a]/24 bg-gradient-to-r from-[#241319] via-[#191c28] to-[#121620] px-4 py-3 sm:px-7 sm:py-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="font-crest text-[10px] font-bold uppercase tracking-[0.2em] text-[#ffe08a] sm:text-xs">{RACE_EVENTS.length} distinct racing worlds</div>
@@ -73,18 +73,18 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
         <nav className="scroll-clean flex shrink-0 items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#0d111a]/85 px-3 py-3 sm:px-6" aria-label="Filter events by category">
           {CATEGORIES.map((cat) => <button key={cat} type="button" onClick={() => setCategory(cat)} aria-pressed={category === cat} className={`min-h-[40px] shrink-0 rounded-xl px-3 text-xs font-bold transition-all whitespace-nowrap sm:px-4 sm:text-sm ${category === cat ? 'btn-gold' : 'border border-white/16 bg-white/7 text-slate-100 hover:border-[#ffe08a]/45 hover:bg-white/14'}`}>{cat}</button>)}
         </nav>
-        <div className="scroll-clean grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto p-3 sm:grid-cols-2 sm:gap-4 sm:p-5 lg:grid-cols-3">
+        <div className="scroll-clean grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-x-hidden overflow-y-auto p-3 sm:grid-cols-2 sm:gap-4 sm:p-5 lg:grid-cols-3">
           {visibleEvents.map((event: RaceEventDef) => {
             const active = event.id === selectedEventId;
-            return <button key={event.id} type="button" onClick={() => { onSelectEvent(event.id); onClose(); }} aria-pressed={active} className={`group flex min-w-0 flex-row overflow-hidden rounded-xl border text-left transition-all sm:flex-col sm:rounded-2xl ${active ? 'border-[#ffe08a] bg-[#202434] shadow-[0_0_0_2px_rgba(255,224,138,0.35),0_12px_28px_rgba(0,0,0,0.5)]' : 'border-white/16 bg-[#171c28] hover:border-[#ffe08a]/65 hover:bg-[#1d2333]'}`}>
-              <div className="relative aspect-square w-[34%] shrink-0 overflow-hidden bg-[#0d111a] sm:aspect-[16/9] sm:w-full">
+            return <button key={event.id} type="button" onClick={() => { onSelectEvent(event.id); onClose(); }} aria-pressed={active} className={`group flex min-w-0 flex-col overflow-hidden rounded-xl border text-left transition-all sm:rounded-2xl ${active ? 'border-[#ffe08a] bg-[#202434] shadow-[0_0_0_2px_rgba(255,224,138,0.35),0_12px_28px_rgba(0,0,0,0.5)]' : 'border-white/16 bg-[#171c28] hover:border-[#ffe08a]/65 hover:bg-[#1d2333]'}`}>
+              <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-[#0d111a]">
                 <img src={EVENT_ARTWORK[event.id]} alt={`${event.name} artwork`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 {active && <span className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-md border border-[#ffe08a]/80 bg-[#121620]/95 px-2 py-1 text-[10px] font-bold text-[#ffe08a] sm:right-3 sm:top-3 sm:text-xs"><Check className="h-3 w-3" /> Active</span>}
               </div>
-              <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3 sm:p-4">
+              <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:p-4">
                 <div><div className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#ffe08a] sm:text-[10px]">{event.category} · {event.isHoliday ? 'Holiday' : 'All-season'}</div>
-                  <h3 className="mt-1 font-display text-sm font-bold leading-snug text-[#fffaf0] sm:text-lg">{event.name}</h3>
-                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-300 sm:text-xs">{event.tagline}</p></div>
+                  <h3 className="mt-1 font-display text-base font-bold leading-snug text-[#fffaf0] sm:text-lg">{event.name}</h3>
+                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-slate-300 sm:text-xs">{event.tagline}</p></div>
                 <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px] font-bold sm:text-xs"><span className={active ? 'text-[#ffe08a]' : 'text-white group-hover:text-[#ffe08a]'}>{active ? 'Selected World' : 'Choose Track'}</span><ArrowRight className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-1 ${active ? 'text-[#ffe08a]' : 'text-slate-300 group-hover:text-[#ffe08a]'}`} /></div>
             </div>
           </button>;
