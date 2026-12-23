@@ -1,4 +1,4 @@
-import { DEFAULT_NAMES, STARTER_PRESETS } from '../data/events';
+import { DEFAULT_NAMES, EVENT_MAP, STARTER_PRESETS } from '../data/events';
 import type { PersistedState } from '../types/race';
 
 const STORAGE_KEY = 'little_reds_big_races_v1';
@@ -48,7 +48,7 @@ export function loadPersistedState(): PersistedState {
       savedLists: Array.isArray(parsed.savedLists) && parsed.savedLists.length > 0
         ? parsed.savedLists
         : fallback.savedLists,
-      selectedEventId: parsed.selectedEventId || fallback.selectedEventId,
+      selectedEventId: parsed.selectedEventId && EVENT_MAP[parsed.selectedEventId] ? parsed.selectedEventId : fallback.selectedEventId,
       durationSec: typeof parsed.durationSec === 'number'
         ? Math.max(5, Math.min(300, Math.round(parsed.durationSec)))
         : fallback.durationSec,
