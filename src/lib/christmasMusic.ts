@@ -21,6 +21,7 @@ class ChristmasMusicEngine {
         this.master.connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.master) this.master.gain.setTargetAtTime(0.22, this.ctx.currentTime, 0.08);
       if (this.timer) window.clearInterval(this.timer);
       this.step = 0;
       this.playPhrase();
