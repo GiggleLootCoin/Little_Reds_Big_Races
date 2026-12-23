@@ -202,7 +202,7 @@ export class RaceEngine {
       const renderPass = new RenderPass(this.scene, this.camera);
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(width, height),
-        0.22, // crisp jewel sparkle on blinking lights & gold, zero foggy haze
+        0.0, // bloom disabled: keep the rendered course completely clear
         0.22,
         0.98
       );
