@@ -2604,8 +2604,8 @@ export function buildRaceWorld(
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
   const isNight = ['reindeer', 'penguin', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market'].includes(event.id);
 
-  // Ultra-clear air (no foggy haze wash) so jewel tones pop sharply to the horizon!
-  scene.fog = new THREE.FogExp2(event.fogHex, isNight ? 0.0012 : 0.0009);
+  // Keep the entire course crisp and unobscured: no atmospheric fog or colour wash.
+  scene.fog = null;
   scene.background = new THREE.Color(event.skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(event.skyTopHex, event.skyHorizonHex, isNight);
