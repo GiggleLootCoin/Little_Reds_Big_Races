@@ -61,7 +61,12 @@
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
-.scroll-clean {\n  overscroll-behavior: contain;\n  -webkit-overflow-scrolling: touch;\n}\n\n.scroll-clean::-webkit-scrollbar {
+.scroll-clean {\n  overscroll-behavior: contain;\n  -webkit-overflow-scrolling: touch;\n}\n\n.scroll-clean { 
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.scroll-clean::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
@@ -79,7 +84,8 @@
 /* Professional championship button system */
 .btn-championship {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
+  isolation: isolate;
   background: linear-gradient(180deg, #df2d3b 0%, #b31926 52%, #86101b 100%);
   border: 1.5px solid #ffd97a;
   color: #fffaf0;
@@ -116,7 +122,8 @@
 
 .btn-gold {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
+  isolation: isolate;
   background: linear-gradient(180deg, #ffea9e 0%, #f0bd42 52%, #c98f1e 100%);
   border: 1.5px solid #fff6d1;
   color: #1a1510;
@@ -142,6 +149,8 @@
 }
 
 .btn-obsidian {
+  position: relative;
+  isolation: isolate;
   background: linear-gradient(180deg, #252d3f 0%, #161b26 100%);
   border: 1px solid rgba(255, 224, 138, 0.28);
   color: #f8f4ea;
@@ -158,6 +167,32 @@
 
 .btn-obsidian:active {
   transform: translateY(1px) scale(0.985);
+}
+
+/* Clear, generous interaction feedback; focus rings sit outside the artwork. */
+.btn-championship:focus-visible,
+.btn-gold:focus-visible,
+.btn-obsidian:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #fff0ad;
+  outline-offset: 3px;
+}
+
+.btn-championship,
+.btn-gold,
+.btn-obsidian {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.btn-championship::before {
+  border-radius: inherit;
 }
 
 /* Ornate event card frame */
@@ -243,6 +278,10 @@
 
 .snow-flake {
   animation: snowFall linear infinite;
+  background: radial-gradient(circle at 32% 28%, #ffffff 0 18%, #eaf6ff 42%, #b9d5e9 76%, rgba(170,205,230,.35) 100%);
+  box-shadow: 0 0 3px rgba(255,255,255,.95), 0 0 9px rgba(205,235,255,.68), 0 1px 2px rgba(20,35,55,.32);
+  will-change: transform, opacity;
+  transform-origin: center;
 }
 
 @keyframes shimmerSweep {
