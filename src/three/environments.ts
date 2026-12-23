@@ -158,7 +158,7 @@ function addChimneySmoke(
   const mat = new THREE.MeshBasicMaterial({
     color: '#f4f7fc',
     transparent: true,
-    opacity: 0.42,
+    opacity: 0, // chimney smoke disabled to prevent fog-like haze
     depthWrite: false,
   });
   disposables.push(geo, mat);
@@ -2767,7 +2767,7 @@ export function buildRaceWorld(
     color: pColor,
     size: spriteKind === 'sparkle' ? 0.72 : spriteKind === 'flake' ? 0.82 : 0.48,
     transparent: true,
-    opacity: event.id === 'donkey' || event.id === 'car' ? 0.62 : 0.9,
+    opacity: spriteKind === 'soft' ? 0 : event.id === 'donkey' || event.id === 'car' ? 0.62 : 0.9,
     depthWrite: false,
     blending: spriteKind === 'sparkle' ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
