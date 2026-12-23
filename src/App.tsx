@@ -765,16 +765,16 @@ export default function App() {
 
       {/* CRYSTAL-CLEAR CINEMATIC TITLE SCREEN OVERLAY (NO foggy wash over the 3D world!) */}
       {phase === 'title' && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex min-h-0 flex-col justify-between gap-3 overflow-y-auto p-3 sm:p-5 lg:p-8 safe-top safe-bottom">
+        <div className="pointer-events-none absolute inset-0 z-20 flex min-h-0 flex-col justify-start gap-4 overflow-y-auto p-3 sm:p-5 lg:p-8 safe-top safe-bottom">
           {/* Top bar — compact crisp controls hugging the corners */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex items-center gap-2 rounded-xl border border-[#ffe08a]/50 bg-[#0d111b]/82 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#ffe8b5] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
               <Sparkles className="h-4 w-4 text-[#ffd97a]" />
               <span>{currentEvent.name}</span>
               <span className="text-white/45">·</span>
               <span className="font-mono-tabular text-white">{activeRacerCount} racers</span>
             </div>
-            <div className="pointer-events-auto flex flex-wrap items-center gap-2.5">
+            <div className="pointer-events-auto grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
@@ -835,8 +835,8 @@ export default function App() {
           </div>
 
           {/* Unobstructed Bottom Hero Showcase: crisp left lockup + Ultra-HD World Cards along bottom edge */}
-          <div className="mt-auto flex min-w-0 flex-col gap-3 pt-2 sm:gap-4 sm:pt-3">
-            <div className="pointer-events-auto flex min-w-0 flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="mt-4 flex min-w-0 flex-col gap-3 pt-2 sm:mt-auto sm:gap-4 sm:pt-3">
+            <div className="pointer-events-auto flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0 max-w-xl space-y-2 sm:space-y-3">
                 <BrandMark size="hero" className="hero-entrance" />
                 <p
@@ -850,7 +850,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleEnterReady}
-                    className="btn-championship flex min-h-[54px] items-center gap-2.5 rounded-xl px-7 text-base font-extrabold text-[#fff9ee] whitespace-nowrap"
+                    className="btn-championship flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-3 text-sm font-extrabold text-[#fff9ee] sm:min-h-[54px] sm:w-auto sm:px-7 sm:text-base"
                   >
                     <Flag className="h-5 w-5" />
                     Open Starting Gate
@@ -858,7 +858,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setNamesOpen(true)}
-                    className="btn-obsidian flex min-h-[54px] items-center gap-2.5 rounded-xl px-5 text-sm font-bold text-[#fff8ed] whitespace-nowrap"
+                    className="btn-obsidian flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-3 text-xs font-bold text-[#fff8ed] sm:min-h-[54px] sm:w-auto sm:px-5 sm:text-sm"
                   >
                     <Users className="h-4 w-4 text-[#ffe08a]" />
                     Names ({state.activeNames.length})
