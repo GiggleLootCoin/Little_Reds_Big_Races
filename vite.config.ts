@@ -6,9 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    // Cloudflare Pages serves this project from the domain root.
-    // The GitHub Pages repository sub-path here breaks every built asset URL
-    // on the Cloudflare deployment and leaves the app as a white screen.
+    // GitHub Pages serves this repository beneath its project-name path.
+    // Keep the base path aligned with the repository so app assets resolve.
     base: '/Little_Reds_Big_Races/',
     plugins: [
       react(),
