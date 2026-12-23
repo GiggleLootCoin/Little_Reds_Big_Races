@@ -677,7 +677,7 @@ export default function App() {
             aria-hidden="true"
             className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-black/28 to-black/68" />
+          <div className="pointer-events-none absolute inset-0 bg-transparent" />
 
           {/* Gentle falling snow */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -751,7 +751,7 @@ export default function App() {
 
       {/* Subtle top-edge legibility scrim during active races only (title screen stays 100% crystal clear!) */}
       {phase !== 'title' && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 bg-gradient-to-b from-black/45 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 bg-transparent" />
       )}
 
       {/* Brief floating status toast */}
@@ -918,7 +918,7 @@ export default function App() {
                         alt={ev.name}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-transparent" />
                       <div className="absolute inset-x-2 bottom-1.5 flex items-center justify-between gap-1">
                         <span className="truncate text-[11px] font-extrabold text-[#fffaf0] drop-shadow">
                           {ev.shortName}
