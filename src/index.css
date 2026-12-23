@@ -15,7 +15,8 @@
     height: 100%;
     margin: 0;
     padding: 0;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     background-color: #0b0f18;
     color: #fbf7ee;
     font-family: var(--font-sans);
@@ -340,4 +341,12 @@ a:focus-visible {
   .ken-burns {
     animation: none;
   }
+}
+
+/* Responsive safe-area layout: prevent controls and hero content clipping on all screens. */
+#root { min-height: 100dvh; height: auto; }
+@media (max-width: 640px) {
+  .safe-top { padding-top: max(0.5rem, env(safe-area-inset-top)); }
+  .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  button, a { max-width: 100%; }
 }
