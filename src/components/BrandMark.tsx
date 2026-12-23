@@ -12,7 +12,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 'compact', classNam
         <div className="flex items-center gap-3.5 sm:gap-4">
           <div className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-[#ffe08a] shadow-[0_12px_34px_rgba(0,0,0,0.65),0_0_24px_rgba(245,210,122,0.28)] bg-[#141923]">
             <img
-              src="/images/logo-hero.jpg"
+              src={`${import.meta.env.BASE_URL}images/logo-hero.jpg`}
               alt="Little Red's Big Races logo"
               className="h-full w-full object-cover"
               referrerPolicy="no-referrer"
@@ -41,7 +41,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 'compact', classNam
     return (
       <div className={`relative overflow-hidden rounded-3xl border-[3px] border-[#ffe08a] shadow-[0_24px_70px_rgba(0,0,0,0.75),0_0_32px_rgba(245,210,122,0.3)] bg-[#141923] ${className}`}>
         <img
-          src="/images/logo-hero.jpg"
+          src={`${import.meta.env.BASE_URL}images/logo-hero.jpg`}
           alt="Little Red's Big Races"
           className="h-full w-full object-cover"
           referrerPolicy="no-referrer"
@@ -54,7 +54,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 'compact', classNam
     <div className={`flex items-center gap-2.5 select-none ${className}`}>
       <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[#f5d27a]/90 bg-[#141923] shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
         <img
-          src="/images/icon-192.png"
+          src={`${import.meta.env.BASE_URL}images/icon-192.png`}
           alt=""
           aria-hidden="true"
           className="h-full w-full object-cover"
