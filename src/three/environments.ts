@@ -2733,6 +2733,11 @@ export function buildRaceWorld(
       velocities[i * 3] = (Math.random() - 0.5) * 0.85;
       velocities[i * 3 + 1] = 0.45 + Math.random() * 0.9;
       velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.85;
+    } else if (['snowman', 'santa', 'sleigh', 'reindeer', 'elf', 'caroler', 'train', 'market', 'penguin', 'tree', 'gifts'].includes(event.id)) {
+      // Snow drifts in layered, gently varying paths instead of falling in a rigid line.
+      velocities[i * 3] = -0.25 - Math.random() * 0.85;
+      velocities[i * 3 + 1] = -0.75 - Math.random() * 1.55;
+      velocities[i * 3 + 2] = (Math.random() - 0.5) * 1.05;
     } else if (event.id === 'donkey' || event.id === 'turkey' || event.id === 'car') {
       velocities[i * 3] = -1.2 - Math.random() * 1.4;
       velocities[i * 3 + 1] = (Math.random() - 0.5) * 0.65;
@@ -2760,7 +2765,7 @@ export function buildRaceWorld(
   const pMat = new THREE.PointsMaterial({
     map: pSprite,
     color: pColor,
-    size: spriteKind === 'sparkle' ? 0.72 : spriteKind === 'flake' ? 0.62 : 0.48,
+    size: spriteKind === 'sparkle' ? 0.72 : spriteKind === 'flake' ? 0.82 : 0.48,
     transparent: true,
     opacity: event.id === 'donkey' || event.id === 'car' ? 0.62 : 0.9,
     depthWrite: false,
