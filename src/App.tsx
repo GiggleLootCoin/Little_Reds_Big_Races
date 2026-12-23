@@ -672,7 +672,7 @@ export default function App() {
           aria-label="Loading Little Red's Big Races"
         >
           <img
-            src="/images/banner-sleds.jpg"
+            src={`${import.meta.env.BASE_URL}images/banner-sleds.jpg`}
             alt=""
             aria-hidden="true"
             className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
@@ -699,7 +699,7 @@ export default function App() {
           <div className="relative z-10 flex max-w-md flex-col items-center">
             <div className="relative h-60 w-60 sm:h-76 sm:w-76 overflow-hidden rounded-3xl border-[3px] border-[#ffe08a] bg-[#141923] shadow-[0_26px_80px_rgba(0,0,0,0.85),0_0_52px_rgba(245,210,122,0.34)]">
               <img
-                src="/images/loading-logo.gif"
+                src={`${import.meta.env.BASE_URL}images/loading-logo.gif`}
                 alt="Little Red's Big Races animated logo"
                 className="h-full w-full object-cover"
               />
