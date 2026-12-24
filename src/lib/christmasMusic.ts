@@ -4,7 +4,7 @@
  * felt piano/harp arpeggios, celesta/music-box lead, pizzicato bass, brass accents,
  * and brushed sleigh bells.
  *
- * Includes 18 distinct original musical pieces (Holiday & Non-Holiday) with INSTANT audible Preview playback
+ * Includes 19 distinct original musical pieces (Holiday & Non-Holiday) with INSTANT audible Preview playback
  * (awaits AudioContext.resume cleanly & always plays audibly even if music toggle is Off).
  */
 
@@ -260,6 +260,18 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     beatsPerBar: 3,
     style: 'lullaby',
   },
+  {
+    id: 18,
+    slug: 'nutcracker-toy-march',
+    title: 'Royal Nutcracker March',
+    category: 'Holiday',
+    isHoliday: true,
+    feel: '4/4 crisp toy-soldier brass & celesta',
+    description: 'Prancing royal court march with sparkling celesta, taut toy-soldier brass, and festive sleigh chimes—tailored for Nutcrackers.',
+    tempo: 130,
+    beatsPerBar: 4,
+    style: 'march',
+  },
 ];
 
 export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
@@ -294,6 +306,8 @@ export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
       return 'sugarplum-celesta';
     case 'caroler':
       return 'starlight-carol';
+    case 'nutcracker':
+      return 'nutcracker-toy-march';
     default:
       return 'snowglobe-waltz';
   }

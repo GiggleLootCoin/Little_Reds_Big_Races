@@ -12,6 +12,7 @@ import imgElf from '../assets/images/event_elf_1798039880413.jpg';
 import imgGifts from '../assets/images/event_gifts_1798039861099.jpg';
 import imgGingerbread from '../assets/images/event_gingerbread_1798039839823.jpg';
 import imgMarket from '../assets/images/event_cocoa_mugs_1798040632802.jpg';
+import imgNutcracker from '../assets/images/event_nutcracker_1798074391327.jpg';
 import imgPenguin from '../assets/images/event_penguin_1798040630581.jpg';
 import imgReindeer from '../assets/images/event_reindeer_1798039881367.jpg';
 import imgSanta from '../assets/images/event_santa_1798039839564.jpg';
@@ -26,7 +27,7 @@ export const EVENT_ARTWORK: Record<RaceThemeId, string> = {
   penguin: imgPenguin, snowman: imgSnowman, gingerbread: imgGingerbread, santa: imgSanta,
   sleigh: imgSleigh, caroler: imgCaroler, turkey: imgTurkey, gifts: imgGifts, candy: imgCandy,
   elf: imgElf, reindeer: imgReindeer, tree: imgTree, cake: imgCake, train: imgTrain,
-  market: imgMarket, unicorn: imgUnicorn, duck: imgDuck, donkey: imgDonkey, car: imgCar,
+  market: imgMarket, nutcracker: imgNutcracker, unicorn: imgUnicorn, duck: imgDuck, donkey: imgDonkey, car: imgCar,
 };
 
 interface EventPickerModalProps { open: boolean; onClose: () => void; selectedEventId: RaceThemeId; onSelectEvent: (id: RaceThemeId) => void; }
@@ -89,7 +90,7 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
             </div>
           </button>;
           })}
-          {visibleEvents.length === 0 && <div className="col-span-full rounded-xl border border-white/10 bg-white/5 p-8 text-center"><p className="font-display text-lg font-bold text-white">No matching race worlds</p><p className="mt-2 text-sm text-slate-400">Try another search or category.</p><button type="button" onClick={() => { setSearch(''); setCategory('All'); }} className="btn-gold mt-4 rounded-lg px-4 py-2 text-sm font-bold">Show all 19 events</button></div>}
+          {visibleEvents.length === 0 && <div className="col-span-full rounded-xl border border-white/10 bg-white/5 p-8 text-center"><p className="font-display text-lg font-bold text-white">No matching race worlds</p><p className="mt-2 text-sm text-slate-400">Try another search or category.</p><button type="button" onClick={() => { setSearch(''); setCategory('All'); }} className="btn-gold mt-4 rounded-lg px-4 py-2 text-sm font-bold">Show all {RACE_EVENTS.length} events</button></div>}
         </div>
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0d111a]/90 px-4 py-3 sm:px-7"><div className="text-xs text-slate-300 sm:text-sm">Showing <span className="font-mono-tabular font-bold text-[#ffe08a]">{visibleEvents.length}</span> of {RACE_EVENTS.length} worlds</div><button type="button" onClick={onClose} className="btn-obsidian min-h-[42px] rounded-xl px-5 text-xs font-bold sm:text-sm">Close</button></footer>
       </section>

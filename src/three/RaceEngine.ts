@@ -68,9 +68,11 @@ export class RaceEngine {
   private bloomPass: UnrealBloomPass | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
-  private pmremGenerator: THREE.PMREMGenerator;
+  private envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private shadowTex: THREE.CanvasTexture;
   private isSoftwareGl: boolean;
+  private canUseComposer = false;
+  private contextLost = false;
   private maxAnisotropy: number;
 
   private world: WorldHandles | null = null;
@@ -123,28 +125,33 @@ export class RaceEngine {
     this.currentEvent = initialEvent;
     this.callbacks = callbacks;
 
-    // Software-WebGL probe (GPU renderer string only)
+    // Software-WebGL probe (GPU renderer string only, safely freed)
     this.isSoftwareGl = (() => {
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2');
-      if (!gl) return true;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      const gpu = String(gl.getParameter(param));
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      try {
+        const probe = document.createElement('canvas');
+        const gl = probe.getContext('webgl2', { antialias: false, failIfMajorPerformanceCaveat: false });
+        if (!gl || gl.isContextLost()) return true;
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param) || '');
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      } catch {
+        return true;
+      }
     })();
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
+      failIfMajorPerformanceCaveat: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = true;
     this.renderer.sortObjects = true;
     this.maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
@@ -157,13 +164,22 @@ export class RaceEngine {
     this.renderer.domElement.style.height = '100%';
     container.appendChild(this.renderer.domElement);
 
-    this.scene = new THREE.Scene();
-    this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = this.pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 1.12;
+    const gl = this.renderer.getContext();
+    this.contextLost = !gl || gl.isContextLost();
+    this.canUseComposer =
+      !this.isSoftwareGl &&
+      !this.contextLost &&
+      this.renderer.capabilities.isWebGL2 &&
+      Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 
-    this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 420);
-    this.camera.position.set(-14, 9.5, 16);
+    this.scene = new THREE.Scene();
+    this.scene.environmentIntensity = 1.24;
+    if (!this.contextLost) {
+      this.setupEnvironment();
+    }
+
+    this.camera = new THREE.PerspectiveCamera(43, width / height, 0.2, 460);
+    this.camera.position.set(-14, 8.8, 15.5);
     this.camera.lookAt(8, 1.5, 0);
 
     this.shadowTex = createContactShadowTexture();
@@ -200,26 +216,94 @@ export class RaceEngine {
 
     this.rebuildScene(initialEvent, initialSlots);
 
-    if (!this.isSoftwareGl) {
-      const composer = new EffectComposer(this.renderer);
-      const renderPass = new RenderPass(this.scene, this.camera);
-      const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(width, height),
-        0.0, // bloom disabled: keep the rendered course completely clear
-        0.22,
-        0.98
-      );
-      const outputPass = new OutputPass();
-      composer.addPass(renderPass);
-      composer.addPass(bloomPass);
-      composer.addPass(outputPass);
-      this.composer = composer;
-      this.bloomPass = bloomPass;
+    if (this.canUseComposer && !this.contextLost) {
+      this.setupComposer(width, height);
+    }
+
+    if (!this.isSoftwareGl && !this.contextLost && !this.renderer.getContext().isContextLost()) {
       this.renderer.compile(this.scene, this.camera);
     }
 
     this.lastFrameMs = performance.now();
     this.scheduleNextFrame();
+  }
+
+  private setupEnvironment(): void {
+    const gl = this.renderer.getContext();
+    if (!gl || gl.isContextLost()) return;
+    if (this.envRenderTarget) {
+      this.envRenderTarget.dispose();
+      this.envRenderTarget = null;
+    }
+    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    const roomEnv = new RoomEnvironment();
+    this.envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    this.scene.environment = this.envRenderTarget.texture;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+  }
+
+  private disposeComposer(): void {
+    if (this.composer) {
+      this.composer.dispose();
+      this.composer = null;
+    }
+    this.bloomPass = null;
+  }
+
+  private setupComposer(width: number, height: number): void {
+    this.disposeComposer();
+    const gl = this.renderer.getContext();
+    if (!this.canUseComposer || !gl || gl.isContextLost()) return;
+
+    const safeW = Math.max(64, Math.floor(width));
+    const safeH = Math.max(64, Math.floor(height));
+    try {
+      const composer = new EffectComposer(this.renderer);
+      composer.setSize(safeW, safeH);
+      const renderPass = new RenderPass(this.scene, this.camera);
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(safeW, safeH),
+        0.26,
+        0.42,
+        0.86
+      );
+      const outputPass = new OutputPass();
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      composer.addPass(outputPass);
+
+      this.renderer.setRenderTarget(composer.renderTarget1);
+      const fbStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      this.renderer.setRenderTarget(null);
+      if (gl.isContextLost() || fbStatus !== gl.FRAMEBUFFER_COMPLETE) {
+        composer.dispose();
+        this.canUseComposer = false;
+        return;
+      }
+
+      this.composer = composer;
+      this.bloomPass = bloomPass;
+      this.applyMoodPostSettings(this.currentEvent);
+    } catch {
+      this.canUseComposer = false;
+      this.disposeComposer();
+    }
+  }
+
+  private applyMoodPostSettings(event: RaceEventDef): void {
+    const brightDay = ['snowman', 'duck', 'donkey', 'unicorn', 'cake', 'candy', 'turkey'].includes(event.id);
+    const richNight = ['nutcracker', 'penguin', 'reindeer', 'car', 'market', 'caroler', 'santa', 'gifts', 'tree', 'train', 'elf'].includes(event.id);
+    this.renderer.toneMappingExposure = brightDay
+      ? 1.08
+      : event.id === 'car' || event.id === 'reindeer' || event.id === 'penguin' || event.id === 'nutcracker'
+        ? 1.22
+        : 1.15;
+    if (this.bloomPass) {
+      this.bloomPass.strength = brightDay ? 0.14 : richNight ? 0.34 : 0.24;
+      this.bloomPass.radius = brightDay ? 0.32 : 0.46;
+      this.bloomPass.threshold = brightDay ? 0.94 : 0.84;
+    }
   }
 
   public attachLabelsLayer(el: HTMLElement | null): void {
@@ -229,24 +313,47 @@ export class RaceEngine {
 
   private handleContextLost = (e: Event): void => {
     e.preventDefault();
+    this.contextLost = true;
+    cancelAnimationFrame(this.frameId);
+    window.clearTimeout(this.frameId);
+    this.disposeComposer();
   };
 
   private handleContextRestored = (): void => {
-    this.renderer.setSize(Math.max(1, this.container.clientWidth), Math.max(1, this.container.clientHeight));
+    if (this.disposed) return;
+    this.contextLost = false;
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+    this.renderer.setSize(width, height);
+    this.setupEnvironment();
+    const savedSlots = this.racers.map((r) => r.slot);
+    if (savedSlots.length > 0) {
+      this.rebuildScene(this.currentEvent, savedSlots);
+    }
+    const gl = this.renderer.getContext();
+    this.canUseComposer =
+      !this.isSoftwareGl &&
+      Boolean(gl) &&
+      !gl.isContextLost() &&
+      this.renderer.capabilities.isWebGL2 &&
+      Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    if (this.canUseComposer && width >= 64 && height >= 64) {
+      this.setupComposer(width, height);
+    }
+    this.lastFrameMs = performance.now();
+    this.scheduleNextFrame();
   };
 
   private handleResize(): void {
-    if (this.disposed) return;
-    const width = Math.max(1, this.container.clientWidth);
-    const height = Math.max(1, this.container.clientHeight);
+    if (this.disposed || this.contextLost) return;
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    if (width < 2 || height < 2) return;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
-    if (this.composer) {
+    if (this.composer && width >= 64 && height >= 64) {
       this.composer.setSize(width, height);
-    }
-    if (this.bloomPass) {
-      this.bloomPass.setSize(width, height);
     }
   }
 
@@ -272,22 +379,19 @@ export class RaceEngine {
     }
 
     this.world = buildRaceWorld(this.scene, event, slots.length, this.maxAnisotropy, this.isSoftwareGl);
-    // Tune exposure subtly per theme mood for vivid, jewel-toned clarity
-    const brightDay = ['snowman', 'duck', 'donkey', 'unicorn', 'cake', 'candy'].includes(event.id);
-    this.renderer.toneMappingExposure = brightDay
-      ? 1.12
-      : event.id === 'car' || event.id === 'reindeer' || event.id === 'penguin'
-        ? 1.24
-        : 1.18;
+    this.applyMoodPostSettings(event);
     this.trailMat.color.set(
       event.id === 'duck' ? '#c8f4ff'
+      : event.id === 'nutcracker' ? '#ffe082'
       : event.id === 'gingerbread' || event.id === 'cake' ? '#fff0d6'
       : event.id === 'unicorn' || event.id === 'candy' ? '#ffc4ee'
       : event.id === 'car' ? '#ffd280'
       : event.id === 'turkey' || event.id === 'donkey' ? '#e8c496'
       : event.id === 'gifts' || event.id === 'tree' ? '#ffe08a'
+      : event.id === 'penguin' || event.id === 'reindeer' ? '#9bf6ff'
       : '#eef6ff'
     );
+    this.trailMat.size = event.id === 'nutcracker' || event.id === 'unicorn' || event.id === 'penguin' ? 0.86 : 0.72;
     this.resetTrailPool();
     this.rebuildRacers(slots);
     this.resetCameraImmediate();
@@ -618,7 +722,7 @@ export class RaceEngine {
   }
 
   private scheduleNextFrame(): void {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost) return;
     if (this.isSoftwareGl) {
       this.afterDraw(() => this.tick());
     } else {
@@ -628,15 +732,15 @@ export class RaceEngine {
 
   private afterDraw(cb: () => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    if (!gl || typeof gl.fenceSync !== 'function') {
+    if (!gl || gl.isContextLost() || typeof gl.fenceSync !== 'function') {
       this.frameId = window.setTimeout(cb, 80);
       return;
     }
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     const poll = () => {
-      if (this.disposed) {
-        if (sync) gl.deleteSync(sync);
+      if (this.disposed || this.contextLost || gl.isContextLost()) {
+        if (sync && !gl.isContextLost()) gl.deleteSync(sync);
         return;
       }
       const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
@@ -651,7 +755,12 @@ export class RaceEngine {
   }
 
   private tick(): void {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost) return;
+    const gl = this.renderer.getContext();
+    if (!gl || gl.isContextLost()) {
+      this.contextLost = true;
+      return;
+    }
 
     const nowMs = performance.now();
     const rawDt = (nowMs - this.lastFrameMs) / 1000;
@@ -900,9 +1009,17 @@ export class RaceEngine {
       this.world.keyLight.target.updateMatrixWorld();
     }
 
-    if (this.composer) {
-      this.composer.render();
-    } else {
+    if (this.composer && !this.contextLost && !gl.isContextLost()) {
+      try {
+        this.composer.render();
+      } catch {
+        this.canUseComposer = false;
+        this.disposeComposer();
+        if (!gl.isContextLost()) {
+          this.renderer.render(this.scene, this.camera);
+        }
+      }
+    } else if (!this.contextLost && !gl.isContextLost()) {
       this.renderer.render(this.scene, this.camera);
     }
     this.updateLabelProjections();
@@ -922,14 +1039,14 @@ export class RaceEngine {
     const portraitZoom = isPortrait ? 1.38 : 1.0;
 
     if (this.phase === 'title') {
-      // Dramatic sweeping cinematic drone tracking the live moving showcase pack!
+      // Dramatic sweeping cinematic drone hugging closer to the vivid world and racing pack
       const t = this.globalClock;
-      const focusX = TRACK_START_X + 18 + Math.sin(t * 0.22) * 18;
-      const camLift = 5.4 + hw * 0.22 + Math.sin(t * 0.34) * 2.1;
-      const camDist = (hw * 0.72 + 8.6) * portraitZoom + Math.cos(t * 0.26) * 2.6;
-      const camLead = Math.sin(t * 0.22) * 7.5 - 6.0;
+      const focusX = TRACK_START_X + 20 + Math.sin(t * 0.22) * 16;
+      const camLift = 4.6 + hw * 0.19 + Math.sin(t * 0.34) * 1.4;
+      const camDist = (hw * 0.62 + 7.6) * portraitZoom + Math.cos(t * 0.26) * 1.8;
+      const camLead = Math.sin(t * 0.22) * 6.5 - 6.8;
       _camPos.set(focusX + camLead, camLift, camDist);
-      _camTarget.set(focusX + 8.5, 1.5, -0.4 + Math.sin(t * 0.2) * 1.1);
+      _camTarget.set(focusX + 10.5, 1.85, -0.5 + Math.sin(t * 0.2) * 0.9);
     } else if (this.phase === 'finished' && winnerRacer) {
       const orbit = Math.sin(this.globalClock * 0.65) * 3.5;
       _camPos.set(winnerRacer.currentX - 8.5, 4.6, winnerRacer.laneZ + 8.2 * portraitZoom + orbit * 0.6);
@@ -1055,12 +1172,12 @@ export class RaceEngine {
     this.trailMat.dispose();
     this.trailSprite.dispose();
     this.shadowTex.dispose();
-    this.pmremGenerator.dispose();
-    if (this.composer) {
-      this.composer.dispose();
-      this.composer = null;
-      this.bloomPass = null;
+    if (this.envRenderTarget) {
+      this.envRenderTarget.dispose();
+      this.envRenderTarget = null;
     }
+    this.scene.environment = null;
+    this.disposeComposer();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

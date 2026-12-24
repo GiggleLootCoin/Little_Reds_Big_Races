@@ -389,9 +389,9 @@ function addTracksideFences(
     disposables.push(tex);
     postMat = new THREE.MeshStandardMaterial({ color: '#fff8ee', roughness: 0.35 });
     railMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.08 });
-  } else if (theme === 'santa' || theme === 'gifts' || theme === 'sleigh' || theme === 'unicorn') {
-    postMat = new THREE.MeshStandardMaterial({ color: '#f0c85c', roughness: 0.22, metalness: 0.88, envMapIntensity: 1.4 });
-    railMat = new THREE.MeshStandardMaterial({ color: theme === 'unicorn' ? '#e882b8' : '#b81d2c', roughness: 0.55, metalness: 0.15 });
+  } else if (theme === 'santa' || theme === 'gifts' || theme === 'sleigh' || theme === 'unicorn' || theme === 'nutcracker') {
+    postMat = new THREE.MeshStandardMaterial({ color: '#f5cb5c', roughness: 0.2, metalness: 0.9, envMapIntensity: 1.5 });
+    railMat = new THREE.MeshStandardMaterial({ color: theme === 'unicorn' ? '#e882b8' : '#b81128', roughness: 0.48, metalness: 0.16 });
   } else if (theme === 'caroler' || theme === 'market' || theme === 'train') {
     postMat = new THREE.MeshStandardMaterial({ color: '#1d222c', roughness: 0.4, metalness: 0.78 });
     railMat = new THREE.MeshStandardMaterial({ color: '#2b3240', roughness: 0.38, metalness: 0.82 });
@@ -1525,14 +1525,14 @@ function buildGantry(
     const pillarColor =
       event.id === 'donkey' ? '#c88d5c'
       : event.id === 'duck' ? '#6d4c33'
-      : event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' ? '#f0ca69'
+      : event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' || event.id === 'nutcracker' ? '#f5cf68'
       : event.id === 'car' || event.id === 'train' ? '#242934'
       : '#523426';
     pillarMat = new THREE.MeshStandardMaterial({
       color: pillarColor,
-      roughness: event.id === 'unicorn' || event.id === 'car' || event.id === 'sleigh' ? 0.2 : 0.62,
-      metalness: event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' ? 0.88 : event.id === 'car' ? 0.72 : 0.14,
-      envMapIntensity: 1.4,
+      roughness: event.id === 'unicorn' || event.id === 'car' || event.id === 'sleigh' || event.id === 'nutcracker' ? 0.18 : 0.62,
+      metalness: event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' || event.id === 'nutcracker' ? 0.9 : event.id === 'car' ? 0.72 : 0.14,
+      envMapIntensity: 1.5,
     });
   }
   disposables.push(pillarMat);
@@ -1624,7 +1624,7 @@ function buildGantry(
 }
 
 /**
- * 18 distinct, richly animated, non-repetitive 3D worlds!
+ * 20 distinct, richly animated, non-repetitive 3D worlds!
  */
 function addThemeProps(
   theme: RaceThemeId,
@@ -1683,6 +1683,37 @@ function addThemeProps(
       }
       addSignpost(parent, 14, -halfWidth - 2.6, 0.35, 'BAKERY', '#9e471e', '#fff8ee', '#f5cb66', disposables);
       addSignpost(parent, 54, halfWidth + 2.6, Math.PI - 0.35, 'SUGAR LN', '#c42436', '#fff8ee', '#fff0d6', disposables);
+
+      // Iconic giant spinning peppermint windmills framing the gingerbread skyline!
+      for (const [wx, wz, rot] of [[28, -halfWidth - 18, 0.1], [68, -halfWidth - 19, -0.1]] as const) {
+        const wm = new THREE.Group();
+        wm.position.set(wx, 0, wz);
+        wm.rotation.y = rot;
+        const millBody = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.2, 11.5, 14), new THREE.MeshStandardMaterial({ map: gbWallA, roughness: 0.76 }));
+        millBody.position.y = 5.75;
+        const millCap = new THREE.Mesh(new THREE.ConeGeometry(2.8, 3.8, 14), new THREE.MeshStandardMaterial({ color: '#c42436', roughness: 0.45 }));
+        millCap.position.y = 13.2;
+        const millIcing = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.35, 10, 20), new THREE.MeshPhysicalMaterial({ color: '#fff9f0', roughness: 0.25, clearcoat: 0.6 }));
+        millIcing.rotation.x = Math.PI / 2;
+        millIcing.position.y = 11.5;
+        const rotor = new THREE.Group();
+        rotor.position.set(0, 9.2, 2.75);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.6, 16), new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.22 }));
+        hub.rotation.x = Math.PI / 2;
+        rotor.add(hub);
+        const vaneGeo = new THREE.BoxGeometry(1.5, 6.2, 0.22);
+        const vaneMat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.22 });
+        for (let v = 0; v < 4; v++) {
+          const vane = new THREE.Mesh(vaneGeo, vaneMat);
+          vane.rotation.z = (v * Math.PI) / 2 + Math.PI / 4;
+          vane.position.set(Math.sin(vane.rotation.z) * 3.1, Math.cos(vane.rotation.z) * 3.1, 0);
+          rotor.add(vane);
+        }
+        anim.spinners.push({ obj: rotor, axis: 'z', speed: 0.72 });
+        disposables.push(millBody.geometry, millBody.material as THREE.Material, millCap.geometry, millCap.material as THREE.Material, millIcing.geometry, millIcing.material as THREE.Material, hub.geometry, hub.material as THREE.Material, vaneGeo, vaneMat);
+        wm.add(millBody, millCap, millIcing, rotor);
+        parent.add(wm);
+      }
 
       const lolliColors = ['#e03545', '#27a86c', '#f5b82e', '#9254c4'];
       const stickMat = new THREE.MeshStandardMaterial({ color: '#fff8ee', roughness: 0.5 });
@@ -2382,20 +2413,45 @@ function addThemeProps(
       for (let i = 0; i < 10; i++) {
         const side = i % 2 === 0 ? -1 : 1;
         const x = 6 + i * 9.0;
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 5.2, 12), marbleMat);
-        col.position.set(x, 2.6, side * (halfWidth + 2.4));
-        const capMat = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], emissive: new THREE.Color(colors[i % colors.length]), emissiveIntensity: 0.45, roughness: 0.16, metalness: 0.35 });
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 5.4, 12), marbleMat);
+        col.position.set(x, 2.7, side * (halfWidth + 2.4));
+        const capRing = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.55, 0.42, 12), goldMat);
+        capRing.position.set(x, 5.45, side * (halfWidth + 2.4));
+        const banMat = new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? '#2b59c3' : '#7b2cbf', roughness: 0.62, side: THREE.DoubleSide });
+        const banner = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.9), banMat);
+        banner.position.set(x, 3.6, side * (halfWidth + 1.82));
+        const capMat = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], emissive: new THREE.Color(colors[i % colors.length]), emissiveIntensity: 0.72, roughness: 0.16, metalness: 0.35, toneMapped: false });
         const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), capMat);
-        cap.position.set(x, 5.75, side * (halfWidth + 2.4));
+        cap.position.set(x, 6.25, side * (halfWidth + 2.4));
         anim.spinners.push({ obj: cap, axis: 'y', speed: 1.5 });
-        anim.bobbers.push({ obj: cap, baseY: 5.75, amp: 0.25, speed: 2.2, phase: i });
+        anim.bobbers.push({ obj: cap, baseY: 6.25, amp: 0.25, speed: 2.2, phase: i });
         const cloud = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 10), cloudMat);
         cloud.scale.set(1.8, 0.65, 1.2);
         cloud.position.set(x + 3.8, 0.7, side * (halfWidth + 5.8));
         anim.bobbers.push({ obj: cloud, baseY: 0.7, amp: 0.12, speed: 1.1, phase: i * 0.7 });
-        disposables.push(col.geometry, cap.geometry, capMat, cloud.geometry);
-        parent.add(col, cap, cloud);
+        disposables.push(col.geometry, capRing.geometry, banner.geometry, banMat, cap.geometry, capMat, cloud.geometry);
+        parent.add(col, capRing, banner, cap, cloud);
       }
+
+      // Distant golden-spired Fairy-Tale Castle framing the rainbow horizon!
+      const castle = new THREE.Group();
+      castle.position.set(TRACK_LENGTH * 0.64, 0, -halfWidth - 36);
+      const keep = new THREE.Mesh(new THREE.BoxGeometry(10, 12, 8), marbleMat);
+      keep.position.y = 6;
+      const spireRoofMat = new THREE.MeshStandardMaterial({ color: '#f5cb5c', roughness: 0.18, metalness: 0.88, emissive: new THREE.Color('#8a5e0e'), emissiveIntensity: 0.28 });
+      const towerGeo = new THREE.CylinderGeometry(1.6, 1.9, 16, 12);
+      const spireGeo = new THREE.ConeGeometry(2.1, 7.5, 12);
+      for (const [tx, tz, th] of [[-5.2, 2.5, 1.0], [5.2, 2.5, 1.0], [0, -1.5, 1.38], [-3.8, -3.5, 0.9], [3.8, -3.5, 0.9]] as const) {
+        const tw = new THREE.Mesh(towerGeo, marbleMat);
+        tw.scale.set(1, th, 1);
+        tw.position.set(tx, 8 * th, tz);
+        const sp = new THREE.Mesh(spireGeo, spireRoofMat);
+        sp.position.set(tx, 16 * th + 3.5, tz);
+        castle.add(tw, sp);
+      }
+      disposables.push(keep.geometry, spireRoofMat, towerGeo, spireGeo);
+      castle.add(keep);
+      parent.add(castle);
       break;
     }
 
@@ -2421,38 +2477,43 @@ function addThemeProps(
       const caneMat = new THREE.MeshStandardMaterial({ map: caneTex, roughness: 0.22 });
       disposables.push(iceMat, snowMat, glowDoorMat, caneTex, caneMat);
 
-      // Soaring vivid Emerald, Cyan & Magenta Aurora Borealis curtains!
-      const auroraColors = ['#00ffa6', '#00d2ff', '#ff2ee6'];
+      // Soaring vivid Emerald, Cyan & Magenta Aurora Borealis curtains with additive glow!
+      const auroraColors = ['#00ffa6', '#00d2ff', '#d64cff'];
       for (let a = 0; a < 3; a++) {
-        const aGeo = new THREE.PlaneGeometry(TRACK_LENGTH + 90, 18, 20, 2);
+        const aGeo = new THREE.PlaneGeometry(TRACK_LENGTH + 110, 24, 28, 2);
         const pos = aGeo.attributes.position as THREE.BufferAttribute;
         for (let i = 0; i < pos.count; i++) {
           const px = pos.getX(i);
-          pos.setZ(i, Math.sin(px * 0.06 + a * 1.4) * 5.5);
+          pos.setZ(i, Math.sin(px * 0.055 + a * 1.4) * 8.5);
         }
         aGeo.computeVertexNormals();
         const aMat = new THREE.MeshBasicMaterial({
           color: auroraColors[a],
           transparent: true,
-          opacity: 0.38,
+          opacity: 0.42,
           side: THREE.DoubleSide,
           depthWrite: false,
+          blending: THREE.AdditiveBlending,
         });
         disposables.push(aGeo, aMat);
         const ribbon = new THREE.Mesh(aGeo, aMat);
-        ribbon.position.set(TRACK_LENGTH * 0.5, 25 + a * 3.8, -halfWidth - 36 - a * 5);
-        anim.bobbers.push({ obj: ribbon, baseY: 25 + a * 3.8, amp: 1.2, speed: 0.6 + a * 0.15, phase: a });
+        const baseZ = -halfWidth - 36 - a * 6;
+        ribbon.position.set(TRACK_LENGTH * 0.5, 27 + a * 4.5, baseZ);
+        ribbon.rotation.x = 0.2;
+        anim.auroraCurtains.push({ mesh: ribbon, baseOpacity: 0.38, phase: a * 1.6, baseZ });
         parent.add(ribbon);
       }
 
-      // Cozy glowing Snow Igloos along both banks!
+      // Cozy glowing Snow Igloos with twinkling fairy-bulb rims along both banks!
       const iglooGeo = new THREE.SphereGeometry(2.6, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55);
       const tunnelGeo = new THREE.CylinderGeometry(0.95, 1.05, 1.6, 12, 1, false, 0, Math.PI);
       disposables.push(iglooGeo, tunnelGeo);
       for (let x = 10; x < TRACK_LENGTH; x += 22) {
         for (const side of [-1, 1]) {
+          const ix = x + (side > 0 ? 7 : 0);
+          const iz = side * (halfWidth + 7.2);
           const ig = new THREE.Group();
-          ig.position.set(x + (side > 0 ? 7 : 0), -0.05, side * (halfWidth + 7.2));
+          ig.position.set(ix, -0.05, iz);
           ig.rotation.y = side > 0 ? Math.PI : 0;
           const dome = new THREE.Mesh(iglooGeo, snowMat);
           const tun = new THREE.Mesh(tunnelGeo, snowMat);
@@ -2461,8 +2522,16 @@ function addThemeProps(
           tun.position.set(0, 0, 2.2);
           const door = new THREE.Mesh(new THREE.CircleGeometry(0.82, 12), glowDoorMat);
           door.position.set(0, 0.4, 2.95);
-          ig.add(dome, tun, door);
+          const win = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.72), glowDoorMat);
+          win.position.set(1.75, 1.05, 1.68);
+          win.rotation.y = Math.PI / 3.8;
+          disposables.push(door.geometry, win.geometry);
+          ig.add(dome, tun, door, win);
           parent.add(ig);
+          for (let b = 0; b < 8; b++) {
+            const ang = (b / 8) * Math.PI * 2;
+            pushBlinkBulb(anim, ix + Math.cos(ang) * 2.38, 1.25, iz + Math.sin(ang) * 2.38, b);
+          }
         }
       }
 
@@ -2480,19 +2549,167 @@ function addThemeProps(
         }
       }
 
-      // Candy-cane glacier lane markers with blinking bulbs
-      const canePostGeo = new THREE.CylinderGeometry(0.18, 0.2, 2.6, 10);
-      disposables.push(canePostGeo);
+      // Curved candy-cane glacier lane markers with twinkling bulbs
+      const canePostGeo = new THREE.CylinderGeometry(0.18, 0.2, 2.9, 10);
+      const caneHookGeo = new THREE.TorusGeometry(0.55, 0.18, 8, 14, Math.PI);
+      disposables.push(canePostGeo, caneHookGeo);
       for (let x = 4; x < TRACK_LENGTH + 4; x += 8) {
         for (const side of [-1, 1]) {
+          const cz = side * (halfWidth + 1.2);
           const p = new THREE.Mesh(canePostGeo, caneMat);
-          p.position.set(x, 1.3, side * (halfWidth + 1.15));
-          parent.add(p);
-          pushBlinkBulb(anim, x, 2.75, side * (halfWidth + 1.15), Math.round(x * 0.25) + (side > 0 ? 1 : 0));
+          p.position.set(x, 1.45, cz);
+          const hook = new THREE.Mesh(caneHookGeo, caneMat);
+          hook.position.set(x + 0.55, 2.9, cz);
+          parent.add(p, hook);
+          pushBlinkBulb(anim, x, 0.75, cz - side * 0.25, Math.round(x * 0.25) + (side > 0 ? 1 : 0));
         }
       }
 
       addSignpost(parent, 16, -halfWidth - 2.8, 0.3, 'ICE SLIDE', '#0066cc', '#ffffff', '#00ffc8', disposables);
+      break;
+    }
+
+    case 'nutcracker': {
+      // Royal Palace Courtyard: arched colonnade, velvet banners, giant Nutcracker guards, toy drums & chandeliers!
+      const marbleMat = new THREE.MeshStandardMaterial({ color: '#e8e0d8', roughness: 0.42, metalness: 0.08 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#f6cd58', roughness: 0.16, metalness: 0.94, envMapIntensity: 1.65 });
+      const redVelvet = new THREE.MeshStandardMaterial({ color: '#9e1028', roughness: 0.62, side: THREE.DoubleSide });
+      const blueVelvet = new THREE.MeshStandardMaterial({ color: '#1b3f8b', roughness: 0.62, side: THREE.DoubleSide });
+      const greenVelvet = new THREE.MeshStandardMaterial({ color: '#0f6a40', roughness: 0.62, side: THREE.DoubleSide });
+      const plumVelvet = new THREE.MeshStandardMaterial({ color: '#5c1854', roughness: 0.62, side: THREE.DoubleSide });
+      const shakoMat = new THREE.MeshStandardMaterial({ color: '#151822', roughness: 0.58, metalness: 0.15 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: '#f2c49b', roughness: 0.65 });
+      const beardMat = new THREE.MeshStandardMaterial({ color: '#fff9ed', roughness: 0.85 });
+      const glowMat = new THREE.MeshStandardMaterial({
+        color: '#fff4cc',
+        emissive: new THREE.Color('#ffbe42'),
+        emissiveIntensity: 2.3,
+        toneMapped: false,
+      });
+      const velvetPalette = [redVelvet, blueVelvet, greenVelvet, plumVelvet];
+      disposables.push(marbleMat, goldMat, redVelvet, blueVelvet, greenVelvet, plumVelvet, shakoMat, skinMat, beardMat, glowMat);
+
+      // Ornate palace courtyard colonnade + hanging royal velvet banners!
+      const colGeo = new THREE.CylinderGeometry(0.62, 0.72, 10.5, 14);
+      const baseGeo = new THREE.BoxGeometry(1.85, 0.9, 1.85);
+      const archGeo = new THREE.TorusGeometry(4.8, 0.55, 10, 24, Math.PI);
+      const banGeo = new THREE.PlaneGeometry(2.1, 5.2);
+      const corniceGeo = new THREE.BoxGeometry(TRACK_LENGTH + 40, 1.1, 2.2);
+      disposables.push(colGeo, baseGeo, archGeo, banGeo, corniceGeo);
+
+      for (const side of [-1, 1]) {
+        const cz = side * (halfWidth + 11.2);
+        const cornice = new THREE.Mesh(corniceGeo, marbleMat);
+        cornice.position.set(TRACK_LENGTH * 0.5, 10.8, cz);
+        parent.add(cornice);
+
+        for (let i = 0; i < 11; i++) {
+          const x = -2 + i * 10.2;
+          const base = new THREE.Mesh(baseGeo, marbleMat);
+          base.position.set(x, 0.45, cz);
+          const col = new THREE.Mesh(colGeo, marbleMat);
+          col.position.set(x, 5.65, cz);
+          const cap = new THREE.Mesh(baseGeo, goldMat);
+          cap.scale.set(1.08, 0.45, 1.08);
+          cap.position.set(x, 10.5, cz);
+          parent.add(base, col, cap);
+
+          // Hanging royal velvet banner between every pair of columns
+          if (i < 10) {
+            const bMat = velvetPalette[(i + (side > 0 ? 2 : 0)) % velvetPalette.length];
+            const banner = new THREE.Mesh(banGeo, bMat);
+            banner.position.set(x + 5.1, 7.6, cz - side * 0.65);
+            const trim = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 0.1), goldMat);
+            trim.position.set(x + 5.1, 5.0, cz - side * 0.65);
+            const arch = new THREE.Mesh(archGeo, marbleMat);
+            arch.position.set(x + 5.1, 5.8, cz);
+            disposables.push(trim.geometry);
+            parent.add(banner, trim, arch);
+
+            // Sparkling chandelier bulb cluster tucked beneath each arch!
+            const chRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 8, 16), goldMat);
+            chRing.rotation.x = Math.PI / 2;
+            chRing.position.set(x + 5.1, 8.2, cz - side * 2.3);
+            const chOrb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), glowMat);
+            chOrb.position.set(x + 5.1, 8.2, cz - side * 2.3);
+            disposables.push(chRing.geometry, chOrb.geometry);
+            parent.add(chRing, chOrb);
+            for (let k = 0; k < 6; k++) {
+              const ang = (k / 6) * Math.PI * 2;
+              pushBlinkBulb(anim, x + 5.1 + Math.cos(ang) * 0.95, 8.45, cz - side * 2.3 + Math.sin(ang) * 0.95, k + i);
+            }
+          }
+        }
+      }
+
+      // Giant towering wooden Nutcracker Honor Guard statues lining the velvet carpet!
+      for (let i = 0; i < 8; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const gx = 8 + i * 11.2;
+        const gz = side * (halfWidth + 3.4);
+        const coatMat = velvetPalette[i % velvetPalette.length];
+        const guard = new THREE.Group();
+        guard.position.set(gx, 0, gz);
+        guard.rotation.y = side > 0 ? Math.PI : 0;
+
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.6, 14), goldMat);
+        plinth.position.y = 0.3;
+        const boots = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.65), shakoMat);
+        boots.position.y = 1.2;
+        const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.68, 2.2, 14), coatMat);
+        tunic.position.y = 2.8;
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.25, 14), shakoMat);
+        belt.position.y = 2.3;
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.14), goldMat);
+        buckle.position.set(0, 2.3, 0.72);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.65, 14, 12), skinMat);
+        head.position.y = 4.4;
+        const beard = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.78, 0.32), beardMat);
+        beard.position.set(0, 3.85, 0.56);
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.25), beardMat);
+        stache.position.set(0, 4.25, 0.62);
+        const shako = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 1.65, 14), shakoMat);
+        shako.position.y = 5.45;
+        const plume = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), goldMat);
+        plume.position.set(0, 6.45, 0.15);
+        const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5.2, 8), goldMat);
+        spear.position.set(1.05, 3.2, 0.3);
+        disposables.push(plinth.geometry, boots.geometry, tunic.geometry, belt.geometry, buckle.geometry, head.geometry, beard.geometry, stache.geometry, shako.geometry, plume.geometry, spear.geometry);
+        guard.add(plinth, boots, tunic, belt, buckle, head, beard, stache, shako, plume, spear);
+        parent.add(guard);
+      }
+
+      // Giant Royal Red-and-Gold Toy Drums with drumsticks along the track!
+      const drumShellGeo = new THREE.CylinderGeometry(1.25, 1.25, 1.35, 18);
+      const drumHeadGeo = new THREE.CylinderGeometry(1.28, 1.28, 0.12, 18);
+      const drumRimGeo = new THREE.TorusGeometry(1.27, 0.1, 8, 22);
+      const drumSkinMat = new THREE.MeshStandardMaterial({ color: '#fff7e6', roughness: 0.48 });
+      disposables.push(drumShellGeo, drumHeadGeo, drumRimGeo, drumSkinMat);
+      for (let x = 14; x < TRACK_LENGTH; x += 16) {
+        for (const side of [-1, 1]) {
+          const dz = side * (halfWidth + 2.65);
+          const drum = new THREE.Group();
+          drum.position.set(x, 0.72, dz);
+          const shell = new THREE.Mesh(drumShellGeo, x % 32 === 14 ? redVelvet : blueVelvet);
+          const top = new THREE.Mesh(drumHeadGeo, drumSkinMat);
+          top.position.y = 0.68;
+          const rimT = new THREE.Mesh(drumRimGeo, goldMat);
+          rimT.rotation.x = Math.PI / 2;
+          rimT.position.y = 0.65;
+          const rimB = new THREE.Mesh(drumRimGeo, goldMat);
+          rimB.rotation.x = Math.PI / 2;
+          rimB.position.y = -0.65;
+          drum.add(shell, top, rimT, rimB);
+          parent.add(drum);
+        }
+      }
+
+      // Towering twinkling royal Christmas trees behind the finish courtyard
+      addDecoratedTree(parent, TRACK_FINISH_X + 12, -halfWidth - 6.5, 2.05, disposables, anim, '#0e4c30', true);
+      addDecoratedTree(parent, TRACK_FINISH_X + 12, halfWidth + 6.5, 2.05, disposables, anim, '#0e4c30', true);
+      addSignpost(parent, 16, -halfWidth - 2.6, 0.3, 'ROYAL COURT', '#9e1028', '#fff8ee', '#ffd24a', disposables);
+      addSignpost(parent, 60, halfWidth + 2.6, Math.PI - 0.3, 'NUTCRACKER', '#1b3f8b', '#fff8ee', '#ffd24a', disposables);
+      addLanternRow(parent, halfWidth + 0.5, 12, '#ffe088', '#f5cb5c', disposables, anim, true);
       break;
     }
 
@@ -2602,10 +2819,14 @@ export function buildRaceWorld(
   scene.add(group);
 
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
-  const isNight = ['reindeer', 'penguin', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market'].includes(event.id);
+  const isNight = ['reindeer', 'penguin', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market', 'nutcracker'].includes(event.id);
 
-  // Keep the entire course crisp and unobscured: no atmospheric fog or colour wash.
-  scene.fog = null;
+  // Subtle horizon-matched atmospheric fog for deep storybook perspective without obscuring racers!
+  const fogDensity =
+    event.id === 'nutcracker' ? 0.0042
+    : ['penguin', 'reindeer', 'santa', 'caroler', 'market', 'train', 'elf'].includes(event.id) ? 0.0038
+    : 0.0028;
+  scene.fog = new THREE.FogExp2(event.fogHex, fogDensity);
   scene.background = new THREE.Color(event.skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(event.skyTopHex, event.skyHorizonHex, isNight);
@@ -2673,18 +2894,30 @@ export function buildRaceWorld(
   const trackBump = createTrackBumpTexture(event.id, laneCount, maxAnisotropy);
   const trackRough = createTrackRoughnessTexture(event.id, laneCount, maxAnisotropy);
   const trackGeo = new THREE.PlaneGeometry(TRACK_LENGTH + 34, trackHalfWidth * 2);
-  const trackMat = event.id === 'duck' || event.id === 'penguin' || event.id === 'reindeer'
+  const trackMat = event.id === 'duck' || event.id === 'penguin' || event.id === 'reindeer' || event.id === 'unicorn'
     ? new THREE.MeshPhysicalMaterial({
         map: trackTexture,
         bumpMap: trackBump,
         bumpScale: event.id === 'duck' ? 0.14 : 0.06,
         roughnessMap: trackRough,
-        roughness: event.id === 'penguin' ? 0.1 : 0.14,
-        metalness: event.id === 'penguin' ? 0.38 : 0.34,
+        roughness: event.id === 'penguin' ? 0.1 : event.id === 'unicorn' ? 0.12 : 0.14,
+        metalness: event.id === 'penguin' ? 0.38 : event.id === 'unicorn' ? 0.28 : 0.34,
         clearcoat: 1.0,
         clearcoatRoughness: 0.08,
         reflectivity: 0.96,
-        envMapIntensity: 2.25,
+        envMapIntensity: 2.35,
+      })
+    : event.id === 'nutcracker'
+    ? new THREE.MeshPhysicalMaterial({
+        map: trackTexture,
+        bumpMap: trackBump,
+        bumpScale: 0.12,
+        roughness: 0.72,
+        metalness: 0.14,
+        sheen: 0.85,
+        sheenColor: new THREE.Color('#ff8aa0'),
+        sheenRoughness: 0.45,
+        envMapIntensity: 1.15,
       })
     : new THREE.MeshStandardMaterial({
         map: trackTexture,
@@ -2693,7 +2926,7 @@ export function buildRaceWorld(
         roughnessMap: trackRough,
         roughness: 1.0,
         metalness: event.id === 'train' ? 0.25 : 0.05,
-        envMapIntensity: 0.9,
+        envMapIntensity: 0.98,
       });
   disposables.push(trackTexture, trackBump, trackRough, trackGeo, trackMat);
   const trackMesh = new THREE.Mesh(trackGeo, trackMat);
@@ -2733,7 +2966,7 @@ export function buildRaceWorld(
       velocities[i * 3] = (Math.random() - 0.5) * 0.85;
       velocities[i * 3 + 1] = 0.45 + Math.random() * 0.9;
       velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.85;
-    } else if (['snowman', 'santa', 'sleigh', 'reindeer', 'elf', 'caroler', 'train', 'market', 'penguin', 'tree', 'gifts'].includes(event.id)) {
+    } else if (['snowman', 'santa', 'sleigh', 'reindeer', 'elf', 'caroler', 'train', 'market', 'penguin', 'tree', 'gifts', 'nutcracker'].includes(event.id)) {
       // Snow drifts in layered, gently varying paths instead of falling in a rigid line.
       velocities[i * 3] = -0.25 - Math.random() * 0.85;
       velocities[i * 3 + 1] = -0.75 - Math.random() * 1.55;
@@ -2751,12 +2984,12 @@ export function buildRaceWorld(
   pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
   const spriteKind =
-    ['gingerbread', 'unicorn', 'cake', 'candy', 'gifts', 'tree'].includes(event.id) ? 'sparkle'
+    ['gingerbread', 'unicorn', 'cake', 'candy', 'gifts', 'tree', 'nutcracker'].includes(event.id) ? 'sparkle'
     : ['snowman', 'santa', 'sleigh', 'reindeer', 'elf', 'caroler', 'train', 'market', 'penguin'].includes(event.id) ? 'flake'
     : 'soft';
   const pSprite = createParticleSpriteTexture(spriteKind);
   const pColor =
-    event.id === 'gingerbread' || event.id === 'gifts' ? '#ffe5ad'
+    event.id === 'gingerbread' || event.id === 'gifts' || event.id === 'nutcracker' ? '#ffe6a3'
     : event.id === 'unicorn' || event.id === 'cake' || event.id === 'candy' ? '#ffddf5'
     : event.id === 'donkey' || event.id === 'turkey' ? '#f5d8a8'
     : event.id === 'duck' ? '#dff6ff'

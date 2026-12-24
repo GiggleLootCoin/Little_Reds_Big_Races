@@ -104,7 +104,7 @@ export function createParticleSpriteTexture(
 }
 
 /**
- * 18 completely distinct, high-resolution procedural track surfaces so no two
+ * 20 completely distinct, high-resolution procedural track surfaces so no two
  * racing events share the same track look or border trim.
  */
 export function createTrackTexture(
@@ -273,6 +273,22 @@ export function createTrackTexture(
       ctx.restore();
     }
     ctx.globalAlpha = 1;
+    // Piped royal-icing scalloped lane dividers matching the storybook artwork!
+    for (let i = 1; i < lines; i++) {
+      const ly = i * laneStep;
+      ctx.fillStyle = '#fffaf2';
+      for (let x = 0; x <= w; x += 26) {
+        ctx.beginPath();
+        ctx.arc(x, ly, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ff6b7c';
+      for (let x = 13; x < w; x += 52) {
+        ctx.beginPath();
+        ctx.arc(x, ly, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.fillStyle = '#fff9f0';
     for (let x = 0; x <= w; x += 32) {
       ctx.beginPath();
@@ -287,6 +303,64 @@ export function createTrackTexture(
       ctx.arc(x, 6, 4.5, 0, Math.PI * 2);
       ctx.arc(x, h - 6, 4.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+  } else if (theme === 'nutcracker') {
+    // Plush Royal Crimson Velvet Carpet with gilded gold filigree & starry lane dividers
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#61091c');
+    grad.addColorStop(0.18, '#a6122f');
+    grad.addColorStop(0.5, '#c41838');
+    grad.addColorStop(0.82, '#a6122f');
+    grad.addColorStop(1, '#61091c');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle woven velvet pile sheen
+    for (let i = 0; i < 2400; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,210,140,0.06)' : 'rgba(28,2,10,0.16)';
+      ctx.fillRect(seeded(i * 3) * w, seeded(i * 7) * h, 4, 2);
+    }
+
+    // Ornate golden damask scroll border strips
+    ctx.fillStyle = '#f5ca56';
+    ctx.fillRect(0, 0, w, 20);
+    ctx.fillRect(0, h - 20, w, 20);
+    ctx.fillStyle = '#6e0d20';
+    for (let x = 0; x < w; x += 32) {
+      ctx.beginPath();
+      ctx.arc(x + 16, 10, 6, 0, Math.PI * 2);
+      ctx.arc(x + 16, h - 10, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffe590';
+    for (let x = 0; x < w; x += 32) {
+      ctx.beginPath();
+      ctx.arc(x + 16, 10, 2.6, 0, Math.PI * 2);
+      ctx.arc(x + 16, h - 10, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffd966';
+    ctx.fillRect(0, 24, w, 4);
+    ctx.fillRect(0, h - 28, w, 4);
+
+    // Golden royal diamond-and-star motifs running down every lane
+    ctx.strokeStyle = 'rgba(255, 218, 112, 0.52)';
+    ctx.fillStyle = 'rgba(255, 224, 128, 0.42)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < lines; i++) {
+      const cy = (i + 0.5) * laneStep;
+      for (let x = 48; x < w; x += 128) {
+        ctx.beginPath();
+        ctx.moveTo(x, cy - 11);
+        ctx.lineTo(x + 11, cy);
+        ctx.lineTo(x, cy + 11);
+        ctx.lineTo(x - 11, cy);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, cy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   } else if (theme === 'santa') {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -583,26 +657,35 @@ export function createTrackTexture(
     ctx.fillRect(0, 0, w, 14);
     ctx.fillRect(0, h - 14, w, 14);
   } else if (theme === 'unicorn') {
+    // Iridescent crystal-marble rainbow track matching the Unicorn Cup artwork!
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#ff2e93');
-    grad.addColorStop(0.18, '#ffbe0b');
-    grad.addColorStop(0.36, '#00f5a0');
-    grad.addColorStop(0.56, '#00bbf9');
-    grad.addColorStop(0.78, '#9b5de5');
-    grad.addColorStop(1, '#ff2e93');
+    grad.addColorStop(0, '#ffd4f0');
+    grad.addColorStop(0.2, '#d6f5ff');
+    grad.addColorStop(0.42, '#fff4cc');
+    grad.addColorStop(0.64, '#d9ffe8');
+    grad.addColorStop(0.84, '#e5d4ff');
+    grad.addColorStop(1, '#ffd4f0');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.28)';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 820; i++) {
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,240,100,0.95)' : 'rgba(255,255,255,0.86)';
+
+    // Subtle crystalline tile seams & golden sparkles
+    ctx.strokeStyle = 'rgba(255,255,255,0.68)';
+    ctx.lineWidth = 2.5;
+    for (let x = 0; x < w; x += 64) {
       ctx.beginPath();
-      ctx.arc(seeded(i * 5) * w, seeded(i * 7) * h, 1.2 + seeded(i * 3) * 3.2, 0, Math.PI * 2);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 32, h);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 620; i++) {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,220,90,0.92)' : 'rgba(255,255,255,0.92)';
+      ctx.beginPath();
+      ctx.arc(seeded(i * 5) * w, seeded(i * 7) * h, 1.2 + seeded(i * 3) * 3.0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = '#ffd230';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
+    ctx.fillRect(0, 0, w, 14);
+    ctx.fillRect(0, h - 14, w, 14);
   } else if (theme === 'duck') {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#0066aa');
@@ -650,9 +733,9 @@ export function createTrackTexture(
     ctx.setLineDash(theme === 'duck' ? [28, 22] : [36, 26]);
     ctx.strokeStyle =
       theme === 'snowman' || theme === 'sleigh' || theme === 'reindeer' ? 'rgba(34, 78, 126, 0.36)'
-      : theme === 'gingerbread' || theme === 'elf' || theme === 'santa' || theme === 'gifts' || theme === 'market' ? 'rgba(255, 240, 200, 0.72)'
+      : theme === 'gingerbread' || theme === 'elf' || theme === 'santa' || theme === 'gifts' || theme === 'market' || theme === 'nutcracker' ? 'rgba(255, 232, 162, 0.78)'
       : theme === 'candy' || theme === 'cake' ? 'rgba(182, 42, 66, 0.46)'
-      : theme === 'unicorn' ? 'rgba(165, 95, 175, 0.5)'
+      : theme === 'unicorn' ? 'rgba(180, 120, 220, 0.56)'
       : 'rgba(255, 255, 255, 0.56)';
 
     for (let i = 1; i < lines; i++) {
@@ -908,6 +991,7 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
     unicorn: ['#2db843', '#158a2e', '#ff80bf'],
     duck: ['#2ea82d', '#19781f', '#72d93d'],
     car: ['#0e4024', '#082917', '#1c6b3d'],
+    nutcracker: ['#d0e2f8', '#7ca0d0', '#ffffff'],
   };
 
   const [base, dark, light] = palette[theme];
@@ -1322,6 +1406,13 @@ export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight
   ctx.fillRect(0, 0, 1024, 512);
 
   if (isNight) {
+    // Luminous horizon twilight glow band
+    const hGlow = ctx.createLinearGradient(0, 160, 0, 265);
+    hGlow.addColorStop(0, 'rgba(255,255,255,0)');
+    hGlow.addColorStop(1, 'rgba(255,205,155,0.22)');
+    ctx.fillStyle = hGlow;
+    ctx.fillRect(0, 160, 1024, 105);
+
     // Subtle shimmering Milky Way dust band across zenith
     ctx.save();
     ctx.translate(512, 110);

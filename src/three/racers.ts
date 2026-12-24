@@ -2193,58 +2193,151 @@ function buildCar(primary: string, secondary: string, num: number): RigParts {
   return { root, body, wheels, glintHalo, labelAnchorY: 1.56 };
 }
 
-function buildNutcracker(primary: string, secondary: string, bib: number): RigParts {
+function buildNutcracker(primary: string, secondary: string, num: number): RigParts {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const jacket = makeMat('#bd1830', 0.3, 0.18);
-  const deepRed = makeMat('#761326', 0.42, 0.12);
-  const gold = makeMat('#f4c34f', 0.2, 0.86);
-  const goldDark = makeMat('#9c681d', 0.32, 0.78);
-  const skin = makeMat('#f1c18e', 0.72, 0.02);
-  const white = makeMat('#fff1d5', 0.82, 0);
-  const black = makeMat('#171923', 0.28, 0.24);
-  const blue = makeMat(primary, 0.28, 0.18);
-  const trim = makeMat(secondary, 0.22, 0.72);
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, pos: [number,number,number], scale?: [number,number,number]) => {
-    const m = new THREE.Mesh(geo, mat); m.position.set(...pos); if(scale) m.scale.set(...scale);
-    m.castShadow = true; m.receiveShadow = true; body.add(m); return m;
-  };
-  // Tailored military coat, broad shoulders and polished gold details.
-  add(new THREE.CylinderGeometry(0.42,0.34,0.92,16), jacket, [0,0.94,0], [1,1,0.72]);
-  add(new THREE.SphereGeometry(0.46,16,12), jacket, [0,1.35,0], [1.12,0.48,0.78]);
-  add(new THREE.BoxGeometry(0.12,0.84,0.04), gold, [0,0.97,0.305]);
-  for(let y=0.72;y<1.38;y+=0.2) add(new THREE.SphereGeometry(0.055,10,8),gold,[0,y,0.34]);
-  // Head, carved moustache, square jaw and tall bearskin-style hat.
-  add(new THREE.SphereGeometry(0.39,18,14), skin, [0,1.92,0], [0.9,1.04,0.82]);
-  add(new THREE.BoxGeometry(0.42,0.12,0.12), white, [0,1.63,0.29]);
-  add(new THREE.SphereGeometry(0.17,12,8), white, [-0.14,1.79,0.34], [1.25,0.52,0.55]);
-  add(new THREE.SphereGeometry(0.17,12,8), white, [0.14,1.79,0.34], [1.25,0.52,0.55]);
-  add(new THREE.SphereGeometry(0.052,10,8), black, [-0.14,1.99,0.335]);
-  add(new THREE.SphereGeometry(0.052,10,8), black, [0.14,1.99,0.335]);
-  add(new THREE.BoxGeometry(0.13,0.09,0.09), skin, [0,1.88,0.36]);
-  add(new THREE.CylinderGeometry(0.34,0.39,0.13,16), gold, [0,2.27,0]);
-  add(new THREE.CylinderGeometry(0.27,0.32,0.58,16), jacket, [0,2.58,0]);
-  add(new THREE.CylinderGeometry(0.31,0.31,0.09,16), gold, [0,2.88,0]);
-  add(new THREE.SphereGeometry(0.1,12,8), gold, [0,2.98,0]);
-  // Gold epaulettes, cuffs, arms, white gloves and black boots.
-  for(const side of [-1,1]){
-    add(new THREE.SphereGeometry(0.19,12,8),gold,[side*0.46,1.38,0]);
-    const arm=add(new THREE.CapsuleGeometry(0.12,0.48,4,8),jacket,[side*0.52,1.02,0.02]);
-    arm.rotation.z=side*-0.22;
-    add(new THREE.SphereGeometry(0.13,12,8),gold,[side*0.59,0.75,0.08]);
-    add(new THREE.SphereGeometry(0.14,12,8),white,[side*0.61,0.65,0.1]);
-    add(new THREE.CylinderGeometry(0.15,0.17,0.42,12),black,[side*0.2,0.23,0]);
-    add(new THREE.BoxGeometry(0.32,0.16,0.48),black,[side*0.2,0.08,0.08]);
-    add(new THREE.SphereGeometry(0.07,10,8),gold,[side*0.2,0.24,0.16]);
+
+  // Classic royal toy-soldier coat colors varied across slots (crimson, royal blue, emerald, plum, gold-trimmed primary)
+  const coatPalette = ['#b81128', '#153e8c', '#0e6b40', '#5e1758', primary];
+  const coatHex = coatPalette[num % coatPalette.length];
+  const jacket = makeMat(coatHex, 0.42, 0.08, { sheen: 0.72, sheenColor: new THREE.Color('#ffe8d6') });
+  const trousers = makeMat(num % 2 === 0 ? '#faf6ee' : '#1b2640', 0.65, 0.04);
+  const gold = makeMat('#f5cb56', 0.16, 0.94, { envMapIntensity: 1.55 });
+  const shakoMat = makeMat('#141720', 0.56, 0.12, { sheen: 0.35, sheenColor: new THREE.Color('#5a6885') });
+  const bootMat = makeMat('#15171e', 0.24, 0.22, { clearcoat: 0.75 });
+  const skin = makeMat('#f4c49c', 0.62, 0.02);
+  const white = makeMat('#fff9ef', 0.86, 0.0);
+  const cheekMat = makeMat('#ef6c7c', 0.55, 0.0);
+  const eyeMat = makeMat('#151822', 0.12, 0.15);
+  const accentMat = makeMat(secondary, 0.22, 0.68);
+
+  // Tailored military torso facing +X with flared coat tails, gold frog braid & brass belt buckle
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.3, 0.86, 18), jacket);
+  torso.position.y = 1.1;
+  torso.scale.set(0.84, 1, 1.05);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.42, 0.36, 18), jacket);
+  skirt.position.y = 0.62;
+  skirt.scale.set(0.84, 1, 1.06);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.325, 0.12, 18), shakoMat);
+  belt.position.y = 0.78;
+  belt.scale.set(0.87, 1, 1.08);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.2), gold);
+  buckle.position.set(0.29, 0.78, 0);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.29, 0.14, 16), gold);
+  collar.position.y = 1.54;
+  body.add(torso, skirt, belt, buckle, collar);
+
+  // Gold horizontal chest braid & brass buttons on front (+X)
+  for (let i = 0; i < 3; i++) {
+    const by = 1.38 - i * 0.18;
+    const braid = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.38), gold);
+    braid.position.set(0.285, by, 0);
+    body.add(braid);
+    for (const side of [-1, 1]) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), gold);
+      btn.position.set(0.31, by, side * 0.18);
+      body.add(btn);
+    }
   }
-  // A small royal baton/sabre in the right hand.
-  const baton=add(new THREE.CylinderGeometry(0.035,0.035,0.78,10),gold,[0.78,1.04,0.08]);
-  baton.rotation.z=-0.28;
-  add(new THREE.SphereGeometry(0.09,10,8),gold,[0.89,1.42,0.08]);
-  add(new THREE.BoxGeometry(0.34,0.07,0.1),goldDark,[0.78,0.72,0.08]);
-  add(new THREE.BoxGeometry(0.34,0.12,0.08),blue,[0,0.52,0.3]);
-  return { root, body, labelAnchorY: 3.12 };
+  addBibBadge(body, num, coatHex, 0.34, 1.06, 0, Math.PI / 2, 0.34);
+
+  // Articulated royal head facing +X with rosy cheeks, mustache, snapping beard & tall bearskin shako!
+  const head = new THREE.Group();
+  head.position.y = 1.88;
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.31, 20, 16), skin);
+  skull.scale.set(0.95, 1.04, 0.92);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.09), skin);
+  nose.position.set(0.3, -0.01, 0);
+  const beard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.24), white);
+  beard.position.set(0.24, -0.25, 0);
+  const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.18), white);
+  teeth.position.set(0.28, -0.1, 0);
+  head.add(skull, nose, beard, teeth);
+
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), eyeMat);
+    eye.position.set(0.26, 0.07, side * 0.11);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), white);
+    glint.position.set(0.295, 0.09, side * 0.1);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), cheekMat);
+    cheek.scale.set(0.45, 0.78, 1);
+    cheek.position.set(0.24, -0.04, side * 0.19);
+    const stache = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), white);
+    stache.scale.set(0.45, 0.42, 1.25);
+    stache.position.set(0.28, -0.07, side * 0.11);
+    stache.rotation.x = side * -0.25;
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), white);
+    hair.scale.set(0.85, 1.3, 0.65);
+    hair.position.set(-0.04, -0.02, side * 0.29);
+    head.add(eye, glint, cheek, stache, hair);
+  }
+
+  // Tall black bearskin shako hat with gold brim, chinstrap, medallion & brass plume
+  const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.1, 18), gold);
+  hatBase.position.y = 0.28;
+  const shako = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.28, 0.66, 18), shakoMat);
+  shako.position.y = 0.62;
+  const hatRim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.036, 8, 20), gold);
+  hatRim.rotation.x = Math.PI / 2;
+  hatRim.position.y = 0.9;
+  const emblem = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), accentMat);
+  emblem.scale.set(0.45, 1.15, 0.95);
+  emblem.position.set(0.29, 0.62, 0);
+  const plume = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.28, 10), gold);
+  plume.position.set(0.24, 1.0, 0);
+  head.add(hatBase, shako, hatRim, emblem, plume);
+  body.add(head);
+
+  // Articulated arms with fringed brass epaulettes, white gloves & gleaming royal baton on right hand
+  const makeArm = (side: number) => {
+    const g = new THREE.Group();
+    g.position.set(0, 1.44, side * 0.42);
+    const ep = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 8), gold);
+    ep.scale.set(1.1, 0.68, 1.0);
+    ep.position.y = 0.04;
+    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.38, 6, 10), jacket);
+    sleeve.position.y = -0.26;
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.08, 12), gold);
+    cuff.position.y = -0.45;
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), white);
+    glove.position.set(0.02, -0.56, 0);
+    g.add(ep, sleeve, cuff, glove);
+    if (side === 1) {
+      const baton = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.68, 8), gold);
+      baton.position.set(0.16, -0.42, 0.04);
+      baton.rotation.z = -0.52;
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), gold);
+      pommel.position.set(0.32, -0.14, 0.04);
+      g.add(baton, pommel);
+    }
+    return g;
+  };
+  const leftArm = makeArm(1);
+  const rightArm = makeArm(-1);
+  body.add(leftArm, rightArm);
+
+  // Articulated marching legs & glossy black boots with gold cuffs
+  const makeLeg = (side: number) => {
+    const g = new THREE.Group();
+    g.position.set(0, 0.56, side * 0.17);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.105, 0.28, 10), trousers);
+    thigh.position.y = -0.14;
+    const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.32, 12), bootMat);
+    boot.position.y = -0.38;
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.022, 6, 14), gold);
+    trim.rotation.x = Math.PI / 2;
+    trim.position.y = -0.24;
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.13, 0.19), bootMat);
+    foot.position.set(0.08, -0.5, 0);
+    g.add(thigh, boot, trim, foot);
+    return g;
+  };
+  const leftLeg = makeLeg(1);
+  const rightLeg = makeLeg(-1);
+  body.add(leftLeg, rightLeg);
+
+  return { root, body, head, leftArm, rightArm, leftLeg, rightLeg, labelAnchorY: 3.16 };
 }
 
 export function createRacerRig(
@@ -2314,6 +2407,9 @@ export function createRacerRig(
       break;
     case 'car':
       parts = buildCar(primary, secondary, bibNum);
+      break;
+    case 'nutcracker':
+      parts = buildNutcracker(primary, secondary, bibNum);
       break;
   }
 
@@ -2387,15 +2483,17 @@ export function animateRacerRig(
     if (rig.rightLeg) rig.rightLeg.rotation.z = -waddle * 0.55 * amp;
     if (rig.scarfTail) rig.scarfTail.rotation.y = Math.sin(phase * 2.2) * 0.35;
     if (rig.tail) rig.tail.rotation.x = Math.sin(phase * 1.4) * 0.14 * amp;
-  } else if (theme === 'gingerbread' || theme === 'elf' || theme === 'caroler' || theme === 'candy') {
-    const stride = Math.sin(phase * 1.25);
-    rig.body.position.y = Math.abs(Math.cos(phase * 1.25)) * (theme === 'candy' ? 0.28 : 0.18) * amp;
-    rig.body.rotation.z = -0.16 * amp;
-    rig.body.rotation.x = stride * 0.06;
-    if (rig.leftLeg) rig.leftLeg.rotation.z = stride * 0.68 * amp;
-    if (rig.rightLeg) rig.rightLeg.rotation.z = -stride * 0.68 * amp;
-    if (rig.leftArm) rig.leftArm.rotation.z = -stride * 0.55 * amp;
-    if (rig.rightArm) rig.rightArm.rotation.z = stride * 0.55 * amp;
+  } else if (theme === 'gingerbread' || theme === 'elf' || theme === 'caroler' || theme === 'candy' || theme === 'nutcracker') {
+    const isMarch = theme === 'nutcracker';
+    const stride = Math.sin(phase * (isMarch ? 1.15 : 1.25));
+    rig.body.position.y = Math.abs(Math.cos(phase * (isMarch ? 1.15 : 1.25))) * (theme === 'candy' ? 0.28 : isMarch ? 0.22 : 0.18) * amp;
+    rig.body.rotation.z = isMarch ? -0.1 : -0.16 * amp;
+    rig.body.rotation.x = stride * (isMarch ? 0.09 : 0.06);
+    if (rig.leftLeg) rig.leftLeg.rotation.z = stride * (isMarch ? 0.82 : 0.68) * amp;
+    if (rig.rightLeg) rig.rightLeg.rotation.z = -stride * (isMarch ? 0.82 : 0.68) * amp;
+    if (rig.leftArm) rig.leftArm.rotation.z = -stride * (isMarch ? 0.72 : 0.55) * amp;
+    if (rig.rightArm) rig.rightArm.rotation.z = stride * (isMarch ? 0.72 : 0.55) * amp;
+    if (isMarch && rig.head) rig.head.rotation.z = Math.abs(stride) * 0.08;
     if (rig.scarfTail) rig.scarfTail.rotation.y = Math.sin(phase * 2.0) * 0.3;
   } else if (theme === 'penguin') {
     // Adorable lively penguin waddle & occasional forward slide lean!

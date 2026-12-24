@@ -361,6 +361,11 @@ class RaceAudioEngine {
       case 'reindeer': case 'forest': note(tick % 2 ? 392 : 294, 'triangle', 0.28, 0.035, 196); if (tick % 4 === 0) this.playSleighBellBurst(now, 0.045); break;
       case 'steam': note(110 + (tick % 3) * 24, 'sawtooth', 0.32, 0.06, 58); if (tick % 3 === 0) note(880, 'sine', 0.1, 0.025, 440); break;
       case 'cupcake': case 'unicorn': note([784, 988, 1175, 1568][tick % 4], 'sine', 0.28, 0.04, 1175); break;
+      case 'nutcracker':
+        note(tick % 2 ? 1318.5 : 987.77, 'triangle', 0.24, 0.052, tick % 2 ? 1568 : 1175);
+        note(tick % 4 === 0 ? 185 : 240, 'square', 0.06, 0.025, 120);
+        if (tick % 2 === 0) this.playSleighBellBurst(now + 0.02, 0.032);
+        break;
       default: note(440, 'triangle', 0.12, 0.025, 330); break;
     }
   }
