@@ -361,3 +361,16 @@ button:disabled { opacity:.48; filter:saturate(.55); box-shadow:none; }
   .race-top-toolbar .race-top-icon { height:38px !important; min-height:38px !important; flex-basis:38px !important; width:38px !important; }
   .race-top-toolbar .race-top-control svg { width:15px !important; height:15px !important; flex-basis:15px; }
 }
+
+/* Fix HUD control label overflow: keep every caption inside its own button */
+.race-top-toolbar { display:grid !important; grid-template-columns:repeat(6,minmax(0,1fr)); width:100%; gap:7px !important; justify-content:stretch !important; align-items:stretch !important; }
+.race-top-toolbar .race-top-control { box-sizing:border-box; width:100%; min-width:0 !important; max-width:100%; flex:none !important; padding:0 7px !important; overflow:hidden; white-space:normal !important; display:flex; align-items:center; justify-content:center; gap:5px !important; }
+.race-top-toolbar .race-top-control span { min-width:0; max-width:100%; white-space:normal !important; overflow-wrap:anywhere; word-break:normal; text-overflow:clip; line-height:1.15; text-align:center; }
+.race-top-toolbar .race-top-control svg { flex:0 0 15px; width:15px !important; height:15px !important; }
+.race-top-toolbar .race-top-icon { width:100% !important; flex:none !important; }
+@media(max-width:600px) {
+ .race-top-toolbar { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:6px !important; }
+ .race-top-toolbar .race-top-control { height:auto !important; min-height:44px !important; padding:6px 5px !important; border-radius:10px !important; font-size:11px !important; }
+ .race-top-toolbar .race-top-control span { flex:1 1 auto; }
+ .race-top-toolbar .race-top-icon { min-height:44px !important; height:44px !important; }
+}
