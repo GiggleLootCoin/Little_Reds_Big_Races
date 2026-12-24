@@ -3545,6 +3545,81 @@ const SKY_PALETTES: Record<RaceThemeId, { day: [string, string, string]; night: 
   car: { day: ['#1d84ce', '#caeaff', '#2a6c44'], night: ['#070d19', '#141f36', '#173e27'] },
 };
 
+/**
+ * Round off the visible primitive silhouettes used by scenery, gates and
+ * trackside details. Keep instanced crowd geometry untouched for phone FPS.
+ * Reuse each refined geometry so repeated props do not multiply GPU memory.
+ */
+function refineWorldPrimitives(
+  root: THREE.Object3D,
+  laneCount: number,
+  disposables: Array<{ dispose: () => void }>
+): void {
+  const cache = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+  const detailed = laneCount <= 16;
+
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh || !mesh.geometry) return;
+    const source = mesh.geometry;
+    const p = (source as THREE.BufferGeometry & { parameters?: Record<string, any> }).parameters;
+    if (!p) return;
+
+    let refined = cache.get(source);
+    if (!refined) {
+      switch (source.type) {
+        case 'SphereGeometry':
+          refined = new THREE.SphereGeometry(
+            p.radius, Math.max(p.widthSegments ?? 8, detailed ? 32 : 24),
+            Math.max(p.heightSegments ?? 6, detailed ? 24 : 18),
+            p.phiStart, p.phiLength, p.thetaStart, p.thetaLength
+          );
+          break;
+        case 'CylinderGeometry':
+          refined = new THREE.CylinderGeometry(
+            p.radiusTop, p.radiusBottom, p.height,
+            Math.max(p.radialSegments ?? 8, detailed ? 24 : 20),
+            Math.max(p.heightSegments ?? 1, 2),
+            p.openEnded, p.thetaStart, p.thetaLength
+          );
+          break;
+        case 'ConeGeometry':
+          refined = new THREE.ConeGeometry(
+            p.radius, p.height, Math.max(p.radialSegments ?? 8, detailed ? 24 : 20),
+            Math.max(p.heightSegments ?? 1, 2), p.openEnded, p.thetaStart, p.thetaLength
+          );
+          break;
+        case 'CapsuleGeometry':
+          refined = new THREE.CapsuleGeometry(
+            p.radius, p.length, Math.max(p.capSegments ?? 4, 8),
+            Math.max(p.radialSegments ?? 8, detailed ? 18 : 14)
+          );
+          break;
+        case 'TorusGeometry':
+          refined = new THREE.TorusGeometry(
+            p.radius, p.tube, Math.max(p.radialSegments ?? 8, 14),
+            Math.max(p.tubularSegments ?? 12, detailed ? 36 : 28), p.arc
+          );
+          break;
+        case 'LatheGeometry':
+          if (Array.isArray(p.points)) {
+            refined = new THREE.LatheGeometry(
+              p.points, Math.max(p.segments ?? 12, detailed ? 32 : 24),
+              p.phiStart, p.phiLength
+            );
+          }
+          break;
+      }
+      if (refined) {
+        cache.set(source, refined);
+        disposables.push(refined);
+      }
+    }
+
+    if (refined) mesh.geometry = refined;
+  });
+}
+
 export function buildRaceWorld(
   scene: THREE.Scene,
   event: RaceEventDef,
@@ -3684,6 +3759,8 @@ export function buildRaceWorld(
   addFestoonStringLights(group, trackHalfWidth, event.id, disposables, anim);
   addTracksideSpectators(group, trackHalfWidth, event.id, disposables, anim);
   addWorldScenery(group, trackHalfWidth, event, isNight, maxAnisotropy, disposables, anim);
+  // Match the rounded, tactile finish of the event artwork throughout every world.
+  refineWorldPrimitives(group, laneCount, disposables);
   flushBlinkBulbs(group, anim, disposables, 0.18);
 
   // Atmospheric particle system using soft glowing sprite textures
