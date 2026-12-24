@@ -622,6 +622,7 @@ function addDistantHorizon(
   disposables: Array<{ dispose: () => void }>
 ): void {
   const palette: Record<RaceThemeId, [string, string]> = {
+    nutcracker: ['#4b203b', '#f0d18a'],
     polarbear: ['#1b4b75', '#dff6ff'],
     penguin: ['#1a4f7a', '#d8f2ff'],
     snowman: ['#33567d', '#eef6ff'],
@@ -2896,9 +2897,11 @@ function addWorldScenery(
           tree.position.set(x-1.9,1.1+t*0.85,z+side*(1.8+t*0.12)); parent.add(tree); disposables.push(tree.geometry);
         }
       }
-      addSignpost(parent,18,-halfWidth-2.7,0.3,'TOY SOLDIER SQUARE','#a71932','#fff4d8','#f4c451',disposables);
-      addSignpost(parent,66,halfWidth+2.7,Math.PI-0.3,'ROYAL CLOCKWORK PALACE','#173d36','#fff4d8','#f4c451',disposables);
-      addLanternRow(parent,halfWidth+0.4,12,'#ffd77a','#9f142b',disposables,anim);
+      const soldierSign = sampleAt(18);
+      addSignpost(parent,18,soldierSign.y,soldierSign.z-halfWidth-2.7,soldierSign.yaw+0.3,'TOY SOLDIER SQUARE','#a71932','#fff4d8','#f4c451',disposables);
+      const palaceSign = sampleAt(66);
+      addSignpost(parent,66,palaceSign.y,palaceSign.z+halfWidth+2.7,palaceSign.yaw+Math.PI-0.3,'ROYAL CLOCKWORK PALACE','#173d36','#fff4d8','#f4c451',disposables);
+      addLanternRow(parent,theme,halfWidth,12,'#ffd77a','#9f142b',disposables,anim);
       break;
     }
 
@@ -3603,6 +3606,7 @@ function addWorldScenery(
 }
 
 const SKY_PALETTES: Record<RaceThemeId, { day: [string, string, string]; night: [string, string, string] }> = {
+  nutcracker: { day: ['#1b315e', '#e2c6c2', '#cda66e'], night: ['#100d28', '#3d1c3e', '#8a4c42'] },
   polarbear: { day: ['#0c74bc', '#b6ecff', '#def5ff'], night: ['#030c1f', '#103760', '#4da4d6'] },
   penguin: { day: ['#0b82cf', '#bceeff', '#d0f1ff'], night: ['#041028', '#0e3660', '#4a93c4'] },
   snowman: { day: ['#197dd6', '#d2ecff', '#eaf7ff'], night: ['#0a1632', '#1d3c6d', '#7da8d6'] },
