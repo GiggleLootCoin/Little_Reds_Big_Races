@@ -148,7 +148,7 @@ export class RaceEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 0.94;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -295,14 +295,14 @@ export class RaceEngine {
     const brightDay = ['snowman', 'duck', 'donkey', 'unicorn', 'cake', 'candy', 'turkey'].includes(event.id);
     const richNight = ['nutcracker', 'penguin', 'reindeer', 'car', 'market', 'caroler', 'santa', 'gifts', 'tree', 'train', 'elf'].includes(event.id);
     this.renderer.toneMappingExposure = brightDay
-      ? 1.08
+      ? 0.94
       : event.id === 'car' || event.id === 'reindeer' || event.id === 'penguin' || event.id === 'nutcracker'
-        ? 1.22
-        : 1.15;
+        ? 1.02
+        : 0.98;
     if (this.bloomPass) {
-      this.bloomPass.strength = brightDay ? 0.14 : richNight ? 0.34 : 0.24;
-      this.bloomPass.radius = brightDay ? 0.32 : 0.46;
-      this.bloomPass.threshold = brightDay ? 0.94 : 0.84;
+      this.bloomPass.strength = brightDay ? 0.025 : richNight ? 0.12 : 0.07;
+      this.bloomPass.radius = brightDay ? 0.16 : 0.22;
+      this.bloomPass.threshold = brightDay ? 0.99 : 0.93;
     }
   }
 
