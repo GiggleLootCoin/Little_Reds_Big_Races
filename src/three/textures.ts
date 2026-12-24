@@ -1418,11 +1418,15 @@ export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight
       ctx.fill();
     }
 
+    const mx = 680;
+    const my = 128;
     ctx.fillStyle = '#fff8e2';
     ctx.beginPath();
     ctx.arc(mx, my, 20, 0, Math.PI * 2);
     ctx.fill();
   } else {
+    const sx = 640;
+    const sy = 152;
     ctx.fillStyle = '#fffbe8';
     ctx.beginPath();
     ctx.arc(sx, sy, 22, 0, Math.PI * 2);
