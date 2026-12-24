@@ -2779,6 +2779,28 @@ function buildPolarBear(primary: string, secondary: string, num: number): RigPar
   breastCrest.position.set(0.84, 0.88, 0);
 
   body.add(torso, shoulderHump, chestRuff, rump, harness, saddle, saddleTrim, breastCrest);
+
+  // Fine, low-profile fur relief along the flanks. Instanced to keep the extra
+  // silhouette detail inexpensive on mobile GPUs.
+  const furTuftGeo = new THREE.SphereGeometry(0.034, 7, 5);
+  furTuftGeo.scale(1.35, 0.72, 0.82);
+  const furTufts = new THREE.InstancedMesh(furTuftGeo, bellyMat, 54);
+  const tuftDummy = new THREE.Object3D();
+  for (let i = 0; i < 54; i++) {
+    const x = -0.72 + (i % 9) * 0.18;
+    const ring = Math.floor(i / 9);
+    const angle = (ring / 6) * Math.PI * 2 + (i % 2) * 0.11;
+    const radius = 0.425 + Math.sin(i * 2.17) * 0.018;
+    tuftDummy.position.set(x, 0.92 + Math.cos(angle) * radius, Math.sin(angle) * radius * 0.88);
+    tuftDummy.rotation.set(Math.sin(angle) * 0.28, 0, Math.cos(angle) * 0.22);
+    const scale = 0.72 + ((i * 7) % 5) * 0.085;
+    tuftDummy.scale.set(scale, scale, scale);
+    tuftDummy.updateMatrix();
+    furTufts.setMatrixAt(i, tuftDummy.matrix);
+  }
+  furTufts.instanceMatrix.needsUpdate = true;
+  body.add(furTufts);
+
   addBibBadge(body, num, secondary, -0.06, 0.98, 0.5, 0, 0.36);
   addBibBadge(body, num, secondary, -0.06, 0.98, -0.5, Math.PI, 0.36);
 
