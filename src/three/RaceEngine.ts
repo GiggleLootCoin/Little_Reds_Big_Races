@@ -173,7 +173,7 @@ export class RaceEngine {
       Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 
     this.scene = new THREE.Scene();
-    this.scene.environmentIntensity = 1.24;
+    this.scene.environmentIntensity = 0.48;
     if (!this.contextLost) {
       this.setupEnvironment();
     }
@@ -294,14 +294,10 @@ export class RaceEngine {
   private applyMoodPostSettings(event: RaceEventDef): void {
     const brightDay = ['snowman', 'duck', 'donkey', 'unicorn', 'cake', 'candy', 'turkey'].includes(event.id);
     const richNight = ['nutcracker', 'penguin', 'reindeer', 'car', 'market', 'caroler', 'santa', 'gifts', 'tree', 'train', 'elf'].includes(event.id);
-    this.renderer.toneMappingExposure = brightDay
-      ? 0.94
-      : event.id === 'car' || event.id === 'reindeer' || event.id === 'penguin' || event.id === 'nutcracker'
-        ? 1.02
-        : 0.98;
+    this.renderer.toneMappingExposure = 0.78;
     if (this.bloomPass) {
-      this.bloomPass.strength = brightDay ? 0.025 : richNight ? 0.12 : 0.07;
-      this.bloomPass.radius = brightDay ? 0.16 : 0.22;
+      this.bloomPass.strength = 0; // disable bloom completely: no milky halo or washed-out scene
+      this.bloomPass.radius = 0.08;
       this.bloomPass.threshold = brightDay ? 0.99 : 0.93;
     }
   }
