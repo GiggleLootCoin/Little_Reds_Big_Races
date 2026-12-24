@@ -40,9 +40,12 @@ function makeMat(
   // Premium studio-lit finish: restrained clearcoat gives icing, enamel, fabric trim
   // and polished racing surfaces more convincing highlights without turning everything glossy.
   const surfaceFinish: THREE.MeshPhysicalMaterialParameters = {
-    clearcoat: roughness < 0.34 ? 0.42 : roughness < 0.58 ? 0.24 : 0.1,
-    clearcoatRoughness: roughness < 0.34 ? 0.2 : 0.36,
-    envMapIntensity: metalness > 0.25 ? 1.35 : 1.08,
+    clearcoat: roughness < 0.34 ? 0.58 : roughness < 0.58 ? 0.32 : 0.14,
+    clearcoatRoughness: roughness < 0.34 ? 0.16 : 0.3,
+    envMapIntensity: metalness > 0.25 ? 1.5 : 1.16,
+    sheen: roughness > 0.5 ? 0.22 : 0.06,
+    sheenRoughness: 0.82,
+    specularIntensity: 0.72,
   };
   return new THREE.MeshPhysicalMaterial({ color, roughness, metalness, ...surfaceFinish, ...extra });
 }
