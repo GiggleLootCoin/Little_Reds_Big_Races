@@ -109,116 +109,21 @@
   border-radius: 6px;
 }
 
-/* Championship editorial button system */
-.btn-championship {
-  position: relative;
-  overflow: visible;
-  isolation: isolate;
-  background: linear-gradient(180deg, #e02b3c 0%, #b51827 56%, #880f1c 100%);
-  border: 1.5px solid #ffd97a;
-  color: #fffaf0;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 245, 220, 0.42),
-    inset 0 -2px 0 rgba(70, 5, 12, 0.55),
-    0 12px 30px rgba(176, 20, 36, 0.48),
-    0 2px 6px rgba(0, 0, 0, 0.45);
-  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, filter 0.18s ease, border-color 0.18s ease;
-}
-
-.btn-championship::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, transparent 46%);
-  pointer-events: none;
-}
-
-.btn-championship:hover {
-  filter: brightness(1.07);
-  border-color: #fff0b8;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 248, 228, 0.55),
-    inset 0 -2px 0 rgba(70, 5, 12, 0.55),
-    0 14px 34px rgba(196, 30, 44, 0.58),
-    0 0 18px rgba(255, 214, 110, 0.24);
-}
-
-.btn-championship:active {
-  transform: translateY(1px) scale(0.985);
-}
-
-.btn-gold {
-  position: relative;
-  overflow: visible;
-  isolation: isolate;
-  background: linear-gradient(180deg, #ffea9e 0%, #f0be46 54%, #c98f1e 100%);
-  border: 1.5px solid #fff6d1;
-  color: #16120d;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    inset 0 -2px 0 rgba(120, 76, 12, 0.42),
-    0 8px 24px rgba(212, 152, 32, 0.34),
-    0 2px 6px rgba(0, 0, 0, 0.36);
-  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, filter 0.18s ease;
-}
-
-.btn-gold:hover {
-  filter: brightness(1.05);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -2px 0 rgba(120, 76, 12, 0.42),
-    0 10px 28px rgba(235, 178, 52, 0.48);
-}
-
-.btn-gold:active {
-  transform: translateY(1px) scale(0.985);
-}
-
-.btn-obsidian {
-  position: relative;
-  isolation: isolate;
-  background: linear-gradient(180deg, #1b2232 0%, #101520 100%);
-  border: 1px solid rgba(255, 224, 138, 0.28);
-  color: #faf6ee;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 6px 18px rgba(0, 0, 0, 0.45);
-  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.18s ease, background 0.18s ease;
-}
-
-.btn-obsidian:hover {
-  background: linear-gradient(180deg, #242d42 0%, #161c2b 100%);
-  border-color: rgba(255, 224, 138, 0.65);
-}
-
-.btn-obsidian:active {
-  transform: translateY(1px) scale(0.985);
-}
-
-.btn-championship:focus-visible,
-.btn-gold:focus-visible,
-.btn-obsidian:focus-visible,
-button:focus-visible,
-a:focus-visible {
-  outline: 3px solid #fff0ad;
-  outline-offset: 3px;
-}
-
-.btn-championship,
-.btn-gold,
-.btn-obsidian {
-  min-width: 44px;
-  min-height: 44px;
-  flex-shrink: 0;
-  white-space: nowrap;
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: manipulation;
-}
-
+/* Premium app-wide tactile racing buttons */
+button { position:relative; font-family:var(--font-sans); font-weight:650; letter-spacing:-.012em; border-radius:12px; border-color:rgba(211,220,238,.2); box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 0 rgba(0,0,0,.28),0 7px 16px rgba(0,0,0,.24); transition:transform .16s cubic-bezier(.2,.8,.2,1),filter .16s ease,box-shadow .18s ease,border-color .18s ease; user-select:none; touch-action:manipulation; }
+button:not(:disabled):hover { filter:brightness(1.08); border-color:rgba(255,224,138,.58); box-shadow:inset 0 1px 0 rgba(255,255,255,.17),0 3px 0 rgba(0,0,0,.24),0 10px 22px rgba(0,0,0,.34); }
+button:not(:disabled):active { transform:translateY(2px) scale(.985); filter:brightness(.97); box-shadow:inset 0 2px 5px rgba(0,0,0,.24),0 1px 0 rgba(0,0,0,.25); }
+button:disabled { filter:saturate(.55); opacity:.48; box-shadow:none; }
+.btn-championship { position:relative; overflow:hidden; isolation:isolate; background:linear-gradient(180deg,#f04452 0%,#c51e32 48%,#941326 100%); border:1.5px solid #ffe39a; color:#fffaf0; text-shadow:0 1px 2px rgba(0,0,0,.48); box-shadow:inset 0 1px 0 rgba(255,245,220,.48),inset 0 -3px 0 rgba(70,5,12,.42),0 7px 0 #640d1a,0 12px 24px rgba(176,20,36,.34); }
+.btn-championship::before { content:""; position:absolute; inset:0; border-radius:inherit; background:linear-gradient(180deg,rgba(255,255,255,.2),transparent 48%); pointer-events:none; }
+.btn-championship:active { transform:translateY(3px) scale(.985); box-shadow:inset 0 2px 5px rgba(0,0,0,.25),0 3px 0 #640d1a; }
+.btn-gold { position:relative; isolation:isolate; background:linear-gradient(180deg,#ffeaa3 0%,#eec24f 52%,#c38a24 100%); border:1.5px solid #fff6d1; color:#17130b; text-shadow:0 1px 0 rgba(255,255,255,.38); box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -3px 0 rgba(120,76,12,.35),0 5px 0 #765018,0 9px 20px rgba(212,152,32,.24); }
+.btn-gold:active { transform:translateY(3px) scale(.985); box-shadow:inset 0 2px 5px rgba(0,0,0,.2),0 2px 0 #765018; }
+.btn-obsidian { position:relative; isolation:isolate; background:linear-gradient(180deg,#283248 0%,#1b2332 52%,#111722 100%); border:1px solid rgba(210,220,240,.28); color:#faf6ee; box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -2px 0 rgba(0,0,0,.24),0 4px 0 #080c13,0 8px 16px rgba(0,0,0,.3); }
+.btn-obsidian:hover { background:linear-gradient(180deg,#35425c 0%,#222c40 100%); border-color:rgba(255,224,138,.62); }
+.btn-obsidian:active { transform:translateY(2px) scale(.985); box-shadow:inset 0 2px 5px rgba(0,0,0,.24),0 1px 0 #080c13; }
+.btn-championship:focus-visible,.btn-gold:focus-visible,.btn-obsidian:focus-visible,button:focus-visible,a:focus-visible { outline:3px solid #fff0ad; outline-offset:3px; }
+.btn-championship,.btn-gold,.btn-obsidian { min-width:44px; min-height:44px; flex-shrink:0; white-space:nowrap; }
 /* Editorial card hover */
 .event-card-frame {
   position: relative;
