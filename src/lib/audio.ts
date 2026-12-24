@@ -19,6 +19,10 @@ class RaceAudioEngine {
   private bedGain: GainNode | null = null;
   private reverb: ConvolverNode | null = null;
   private reverbSend: GainNode | null = null;
+  private recordedBuffers: Record<string, AudioBuffer> = {};
+  private recordedLoad: Promise<void> | null = null;
+  private engineActive = false;
+  private engineNodes: Array<{ source: AudioBufferSourceNode; gain: GainNode }> = [];
 
   private ensureContext(ignoreMute = false): AudioContext | null {
     if (this.muted && !ignoreMute) return null;
@@ -57,12 +61,96 @@ class RaceAudioEngine {
       this.reverb.connect(this.reverbSend);
       this.reverbSend.connect(limiter);
       this.createNoiseBuffers();
+      this.loadRecordedAssets();
     }
 
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private loadRecordedAssets(): Promise<void> {
+    if (this.recordedLoad) return this.recordedLoad;
+    if (!this.ctx) return Promise.resolve();
+    const assets: Record<string, string> = {
+      snow: 'audio/snow/footstep-snow.wav',
+      crowd: 'audio/crowd/applause.wav',
+      bells: 'audio/bells/bell_01.ogg',
+      engine0: 'audio/engine/loop_0.wav',
+      engine1: 'audio/engine/loop_1.wav',
+      engine2: 'audio/engine/loop_2.wav',
+      engine3: 'audio/engine/loop_3.wav',
+      engine4: 'audio/engine/loop_4.wav',
+      engine5: 'audio/engine/loop_5.wav',
+    };
+    const base = typeof import.meta !== 'undefined' ? import.meta.env.BASE_URL : '/';
+    this.recordedLoad = Promise.all(Object.entries(assets).map(async ([key, path]) => {
+      try {
+        const response = await fetch(`${base}${path}`);
+        if (!response.ok) return;
+        const bytes = await response.arrayBuffer();
+        if (!this.ctx) return;
+        this.recordedBuffers[key] = await this.ctx.decodeAudioData(bytes);
+      } catch {
+        // Keep the existing procedural fallback if an optional recording cannot load.
+      }
+    })).then(() => {
+      if (this.engineActive) this.startRecordedEngineNodes();
+    });
+    return this.recordedLoad;
+  }
+
+  private playRecorded(key: string, volume = 0.3, rate = 1): void {
+    const ctx = this.ensureContext();
+    const buffer = this.recordedBuffers[key];
+    if (!ctx || !buffer || !this.masterGain || this.muted) return;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(this.masterGain);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start();
+  }
+
+  private startRecordedEngineNodes(): void {
+    const ctx = this.ctx;
+    if (!ctx || this.engineNodes.length || !this.engineActive) return;
+    for (let i = 0; i < 6; i++) {
+      const buffer = this.recordedBuffers[`engine${i}`];
+      if (!buffer) continue;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      gain.gain.value = i === 0 ? 0.42 : 0.0001;
+      source.connect(gain);
+      gain.connect(this.masterGain!);
+      source.start();
+      this.engineNodes.push({ source, gain });
+    }
+  }
+
+  private updateRecordedEngine(tick: number): void {
+    if (!this.ctx || !this.engineNodes.length) return;
+    const position = ((Math.sin(tick * 0.105) + 1) * 0.5) * (this.engineNodes.length - 1);
+    const lower = Math.floor(position);
+    const blend = position - lower;
+    this.engineNodes.forEach((node, index) => {
+      const weight = index === lower ? 1 - blend : index === lower + 1 ? blend : 0;
+      node.gain.gain.setTargetAtTime(Math.max(0.0001, weight * 0.46), this.ctx!.currentTime, 0.16);
+    });
+  }
+
+  private stopRecordedEngine(): void {
+    this.engineActive = false;
+    for (const node of this.engineNodes) {
+      try { node.gain.gain.setTargetAtTime(0.0001, this.ctx?.currentTime ?? 0, 0.035); node.source.stop((this.ctx?.currentTime ?? 0) + 0.18); } catch { /* already stopped */ }
+    }
+    this.engineNodes = [];
   }
 
   private createNoiseBuffers(): void {
@@ -411,6 +499,11 @@ class RaceAudioEngine {
     if (!ctx || !this.masterGain || this.muted) return;
 
     // Keep the soundstage clean: no continuous synthetic pink-noise bed.
+    if (profile === 'engine') {
+      this.engineActive = true;
+      void this.loadRecordedAssets();
+      this.startRecordedEngineNodes();
+    }
 
     // 2. Dynamic rhythmic character & environmental SFX
     let tick = 0;
@@ -419,7 +512,14 @@ class RaceAudioEngine {
       const now = this.ctx.currentTime;
       tick++;
 
-      if (profile === 'splash') {
+      if (profile === 'engine') {
+        this.updateRecordedEngine(tick);
+        if (tick % 7 === 0) this.playEngineRev(now, 0.025, 0.28);
+      } else if (profile === 'penguin' || profile === 'ice') {
+        if (tick % 3 === 0) this.playRecorded('snow', 0.28, 0.92 + Math.random() * 0.18);
+      } else if (profile === 'sleigh' || profile === 'bells') {
+        if (tick % 4 === 0) this.playRecorded('bells', 0.20, 0.9 + Math.random() * 0.2);
+      } else if (profile === 'splash') {
         // Gentle splash bursts + playful duck quacks
         if (this.noiseBuffer) {
           const src = this.ctx.createBufferSource();
@@ -510,6 +610,7 @@ class RaceAudioEngine {
   }
 
   public stopAtmosphere(): void {
+    this.stopRecordedEngine();
     if (this.pulseInterval) {
       window.clearInterval(this.pulseInterval);
       this.pulseInterval = 0;
@@ -558,6 +659,8 @@ class RaceAudioEngine {
     if (!ctx || !this.masterGain) return;
     const now = ctx.currentTime;
 
+    this.playRecorded('crowd', 0.58);
+
     // Grand victory brass + bell arpeggio
     const arpeggio = [
       { freq: 523.25, t: 0.0, d: 0.25 },
@@ -586,6 +689,7 @@ class RaceAudioEngine {
 
     if (isHoliday) {
       this.playSleighBellBurst(now + 0.32, 0.12);
+      this.playRecorded('bells', 0.34);
     }
 
     // Layered applause-like transients: short filtered claps with irregular timing and stereo spread.
