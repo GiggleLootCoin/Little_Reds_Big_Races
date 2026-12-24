@@ -94,7 +94,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
               Music &amp; Live Preview
             </h2>
             <p className="mt-1.5 text-sm text-slate-300">
-              Tap Preview on any song to audition it immediately—even if background music is currently off.
+              Preview temporarily plays a song; Choose sets it as the race soundtrack. Music On/Off controls background music, while Race Sounds controls countdown and race effects.
             </p>
           </div>
           <button
