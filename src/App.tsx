@@ -1123,7 +1123,7 @@ export default function App() {
             </div>
 
             {/* Top-right Utility Controls */}
-            <div className="pointer-events-auto order-3 flex w-full items-center justify-end gap-1.5 sm:w-auto sm:gap-2">
+            <div className="race-top-toolbar pointer-events-auto order-3 flex w-full items-center justify-end gap-1.5 sm:w-auto sm:gap-2">
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
@@ -1199,7 +1199,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/14 bg-[#12161f]/90 text-white hover:bg-[#1e2634] transition-colors"
+                className="race-top-control race-top-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/14 bg-[#12161f]/90 text-white hover:bg-[#1e2634] transition-colors"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
                 title="Fullscreen (F)"
               >
