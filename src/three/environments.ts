@@ -1564,13 +1564,25 @@ function buildGantry(
     tex.repeat.set(1, 3);
     disposables.push(tex);
     pillarMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.08 });
-  } else if (event.id === 'polarbear' || event.id === 'penguin') {
+  } else if (event.id === 'polarbear') {
+    // Polar Bear Fjord: pale glacial ice with a frosted clearcoat and cold blue core.
     pillarMat = new THREE.MeshPhysicalMaterial({
-      color: '#5be2ff',
+      color: '#d9f7ff',
+      emissive: new THREE.Color('#2a9fc7'),
+      emissiveIntensity: 0.18,
+      roughness: 0.2,
+      metalness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.12,
+    });
+  } else if (event.id === 'penguin') {
+    // Penguin course keeps its deeper turquoise, polished-ice identity.
+    pillarMat = new THREE.MeshPhysicalMaterial({
+      color: '#2b9fbd',
       emissive: new THREE.Color('#004f80'),
-      emissiveIntensity: 0.3,
-      roughness: 0.14,
-      metalness: 0.16,
+      emissiveIntensity: 0.34,
+      roughness: 0.12,
+      metalness: 0.22,
       clearcoat: 1.0,
     });
   } else {
