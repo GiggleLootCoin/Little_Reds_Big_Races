@@ -269,10 +269,38 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     beatsPerBar: 4,
     style: 'fanfare',
   },
+  {
+    id: 19,
+    slug: 'royal-nutcracker-procession',
+    title: 'Royal Nutcracker Procession',
+    category: 'Epic',
+    isHoliday: true,
+    feel: '4/4 regal brass, timpani and toy-soldier rhythm',
+    description: 'A bold palace procession with stately brass, marching percussion and bright orchestral flourishes.',
+    tempo: 124,
+    beatsPerBar: 4,
+    style: 'march',
+  },
+  {
+    id: 20,
+    slug: 'steamline-express',
+    title: 'Steamline Express',
+    category: 'Non-Holiday',
+    isHoliday: false,
+    feel: '4/4 driving railway pulse, strings and mechanical percussion',
+    description: 'A fast, adventurous railway theme with a rolling rhythmic engine pulse and soaring strings.',
+    tempo: 132,
+    beatsPerBar: 4,
+    style: 'speedway',
+  },
 ];
 
 export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
   switch (eventId) {
+    case 'nutcracker':
+      return 'royal-nutcracker-procession';
+    case 'train':
+      return 'steamline-express';
     case 'polarbear':
       return 'arctic-fjord-march';
     case 'duck':
@@ -291,6 +319,10 @@ export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
       return 'aurora-reverie';
     case 'market':
       return 'fireside-nocturne';
+    case 'gifts':
+      return 'golden-fanfare';
+    case 'tree':
+      return 'silver-snowfall';
     case 'gingerbread':
       return 'gingerbread-polka';
     case 'elf':
