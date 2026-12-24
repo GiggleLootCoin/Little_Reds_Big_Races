@@ -144,7 +144,11 @@ export default function App() {
   }, []);
 
   const dismissOpeningScreen = useCallback(() => {
-    se// Real readiness-driven loading: never reveal the game before its 3D engine exists.
+    setLoadingExiting(true);
+    window.setTimeout(() => setShowOpeningScreen(false), 350);
+  }, []);
+
+  // Wait for the graphics engine to report readiness before dismissing the loader.
   useEffect(() => {
     if (!showOpeningScreen) return;
     setLoadingExiting(false);
@@ -163,7 +167,6 @@ export default function App() {
     const step = (now: number) => {
       const linear = Math.min(1, (now - startedAt) / 4500);
       const eased = 1 - Math.pow(1 - linear, 2.2);
-      // Progress is capped until the actual renderer signals ready.
       setLoadingProgress(Math.min(92, Math.round(eased * 92)));
       if (linear < 1) rafId = requestAnimationFrame(step);
     };
@@ -176,11 +179,6 @@ export default function App() {
       window.clearTimeout(warningTimer);
     };
   }, [showOpeningScreen, engineReady, engineError, dismissOpeningScreen, flashNotice]);
-
-  (finishTimer);
-      window.clearTimeout(safetyTimer);
-    };
-  }, [showOpeningScreen, dismissOpeningScreen]);
 
   // Persist settings/lists/history to localStorage
   useEffect(() => {
