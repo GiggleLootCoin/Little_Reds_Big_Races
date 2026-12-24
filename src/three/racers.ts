@@ -2949,7 +2949,10 @@ function buildNutcracker(primary: string, secondary: string, bib: number): RigPa
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const jacket = makeMat('#bd1830', 0.3, 0.18);
+  // Racers travel down the +X track. The soldier's face is modelled toward +Z.
+  // Rotate the complete parade figure so its face and toes point down-track.
+  body.rotation.y = Math.PI / 2;
+  const jacket = makeClothMat('#bd1830', '#f4c34f', 'velvet', 0.72, '#761326');
   const deepRed = makeMat('#761326', 0.42, 0.12);
   const gold = makeMat('#f4c34f', 0.2, 0.86);
   const goldDark = makeMat('#9c681d', 0.32, 0.78);
@@ -2958,47 +2961,64 @@ function buildNutcracker(primary: string, secondary: string, bib: number): RigPa
   const black = makeMat('#171923', 0.28, 0.24);
   const blue = makeMat(primary, 0.28, 0.18);
   const trim = makeMat(secondary, 0.22, 0.72);
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, pos: [number,number,number], scale?: [number,number,number]) => {
-    const m = new THREE.Mesh(geo, mat); m.position.set(...pos); if(scale) m.scale.set(...scale);
-    m.castShadow = true; m.receiveShadow = true; body.add(m); return m;
+  const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material,
+    pos: [number,number,number], scale?: [number,number,number]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...pos);
+    if (scale) m.scale.set(...scale);
+    m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
   };
-  // Tailored military coat, broad shoulders and polished gold details.
-  add(new THREE.CylinderGeometry(0.42,0.34,0.92,16), jacket, [0,0.94,0], [1,1,0.72]);
-  add(new THREE.SphereGeometry(0.46,16,12), jacket, [0,1.35,0], [1.12,0.48,0.78]);
-  add(new THREE.BoxGeometry(0.12,0.84,0.04), gold, [0,0.97,0.305]);
-  for(let y=0.72;y<1.38;y+=0.2) add(new THREE.SphereGeometry(0.055,10,8),gold,[0,y,0.34]);
-  // Head, carved moustache, square jaw and tall bearskin-style hat.
-  add(new THREE.SphereGeometry(0.39,18,14), skin, [0,1.92,0], [0.9,1.04,0.82]);
-  add(new THREE.BoxGeometry(0.42,0.12,0.12), white, [0,1.63,0.29]);
-  add(new THREE.SphereGeometry(0.17,12,8), white, [-0.14,1.79,0.34], [1.25,0.52,0.55]);
-  add(new THREE.SphereGeometry(0.17,12,8), white, [0.14,1.79,0.34], [1.25,0.52,0.55]);
-  add(new THREE.SphereGeometry(0.052,10,8), black, [-0.14,1.99,0.335]);
-  add(new THREE.SphereGeometry(0.052,10,8), black, [0.14,1.99,0.335]);
-  add(new THREE.BoxGeometry(0.13,0.09,0.09), skin, [0,1.88,0.36]);
-  add(new THREE.CylinderGeometry(0.34,0.39,0.13,16), gold, [0,2.27,0]);
-  add(new THREE.CylinderGeometry(0.27,0.32,0.58,16), jacket, [0,2.58,0]);
-  add(new THREE.CylinderGeometry(0.31,0.31,0.09,16), gold, [0,2.88,0]);
-  add(new THREE.SphereGeometry(0.1,12,8), gold, [0,2.98,0]);
-  // Gold epaulettes, cuffs, arms, white gloves and black boots.
-  for(const side of [-1,1]){
-    add(new THREE.SphereGeometry(0.19,12,8),gold,[side*0.46,1.38,0]);
-    const arm=add(new THREE.CapsuleGeometry(0.12,0.48,4,8),jacket,[side*0.52,1.02,0.02]);
-    arm.rotation.z=side*-0.22;
-    add(new THREE.SphereGeometry(0.13,12,8),gold,[side*0.59,0.75,0.08]);
-    add(new THREE.SphereGeometry(0.14,12,8),white,[side*0.61,0.65,0.1]);
-    add(new THREE.CylinderGeometry(0.15,0.17,0.42,12),black,[side*0.2,0.23,0]);
-    add(new THREE.BoxGeometry(0.32,0.16,0.48),black,[side*0.2,0.08,0.08]);
-    add(new THREE.SphereGeometry(0.07,10,8),gold,[side*0.2,0.24,0.16]);
+  // Tailored coat with shaped chest, gold piping, epaulettes and a sash.
+  add(body,new THREE.CylinderGeometry(0.42,0.34,0.92,24),jacket,[0,0.94,0],[1,1,0.72]);
+  add(body,new THREE.SphereGeometry(0.46,24,18),jacket,[0,1.35,0],[1.12,0.48,0.78]);
+  add(body,new THREE.BoxGeometry(0.12,0.84,0.045),gold,[0,0.97,0.305]);
+  add(body,new THREE.BoxGeometry(0.09,0.76,0.045),trim,[0.19,0.98,0.3]);
+  for(let y=0.72;y<1.38;y+=0.2) {
+    add(body,new THREE.SphereGeometry(0.055,16,12),gold,[0,y,0.34]);
+    add(body,new THREE.SphereGeometry(0.035,12,8),goldDark,[0,y,0.382]);
   }
-  // A small royal baton/sabre in the right hand.
-  const baton=add(new THREE.CylinderGeometry(0.035,0.035,0.78,10),gold,[0.78,1.04,0.08]);
-  baton.rotation.z=-0.28;
-  add(new THREE.SphereGeometry(0.09,10,8),gold,[0.89,1.42,0.08]);
-  add(new THREE.BoxGeometry(0.34,0.07,0.1),goldDark,[0.78,0.72,0.08]);
-  add(new THREE.BoxGeometry(0.34,0.12,0.08),blue,[0,0.52,0.3]);
-  return { root, body, labelAnchorY: 3.12 };
+  // Head is a separate pivot so the soldier can keep its chin level while marching.
+  const head = new THREE.Group();
+  head.position.set(0,1.72,0);
+  body.add(head);
+  add(head,new THREE.SphereGeometry(0.39,28,20),skin,[0,0.2,0],[0.9,1.04,0.82]);
+  add(head,new THREE.BoxGeometry(0.42,0.12,0.12),white,[0,-0.09,0.29]);
+  add(head,new THREE.SphereGeometry(0.17,20,14),white,[-0.14,0.07,0.34],[1.25,0.52,0.55]);
+  add(head,new THREE.SphereGeometry(0.17,20,14),white,[0.14,0.07,0.34],[1.25,0.52,0.55]);
+  add(head,new THREE.SphereGeometry(0.052,16,12),black,[-0.14,0.27,0.335]);
+  add(head,new THREE.SphereGeometry(0.052,16,12),black,[0.14,0.27,0.335]);
+  add(head,new THREE.BoxGeometry(0.13,0.09,0.09),skin,[0,0.16,0.36]);
+  add(head,new THREE.CylinderGeometry(0.34,0.39,0.13,24),gold,[0,0.55,0]);
+  add(head,new THREE.CylinderGeometry(0.27,0.32,0.58,24),jacket,[0,0.86,0]);
+  add(head,new THREE.CylinderGeometry(0.31,0.31,0.09,24),gold,[0,1.16,0]);
+  add(head,new THREE.SphereGeometry(0.1,18,12),gold,[0,1.25,0]);
+  // Articulated shoulder pivots and alternating parade arm swing.
+  const leftArm = new THREE.Group(); leftArm.position.set(-0.49,1.36,0); body.add(leftArm);
+  const rightArm = new THREE.Group(); rightArm.position.set(0.49,1.36,0); body.add(rightArm);
+  for (const [pivot, side] of [[leftArm,-1],[rightArm,1]] as const) {
+    add(pivot,new THREE.SphereGeometry(0.2,20,14),gold,[0,0,0]);
+    const sleeve=add(pivot,new THREE.CapsuleGeometry(0.12,0.48,8,16),jacket,[0,-0.31,0.02]);
+    sleeve.rotation.z=side*-0.12;
+    add(pivot,new THREE.CylinderGeometry(0.14,0.15,0.14,18),gold,[0,-0.58,0.08]);
+    add(pivot,new THREE.SphereGeometry(0.14,18,14),white,[0,-0.7,0.1]);
+  }
+  // Separate hip pivots make the high-step march visible at phone scale.
+  const leftLeg = new THREE.Group(); leftLeg.position.set(-0.2,0.48,0); body.add(leftLeg);
+  const rightLeg = new THREE.Group(); rightLeg.position.set(0.2,0.48,0); body.add(rightLeg);
+  for (const [pivot, side] of [[leftLeg,-1],[rightLeg,1]] as const) {
+    add(pivot,new THREE.CapsuleGeometry(0.145,0.32,8,16),deepRed,[0,-0.19,0]);
+    add(pivot,new THREE.CylinderGeometry(0.15,0.17,0.16,20),gold,[0,-0.38,0]);
+    add(pivot,new THREE.BoxGeometry(0.32,0.16,0.48),black,[0,-0.47,0.08]);
+    add(pivot,new THREE.SphereGeometry(0.07,16,12),gold,[0,-0.43,0.27]);
+  }
+  // Parade baton and a polished chest medallion.
+  const baton = add(rightArm,new THREE.CylinderGeometry(0.035,0.035,0.78,16),gold,[0.2,-0.12,0.08]);
+  baton.rotation.z=-0.16;
+  add(rightArm,new THREE.SphereGeometry(0.09,16,12),gold,[0.2,0.28,0.08]);
+  add(body,new THREE.CylinderGeometry(0.105,0.105,0.045,24),gold,[0,1.23,0.37]);
+  add(body,new THREE.SphereGeometry(0.065,16,12),trim,[0,1.23,0.405]);
+  return { root, body, head, leftArm, rightArm, leftLeg, rightLeg, labelAnchorY: 3.12 };
 }
-
 export function createRacerRig(
   theme: RaceThemeId,
   primary: string,
