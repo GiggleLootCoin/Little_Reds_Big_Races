@@ -368,10 +368,15 @@ export default function App() {
       // Choosing an event enters its playable race setup instead of leaving the title screen unchanged.
       setPhase('ready');
       const nextSlots = slotsRef.current;
+      // Switch the picker selection straight into the playable start-gate view.
+      // Rebuild the chosen world, reset racers to their line, then sync the engine
+      // phase so the React HUD and 3D scene cannot remain on the old title state.
       if (engineRef.current) {
         engineRef.current.rebuildScene(ev, nextSlots);
+        engineRef.current.resetToLine(nextSlots);
         engineRef.current.setPhase('ready');
       }
+      setPhase('ready');
     },
     [christmasMusicOn]
   );
