@@ -349,3 +349,15 @@ button:disabled { opacity:.48; filter:saturate(.55); box-shadow:none; }
 @media(max-width:520px) {
   .race-top-control { min-width:42px !important;padding-inline:10px !important;font-size:11px !important;gap:6px !important; }
 }
+
+/* Race-world HUD toolbar: wrap cleanly and stay inside phone viewport */
+.race-top-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:7px !important; width:100%; max-width:100%; min-width:0; }
+.race-top-toolbar .race-top-control { flex:0 1 auto; max-width:100%; min-width:0 !important; }
+.race-top-toolbar .race-top-control span { overflow:hidden; text-overflow:ellipsis; }
+.race-top-toolbar .race-top-icon { flex:0 0 42px !important; width:42px !important; padding:0 !important; }
+@media(max-width:600px) {
+  .race-top-toolbar { justify-content:flex-start; gap:6px !important; }
+  .race-top-toolbar .race-top-control { height:38px !important; min-height:38px !important; padding:0 10px !important; gap:6px !important; border-radius:9px !important; font-size:11px !important; }
+  .race-top-toolbar .race-top-icon { height:38px !important; min-height:38px !important; flex-basis:38px !important; width:38px !important; }
+  .race-top-toolbar .race-top-control svg { width:15px !important; height:15px !important; flex-basis:15px; }
+}
