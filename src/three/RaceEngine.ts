@@ -156,7 +156,6 @@ export class RaceEngine {
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearAlpha(1);
-    this.renderer.toneMappingExposure = 1.0;
     this.renderer.info.autoReset = true;
     this.renderer.sortObjects = true;
     this.maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
