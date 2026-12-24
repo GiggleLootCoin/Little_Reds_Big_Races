@@ -275,7 +275,7 @@ function addChimneySmoke(
   const mat = new THREE.MeshBasicMaterial({
     color: '#eef4fc',
     transparent: true,
-    opacity: 0.22,
+    opacity: 0,
     depthWrite: false,
   });
   disposables.push(geo, mat);
@@ -2237,7 +2237,7 @@ function addWorldScenery(
         transparent: true,
         opacity: 0.86,
       });
-      const wfMistMat = new THREE.MeshStandardMaterial({ color: '#f2fcff', roughness: 0.92, transparent: true, opacity: 0.72 });
+      const wfMistMat = new THREE.MeshStandardMaterial({ color: '#f2fcff', roughness: 0.92, transparent: true, opacity: 0 });
       const wfCliffGeo = new THREE.CylinderGeometry(5.5, 8.2, 13.5, 14);
       const wfFallGeo = new THREE.CylinderGeometry(1.9, 2.5, 11.2, 14, 1, false, -Math.PI * 0.35, Math.PI * 0.7);
       const wfMistGeo = new THREE.SphereGeometry(2.2, 12, 10);
@@ -2249,8 +2249,8 @@ function addWorldScenery(
       const wfMist = new THREE.Mesh(wfMistGeo, wfMistMat);
       wfMist.scale.set(2.1, 0.52, 1.3);
       wfMist.position.set(48, wfProf.y + 0.5, wfProf.z - halfWidth - 13.2);
-      anim.bobbers.push({ obj: wfMist, baseY: wfProf.y + 0.5, amp: 0.14, speed: 2.8, phase: 0.4 });
-      parent.add(wfCliff, wfFall, wfMist);
+      // Keep the waterfall crisp: no white mist cloud obscuring the course.
+      parent.add(wfCliff, wfFall);
 
       const s32 = sampleAt(32);
       addSignpost(parent, 32, s32.y, s32.z - halfWidth - 2.6, 0.3 + s32.yaw, 'REGATTA', '#1c6d92', '#fff9ee', '#ffd86b', disposables);
