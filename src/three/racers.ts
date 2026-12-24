@@ -3181,7 +3181,38 @@ export function animateRacerRig(
 
   const amp = Math.min(1.42, Math.max(0.35, speedNorm));
 
-  if (theme === 'snowman' || theme === 'santa' || theme === 'turkey') {
+  if (theme === 'nutcracker') {
+    // Upright toy-soldier parade: alternating high knees and opposite arm drive.
+    const march = phase * 1.12;
+    const step = Math.sin(march);
+    const opposite = Math.sin(march + Math.PI);
+    const lift = Math.max(0, Math.cos(march * 2));
+    rig.body.position.y = 0.025 + lift * 0.055 * amp;
+    rig.body.rotation.x = Math.sin(march * 2) * 0.018 * amp;
+    rig.body.rotation.y = Math.PI / 2 + Math.sin(march) * 0.018;
+    rig.body.rotation.z = Math.sin(march * 2) * 0.012 * amp;
+    rig.body.scale.set(bs * (1 - lift * 0.012), bs * (1 + lift * 0.018), bs * (1 - lift * 0.012));
+    if (rig.leftLeg) {
+      rig.leftLeg.rotation.x = step * 0.72 * amp;
+      rig.leftLeg.rotation.z = Math.max(0, step) * 0.12;
+    }
+    if (rig.rightLeg) {
+      rig.rightLeg.rotation.x = opposite * 0.72 * amp;
+      rig.rightLeg.rotation.z = Math.max(0, opposite) * 0.12;
+    }
+    if (rig.leftArm) {
+      rig.leftArm.rotation.x = opposite * 0.62 * amp;
+      rig.leftArm.rotation.z = -0.08 + Math.max(0, step) * 0.08;
+    }
+    if (rig.rightArm) {
+      rig.rightArm.rotation.x = step * 0.62 * amp;
+      rig.rightArm.rotation.z = 0.08 - Math.max(0, opposite) * 0.08;
+    }
+    if (rig.head) {
+      rig.head.rotation.x = -Math.abs(step) * 0.018;
+      rig.head.rotation.z = -step * 0.018;
+    }
+  } else if (theme === 'snowman' || theme === 'santa' || theme === 'turkey') {
     const waddle = Math.sin(phase * 1.15);
     const bounce = Math.abs(waddle);
     const sq = (bounce - 0.45) * 0.065 * amp;
