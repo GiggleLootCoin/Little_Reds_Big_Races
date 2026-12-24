@@ -709,9 +709,14 @@ export default function App() {
           <div className="relative z-10 my-auto flex w-full max-w-md flex-col items-center gap-1 py-4">
             <div className="relative h-[clamp(7rem,24dvh,12rem)] w-[clamp(7rem,24dvh,12rem)] shrink-0 overflow-hidden rounded-2xl border-[3px] border-[#ffe08a] bg-[#141923] shadow-[0_18px_50px_rgba(0,0,0,0.85),0_0_32px_rgba(245,210,122,0.3)]">
               <img
-                src={`${import.meta.env.BASE_URL}images/loading-logo.gif`}
-                alt="Little Red's Big Races animated logo"
+                src={`${import.meta.env.BASE_URL}images/logo-hero.jpg`}
+                alt="Little Red's Big Races"
                 className="h-full w-full object-cover"
+                onError={(event) => {
+                  const image = event.currentTarget;
+                  image.onerror = null;
+                  image.src = `${import.meta.env.BASE_URL}images/app-icon.jpg`;
+                }}
               />
             </div>
 
