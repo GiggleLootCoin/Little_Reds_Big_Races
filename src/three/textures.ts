@@ -2212,17 +2212,7 @@ export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight
   ctx.fillRect(0, 0, 1024, 512);
 
   if (isNight) {
-    ctx.save();
-    ctx.translate(512, 110);
-    ctx.rotate(-0.18);
-    const mw = ctx.createLinearGradient(0, -58, 0, 58);
-    mw.addColorStop(0, 'rgba(160,190,255,0)');
-    mw.addColorStop(0.5, 'rgba(180,210,255,0.11)');
-    mw.addColorStop(1, 'rgba(160,190,255,0)');
-    ctx.fillStyle = mw;
-    ctx.fillRect(-600, -58, 1200, 116);
-    ctx.restore();
-
+    // Crisp night sky: retain defined stars and moon, remove atmospheric haze and glow.
     const starTints = ['255,250,235', '215,235,255', '255,232,188', '245,225,255'];
     for (let i = 0; i < 460; i++) {
       const x = seeded(i * 3) * 1024;
@@ -2233,53 +2223,16 @@ export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    const mx = 680;
-    const my = 128;
-    const halo = ctx.createRadialGradient(mx, my, 12, mx, my, 92);
-    halo.addColorStop(0, 'rgba(255,248,218,0.85)');
-    halo.addColorStop(0.28, 'rgba(220,232,255,0.28)');
-    halo.addColorStop(1, 'rgba(220,232,255,0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(mx, my, 92, 0, Math.PI * 2);
-    ctx.fill();
-
     ctx.fillStyle = '#fff8e2';
     ctx.beginPath();
-    ctx.arc(mx, my, 20, 0, Math.PI * 2);
+    ctx.arc(680, 128, 20, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    const sx = 640;
-    const sy = 152;
-    const sunHalo = ctx.createRadialGradient(sx, sy, 8, sx, sy, 155);
-    sunHalo.addColorStop(0, 'rgba(255,252,226,0.96)');
-    sunHalo.addColorStop(0.24, 'rgba(255,232,168,0.48)');
-    sunHalo.addColorStop(1, 'rgba(255,232,168,0)');
-    ctx.fillStyle = sunHalo;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 155, 0, Math.PI * 2);
-    ctx.fill();
+    // Crisp daylight sky: defined sun disc, with no feathered cloud banks or glow haze.
     ctx.fillStyle = '#fffbe8';
     ctx.beginPath();
-    ctx.arc(sx, sy, 22, 0, Math.PI * 2);
+    ctx.arc(640, 152, 22, 0, Math.PI * 2);
     ctx.fill();
-
-    // Soft feathered cumulus cloud banks
-    for (let i = 0; i < 46; i++) {
-      const cx = seeded(i * 5) * 1024;
-      const cy = 122 + seeded(i * 9) * 114;
-      const rx = 44 + seeded(i * 13) * 98;
-      const ry = 12 + seeded(i * 17) * 20;
-      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-      cg.addColorStop(0, 'rgba(255,255,255,0.42)');
-      cg.addColorStop(0.65, 'rgba(255,250,245,0.2)');
-      cg.addColorStop(1, 'rgba(255,245,235,0)');
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
