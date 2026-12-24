@@ -151,7 +151,7 @@ export class RaceEngine {
     this.renderer.toneMappingExposure = 1.0;
     const deviceMemory = Number((navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4);
     const mobileBudget = deviceMemory <= 4 || (navigator.hardwareConcurrency || 4) <= 4;
-    const pixelRatioCap = mobileBudget ? 1.85 : 2.25;
+    const pixelRatioCap = mobileBudget ? 2.0 : 2.5;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, pixelRatioCap));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -299,7 +299,7 @@ export class RaceEngine {
   private applyMoodPostSettings(event: RaceEventDef): void {
     const brightDay = ['snowman', 'duck', 'donkey', 'unicorn', 'cake', 'candy', 'turkey'].includes(event.id);
     const richNight = ['nutcracker', 'penguin', 'reindeer', 'car', 'market', 'caroler', 'santa', 'gifts', 'tree', 'train', 'elf'].includes(event.id);
-    this.renderer.toneMappingExposure = 0.96;
+    this.renderer.toneMappingExposure = 1.0;
     if (this.bloomPass) {
       this.bloomPass.strength = 0; // keep crisp highlights: no bloom haze
       this.bloomPass.radius = 0.08;
