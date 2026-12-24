@@ -115,6 +115,8 @@ export interface AudioSettings {
 
 export type LightingMode = 'auto' | 'day' | 'night';
 
+export type QualityTier = 'auto' | 'high' | 'balanced' | 'performance';
+
 export interface PersistedState {
   activeNames: string[];
   savedLists: SavedNameList[];
@@ -125,6 +127,7 @@ export interface PersistedState {
   avoidDuplicates: boolean;
   cameraMode: CameraMode;
   lightingMode: LightingMode;
+  qualityTier: QualityTier;
   audio: AudioSettings;
   history: RaceHistoryItem[];
 }

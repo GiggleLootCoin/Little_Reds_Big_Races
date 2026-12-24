@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -164,22 +163,23 @@ export class RaceEngine {
     this.callbacks = callbacks;
     this.lightingMode = initialLightingMode;
 
-    // Software-WebGL probe (GPU renderer string only)
-    this.isSoftwareGl = (() => {
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2');
-      if (!gl) return true;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      const gpu = String(gl.getParameter(param));
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    })();
-
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: true,
       powerPreference: 'high-performance',
     });
+    const gl = this.renderer.getContext();
+    this.isSoftwareGl = (() => {
+      try {
+        if (!gl || typeof gl.getParameter !== 'function') return true;
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param) || '');
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      } catch {
+        return false;
+      }
+    })();
+
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -188,7 +188,7 @@ export class RaceEngine {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = true;
     this.renderer.sortObjects = true;
-    this.maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    this.maxAnisotropy = Math.max(1, this.renderer.capabilities.getMaxAnisotropy());
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -201,8 +201,6 @@ export class RaceEngine {
     this.scene = new THREE.Scene();
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.pmremGenerator.compileEquirectangularShader();
-    this.envRenderTarget = this.pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
-    this.scene.environment = this.envRenderTarget.texture;
     this.scene.environmentIntensity = 1.2;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 650);
@@ -246,49 +244,66 @@ export class RaceEngine {
 
     this.rebuildScene(initialEvent, initialSlots);
 
-    if (!this.isSoftwareGl) {
-      try {
-        const pr = this.renderer.getPixelRatio();
-        const maxSamples = this.renderer.capabilities.maxSamples ?? 0;
-        const msaaRT = new THREE.WebGLRenderTarget(width, height, {
-          type: THREE.HalfFloatType,
-          samples: maxSamples >= 2 ? Math.min(4, maxSamples) : 0,
-        });
-        const composer = new EffectComposer(this.renderer, msaaRT);
-        composer.setPixelRatio(pr);
-        composer.setSize(width, height);
+    if (!this.isSoftwareGl && gl && !gl.isContextLost()) {
+      const hasHalfFloatRT =
+        this.renderer.capabilities.isWebGL2 &&
+        Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+      if (hasHalfFloatRT) {
+        try {
+          const pr = this.renderer.getPixelRatio();
+          const maxSamples = this.renderer.capabilities.maxSamples ?? 0;
+          const msaaRT = new THREE.WebGLRenderTarget(width, height, {
+            type: THREE.HalfFloatType,
+            samples: maxSamples >= 2 ? Math.min(4, maxSamples) : 0,
+          });
+          // Probe framebuffer completeness before attaching EffectComposer so invalid RTs never poison GL state
+          this.renderer.setRenderTarget(msaaRT);
+          const fbStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+          this.renderer.setRenderTarget(null);
+          if (fbStatus !== gl.FRAMEBUFFER_COMPLETE) {
+            msaaRT.dispose();
+            throw new Error(`Incomplete HalfFloat framebuffer (0x${fbStatus.toString(16)})`);
+          }
 
-        const renderPass = new RenderPass(this.scene, this.camera);
-        const bloomPass = new UnrealBloomPass(
-          new THREE.Vector2(width, height),
-          this.world?.isNight ? 0.28 : 0.16,
-          0.44,
-          0.92
-        );
-        const smaaPass = new SMAAPass();
-        const vignettePass = new ShaderPass(CinemaVignetteShader);
-        vignettePass.uniforms.uDarkness.value = this.world?.isNight ? 0.22 : 0.14;
-        const outputPass = new OutputPass();
+          const composer = new EffectComposer(this.renderer, msaaRT);
+          composer.setPixelRatio(pr);
+          composer.setSize(width, height);
 
-        composer.addPass(renderPass);
-        composer.addPass(bloomPass);
-        composer.addPass(smaaPass);
-        composer.addPass(vignettePass);
-        composer.addPass(outputPass);
+          const renderPass = new RenderPass(this.scene, this.camera);
+          const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(width, height),
+            this.world?.isNight ? 0.28 : 0.16,
+            0.44,
+            0.92
+          );
+          const smaaPass = new SMAAPass();
+          const vignettePass = new ShaderPass(CinemaVignetteShader);
+          vignettePass.uniforms.uDarkness.value = this.world?.isNight ? 0.22 : 0.14;
+          const outputPass = new OutputPass();
 
-        this.composer = composer;
-        this.bloomPass = bloomPass;
-        this.vignettePass = vignettePass;
-      } catch (err) {
-        console.warn('Post-processing disabled, falling back to direct render:', err);
-        this.composer = null;
-        this.bloomPass = null;
-        this.vignettePass = null;
+          composer.addPass(renderPass);
+          composer.addPass(bloomPass);
+          composer.addPass(smaaPass);
+          composer.addPass(vignettePass);
+          composer.addPass(outputPass);
+
+          this.composer = composer;
+          this.bloomPass = bloomPass;
+          this.vignettePass = vignettePass;
+        } catch (err) {
+          console.warn('Post-processing disabled, falling back to direct render:', err);
+          this.renderer.setRenderTarget(null);
+          this.composer = null;
+          this.bloomPass = null;
+          this.vignettePass = null;
+        }
       }
-      try {
-        this.renderer.compile(this.scene, this.camera);
-      } catch {
-        // Non-fatal: shaders compile lazily on first draw
+    }
+
+    // Drain any non-fatal GL flag created during extension probing so initial shaders validate cleanly
+    if (gl && !gl.isContextLost()) {
+      while (gl.getError() !== gl.NO_ERROR) {
+        // intentionally drain
       }
     }
 
@@ -357,9 +372,19 @@ export class RaceEngine {
 
   private applyWorldEnvironment(isStale: () => boolean): void {
     if (!this.world) return;
-    const prev = this.envRenderTarget;
-    this.envRenderTarget = this.pmremGenerator.fromEquirectangular(this.world.skyTexture);
-    this.scene.environment = this.envRenderTarget.texture;
+    const gl = this.renderer.getContext();
+    if (gl && !gl.isContextLost()) {
+      const prev = this.envRenderTarget;
+      try {
+        const nextEnv = this.pmremGenerator.fromEquirectangular(this.world.skyTexture);
+        this.renderer.setRenderTarget(null);
+        this.envRenderTarget = nextEnv;
+        this.scene.environment = nextEnv.texture;
+        if (prev) prev.dispose();
+      } catch {
+        this.renderer.setRenderTarget(null);
+      }
+    }
     this.scene.environmentIntensity = this.world.isNight ? 1.24 : 1.32;
     this.renderer.toneMappingExposure = this.world.isNight ? 1.2 : 1.06;
     if (this.bloomPass) {
@@ -368,7 +393,6 @@ export class RaceEngine {
     if (this.vignettePass) {
       this.vignettePass.uniforms.uDarkness.value = this.world.isNight ? 0.22 : 0.14;
     }
-    if (prev) prev.dispose();
 
     const profile = getWorldAssetProfile(this.currentEvent.id);
     const activeWorld = this.world;
@@ -831,15 +855,15 @@ export class RaceEngine {
 
   private afterDraw(cb: () => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    if (!gl || typeof gl.fenceSync !== 'function') {
+    if (!gl || gl.isContextLost() || typeof gl.fenceSync !== 'function') {
       this.frameId = window.setTimeout(cb, 80);
       return;
     }
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     const poll = () => {
-      if (this.disposed) {
-        if (sync) gl.deleteSync(sync);
+      if (this.disposed || gl.isContextLost()) {
+        if (sync && !gl.isContextLost()) gl.deleteSync(sync);
         return;
       }
       const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
@@ -856,7 +880,8 @@ export class RaceEngine {
   private tick(): void {
     if (this.disposed) return;
 
-    if (this.pageHidden) {
+    const gl = this.renderer.getContext();
+    if (this.pageHidden || !gl || gl.isContextLost()) {
       this.lastFrameMs = performance.now();
       this.scheduleNextFrame();
       return;
