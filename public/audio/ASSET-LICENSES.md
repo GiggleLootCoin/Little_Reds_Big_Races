@@ -1,39 +1,33 @@
-# Audio asset register — Little Red's Big Races
+# Audio assets and licence register — Little Red's Big Races
 
-This register is the source-of-truth for any recorded audio added to the game. Keep the original downloaded file, source URL, creator, licence and download date together. Do not hotlink third-party preview players or scrape protected media.
+All imported files below are free to use commercially under CC0 1.0. Copies are stored locally in this repository; the game does not hotlink the original hosts. Licence terms were checked against the upstream source repositories on 24 December 2026.
 
-## Approved candidates
+## Installed audio
 
-| Game use | Recording | Creator | Licence | Source |
-|---|---|---|---|---|
-| Snow running / footfalls | Fast Footsteps on Snow (MP3, 8 sec) | DRAGON-STUDIO | Pixabay Content License | https://pixabay.com/sound-effects/nature-fast-footsteps-on-snow-335509/ |
-| Finish atmosphere | Crowd Cheering (MP3, 46 sec) | VoiceBosch | Pixabay Content License | https://pixabay.com/sound-effects/people-crowd-cheering-198411/ |
-| Racing pass-by / circuit bed | Racing Lap Sounds (WAV, 24-bit / 48 kHz, 1:50) | mitchgardner1 via Freesound | CC0 1.0 | https://soundspool.com/sounds/racing-lap-sounds |
-| Engine rev loop candidates | Racing Car Engine Sound Loops | domasx2 | CC0 1.0 | https://opengameart.org/content/racing-car-engine-sound-loops |
+| Local file | Use | Original source / creator | Licence |
+|---|---|---|---|
+| `public/audio/engine/loop_0.wav` through `loop_5.wav` | Six RPM layers, crossfaded for a changing engine tone | domasx2, OpenGameArt “Racing Car Engine Sound Loops” | CC0 1.0 |
+| `public/audio/snow/footstep-snow.wav` | Snow-footstep texture for snow/ice worlds | Kenney, Jinglescript SFX collection | CC0 1.0 |
+| `public/audio/bells/bell_01.ogg` | Recorded bell accent | Lavender CC0 Sounds, 100-CC0-SFX collection | CC0 1.0 |
+| `public/audio/animals/animal-voice.wav` | Animal vocalisation accent for hoof/reindeer worlds | Lavender CC0 Sounds, beast_or_animal collection | CC0 1.0 |
+| `public/audio/crowd/applause.wav` | Finish celebration layer | receptron, Jinglescript SFX collection (Stable Audio 3 generated) | CC0 1.0 |
 
-## Required before shipping recorded files
+## Upstream sources
 
-1. Download each original file from its source page using the site's own download control.
-2. Confirm the licence shown on the actual asset page on the download date.
-3. Store approved audio in this folder using descriptive, lowercase filenames.
-4. Keep this register updated with exact filename, creator, licence, source URL and date acquired.
-5. Normalize loudness, trim silence, check loop points, and test on Android speakers and headphones.
-6. Do not include any asset marked CC-BY-NC, CC-BY-ND, or with unclear terms in the public game.
+- Racing engine loops: https://opengameart.org/content/racing-car-engine-sound-loops
+- Engine asset credit reference: https://github.com/yashimosh/border-run/blob/main/CREDITS.md
+- Sound collection and individual licence notes: https://github.com/Robj1925/free-sfx-library/blob/main/LICENSE-NOTES.md
+- Snow, bells, animal and applause files were copied from the CC0 collection above. Its licence notes identify the source pack and its CC0 terms.
 
-## Planned local filenames
+## Implementation
 
-- `engine-race-lap.wav`
-- `engine-idle-loop.ogg`
-- `engine-high-rev-loop.ogg`
-- `snow-fast-footsteps.mp3`
-- `stadium-crowd-cheer.mp3`
-- `sleigh-bells-close.ogg`
-- `ice-skate-slide.ogg`
-- `reindeer-hooves.ogg`
-- `horse-whinny.ogg`
+- Engine recordings are decoded locally and crossfaded between six RPM layers while an engine-profile race runs.
+- Snow, bell, animal and finish-applause recordings are loaded locally and played through the existing master gain, so the existing mute/volume control applies.
+- Procedural Web Audio effects remain as fallbacks if a recording fails to load.
+- No third-party audio service, subscription, API key or runtime hotlink is required.
 
-## Current implementation status
+## Important quality note
 
-The game currently contains its original Web Audio procedural sound engine and original synthesized music suite. The candidates above have been checked for their displayed licence/source information, but the binary recordings have **not** yet been downloaded into this repository. Do not describe them as installed until the actual files are committed and tested.
+The applause file in this bundle is an AI-generated CC0 effect, not a field recording of a real stadium. The animal file is catalogued as an animal vocalisation, but the source collection does not identify a species for that individual clip. These are not represented as species-specific or authentic stadium field recordings. Replacing them with individually identified field recordings remains a future sound-library improvement.
 
-Animal recordings and high-quality sleigh-bell recordings still require individually verified, commercially usable licences before inclusion.
+The music suite remains the project's existing generated music. The installed recordings above are sound effects, not a replacement soundtrack.
