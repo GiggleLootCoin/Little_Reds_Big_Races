@@ -363,7 +363,7 @@ export default function App() {
       setWinnerResult(null);
       setProgress(0);
       setRemainingSec(stateRef.current.durationSec);
-      const nextPhase = phaseRef.current === 'title' ? 'title' : 'ready';
+      // Choosing an event enters its playable race setup instead of leaving the title screen unchanged.\n      const nextPhase: RacePhase = 'ready';
       setPhase(nextPhase);
       const nextSlots = slotsRef.current;
       if (engineRef.current) {
