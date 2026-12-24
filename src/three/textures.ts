@@ -1406,32 +1406,34 @@ export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight
   ctx.fillRect(0, 0, 1024, 512);
 
   if (isNight) {
-    // Rich twinkling starfield with soft color tints
-    const starTints = ['255,250,235', '215,235,255', '255,232,188', '245,225,255'];
-    for (let i = 0; i < 420; i++) {
-      const x = seeded(i * 3) * 1024;
-      const y = seeded(i * 7) * 238;
-      const r = 0.6 + seeded(i * 5) * 1.9;
-      ctx.fillStyle = `rgba(${starTints[i % starTints.length]},${0.32 + seeded(i * 11) * 0.68})`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Deep, clean winter-night gradient: no starfield, bloom or atmospheric veil.
+    const night = ctx.createLinearGradient(0, 0, 0, 512);
+    night.addColorStop(0, topHex);
+    night.addColorStop(0.48, topHex);
+    night.addColorStop(0.76, horizonHex);
+    night.addColorStop(1, horizonHex);
+    ctx.fillStyle = night;
+    ctx.fillRect(0, 0, 1024, 512);
 
-    const mx = 680;
-    const my = 128;
-    ctx.fillStyle = '#fff8e2';
-    ctx.beginPath();
-    ctx.arc(mx, my, 20, 0, Math.PI * 2);
-    ctx.fill();
+    // A restrained architectural horizon glow keeps the skyline readable.
+    const horizonGlow = ctx.createLinearGradient(0, 330, 0, 512);
+    horizonGlow.addColorStop(0, 'rgba(255,210,150,0)');
+    horizonGlow.addColorStop(1, 'rgba(255,210,150,0.075)');
+    ctx.fillStyle = horizonGlow;
+    ctx.fillRect(0, 330, 1024, 182);
   } else {
+    // Crisp daylight disc with no diffuse halo.
     const sx = 640;
     const sy = 152;
     ctx.fillStyle = '#fffbe8';
     ctx.beginPath();
-    ctx.arc(sx, sy, 22, 0, Math.PI * 2);
+    ctx.arc(sx, sy, 19, 0, Math.PI * 2);
     ctx.fill();
-
+    ctx.strokeStyle = 'rgba(255,245,210,0.72)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 24, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   const tex = new THREE.CanvasTexture(canvas);
