@@ -338,7 +338,9 @@ export default function App() {
   );
 
   const handleSelectEvent = useCallback(
-    (ev: RaceEventDef) => {
+    (eventId: RaceThemeId) => {
+      const ev = RACE_EVENTS.find((event) => event.id === eventId);
+      if (!ev) return;
       raceAudio.unlock();
       raceAudio.playClick();
       raceAudio.stopAtmosphere();
