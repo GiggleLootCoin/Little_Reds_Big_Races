@@ -1296,7 +1296,8 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Main race controls */}\n                  <p className="mb-1 w-full text-center text-[11px] leading-relaxed text-slate-300">Choose a race world, manage racer names, set race length and soundtrack, then press Start Race. During a race you can pause, restart with a fresh draw, or reset to the starting line.</p>
+                  {/* Main race controls */}
+                  <p className="mb-1 w-full text-center text-[11px] leading-relaxed text-slate-300">Choose a race world, manage racer names, set race length and soundtrack, then press Start Race. During a race you can pause, restart with a fresh draw, or reset to the starting line.</p>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <button
