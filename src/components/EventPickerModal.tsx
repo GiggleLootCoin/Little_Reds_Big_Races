@@ -12,6 +12,7 @@ import imgElf from '../assets/images/event_elf_1798039880413.jpg';
 import imgGifts from '../assets/images/event_gifts_hd_1798127019690.jpg';
 import imgGingerbread from '../assets/images/event_gingerbread_hd_1798127018277.jpg';
 import imgMarket from '../assets/images/event_market_hd_1798127018389.jpg';
+import imgNutcracker from '../assets/images/event_nutcracker_royal_toyland.svg';
 import imgPenguin from '../assets/images/event_penguin_hd_1798125282950.jpg';
 import imgPolarBear from '../assets/images/event_polar_bear_1798125285104.jpg';
 import imgReindeer from '../assets/images/event_reindeer_1798039881367.jpg';
@@ -27,7 +28,7 @@ export const EVENT_ARTWORK: Record<RaceThemeId, string> = {
   penguin: imgPenguin, polarbear: imgPolarBear, snowman: imgSnowman, gingerbread: imgGingerbread, santa: imgSanta,
   sleigh: imgSleigh, caroler: imgCaroler, turkey: imgTurkey, gifts: imgGifts, candy: imgCandy,
   elf: imgElf, reindeer: imgReindeer, tree: imgTree, cake: imgCake, train: imgTrain,
-  market: imgMarket, unicorn: imgUnicorn, duck: imgDuck, donkey: imgDonkey, car: imgCar,
+  market: imgMarket, unicorn: imgUnicorn, duck: imgDuck, donkey: imgDonkey, car: imgCar, nutcracker: imgNutcracker,
 };
 
 interface EventPickerModalProps { open: boolean; onClose: () => void; selectedEventId: RaceThemeId; onSelectEvent: (id: RaceThemeId) => void; }
