@@ -1466,7 +1466,7 @@ export default function App() {
         open={eventsOpen}
         onClose={() => setEventsOpen(false)}
         selectedEventId={state.selectedEventId}
-        onSelectEvent={(id) => handleSelectEvent(id)}
+        onSelectEvent={(id) => { handleSelectEvent(id); setEventsOpen(false); }}
       />
 
       {/* Music & Live Preview Modal */}
