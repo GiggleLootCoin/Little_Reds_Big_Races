@@ -94,7 +94,7 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
           })}
           {visibleEvents.length === 0 && <div className="col-span-full rounded-xl border border-white/10 bg-white/5 p-8 text-center"><p className="font-display text-lg font-bold text-white">No matching race worlds</p><p className="mt-2 text-sm text-slate-400">Try another search or category.</p><button type="button" onClick={() => { setSearch(''); setCategory('All'); }} className="btn-gold mt-4 rounded-xl px-4 py-2 text-sm font-bold">Show all {RACE_EVENTS.length} events</button></div>}
         </div>
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0a0e16]/95 px-4 py-3 sm:px-7"><div className="text-xs text-slate-300 sm:text-sm">Showing <span className="font-mono-tabular font-bold text-[#ffe08a]">{visibleEvents.length}</span> of {RACE_EVENTS.length} worlds</div><button type="button" onClick={onClose} className="btn-obsidian min-h-[42px] rounded-xl px-5 text-xs font-bold sm:text-sm">Close</button></footer>
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0a0e16]/95 px-4 py-3 sm:px-7"><div className="text-xs text-slate-300 sm:text-sm">Showing <span className="font-mono-tabular font-bold text-[#ffe08a]">{visibleEvents.length}</span> of {RACE_EVENTS.length} worlds</div><button type="button" onClick={onClose} className="btn-obsidian min-h-[42px] rounded-xl px-5 text-xs font-bold sm:text-sm" title="Close the event picker and return to the race">Close Event Picker</button></footer>
       </section>
     </div>
   );
