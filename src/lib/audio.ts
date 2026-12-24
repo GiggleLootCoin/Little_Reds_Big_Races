@@ -414,7 +414,7 @@ class RaceAudioEngine {
       osc.start(now); osc.stop(now + duration + 0.02);
     };
     switch (profile) {
-      case 'ice': note(tick % 2 ? 1680 : 1320, 'sine', 0.3, 0.035, 760); break;
+      case 'ice': if (tick % 3 === 0) note(tick % 2 ? 440 : 392, 'sine', 0.22, 0.009, 330); break;
       case 'santa': case 'gift': note(tick % 2 ? 1046 : 784, 'triangle', 0.42, 0.055, 1568); this.playSleighBellBurst(now + 0.04, 0.035); break;
       case 'caroler': case 'market': note([523, 659, 784, 988][tick % 4], 'sine', 0.34, 0.04); break;
       case 'candy': note(tick % 2 ? 1568 : 1175, 'sine', 0.18, 0.035, 1900); break;
@@ -587,7 +587,7 @@ class RaceAudioEngine {
         osc.start(now);
         osc.stop(now + 0.1);
       }
-    }, 340);
+    }, 480);
   }
 
   public stopAtmosphere(): void {
