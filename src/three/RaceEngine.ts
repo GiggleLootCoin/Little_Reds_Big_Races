@@ -148,7 +148,7 @@ export class RaceEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.94;
+    this.renderer.toneMappingExposure = 0.96;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -173,7 +173,7 @@ export class RaceEngine {
       Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 
     this.scene = new THREE.Scene();
-    this.scene.environmentIntensity = 0.48;
+    this.scene.environmentIntensity = 0.62;
     if (!this.contextLost) {
       this.setupEnvironment();
     }
@@ -264,9 +264,9 @@ export class RaceEngine {
       const renderPass = new RenderPass(this.scene, this.camera);
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(safeW, safeH),
-        0.26,
-        0.42,
-        0.86
+        0.0,
+        0.12,
+        0.98
       );
       const outputPass = new OutputPass();
       composer.addPass(renderPass);
@@ -294,9 +294,9 @@ export class RaceEngine {
   private applyMoodPostSettings(event: RaceEventDef): void {
     const brightDay = ['snowman', 'duck', 'donkey', 'unicorn', 'cake', 'candy', 'turkey'].includes(event.id);
     const richNight = ['nutcracker', 'penguin', 'reindeer', 'car', 'market', 'caroler', 'santa', 'gifts', 'tree', 'train', 'elf'].includes(event.id);
-    this.renderer.toneMappingExposure = 0.78;
+    this.renderer.toneMappingExposure = 0.96;
     if (this.bloomPass) {
-      this.bloomPass.strength = 0; // disable bloom completely: no milky halo or washed-out scene
+      this.bloomPass.strength = 0; // keep crisp highlights: no bloom haze
       this.bloomPass.radius = 0.08;
       this.bloomPass.threshold = brightDay ? 0.99 : 0.93;
     }
