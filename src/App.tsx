@@ -1018,7 +1018,7 @@ export default function App() {
                     <button
                       key={ev.id}
                       type="button"
-                      onClick={() => handleSelectEvent(ev)}
+                      onClick={() => handleSelectEvent(ev.id)}
                       className={`group relative h-[74px] w-[140px] sm:h-[82px] sm:w-[158px] shrink-0 overflow-hidden rounded-xl border-2 text-left transition-all duration-200 hover:-translate-y-1 ${
                         active
                           ? 'border-[#ffe08a] shadow-[0_0_0_2px_rgba(255,224,138,0.45),0_12px_28px_rgba(0,0,0,0.78)]'
@@ -1466,10 +1466,7 @@ export default function App() {
         open={eventsOpen}
         onClose={() => setEventsOpen(false)}
         selectedEventId={state.selectedEventId}
-        onSelectEvent={(id) => {
-          const ev = EVENT_MAP[id];
-          if (ev) handleSelectEvent(ev);
-        }}
+        onSelectEvent={(id) => handleSelectEvent(id)}
       />
 
       {/* Music & Live Preview Modal */}
