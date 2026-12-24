@@ -13,7 +13,10 @@ function configureTexture(
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = Math.max(1, maxAnisotropy);
+  tex.anisotropy = Math.max(1, Math.min(maxAnisotropy, 12));
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
   tex.needsUpdate = true;
   return tex;
 }
@@ -1370,7 +1373,7 @@ export function createBannerTextTexture(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.max(1, maxAnisotropy);
+  tex.anisotropy = Math.max(1, Math.min(maxAnisotropy, 12));
   tex.needsUpdate = true;
   return tex;
 }
