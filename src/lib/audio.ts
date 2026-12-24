@@ -28,7 +28,14 @@ class RaceAudioEngine {
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.muted ? 0 : this.volume;
-      this.masterGain.connect(this.ctx.destination);
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -18;
+      limiter.knee.value = 16;
+      limiter.ratio.value = 3.5;
+      limiter.attack.value = 0.008;
+      limiter.release.value = 0.22;
+      this.masterGain.connect(limiter);
+      limiter.connect(this.ctx.destination);
       this.createNoiseBuffers();
     }
 
@@ -131,32 +138,6 @@ class RaceAudioEngine {
       osc.start(st);
       osc.stop(st + 0.06);
     }
-  }
-
-  private playPenguinChirp(now: number, pitch = 1, gainPeak = 0.095): void {
-    if (!this.ctx || !this.masterGain) return;
-    // Cheerful two-note Antarctic penguin call
-    const notes = [880 * pitch, 1180 * pitch];
-    notes.forEach((hz, idx) => {
-      const t = now + idx * 0.085;
-      const osc = this.ctx!.createOscillator();
-      const bp = this.ctx!.createBiquadFilter();
-      const g = this.ctx!.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(hz, t);
-      osc.frequency.exponentialRampToValueAtTime(hz * (idx === 0 ? 1.18 : 0.86), t + 0.09);
-      bp.type = 'bandpass';
-      bp.frequency.value = hz * 1.4;
-      bp.Q.value = 3.6;
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(gainPeak, t + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
-      osc.connect(bp);
-      bp.connect(g);
-      g.connect(this.masterGain!);
-      osc.start(t);
-      osc.stop(t + 0.11);
-    });
   }
 
   private playDonkeyBray(now: number, gainPeak = 0.08): void {
@@ -324,8 +305,7 @@ class RaceAudioEngine {
     } else if (profile === 'turkey') {
       this.playTurkeyGobble(now + 0.04, 0.11);
     } else if (profile === 'penguin') {
-      this.playPenguinChirp(now + 0.04, 1.05, 0.12);
-      this.playPenguinChirp(now + 0.2, 0.88, 0.09);
+
     } else if (profile === 'hoof') {
       this.playDonkeyBray(now + 0.04, 0.09);
     } else if (profile === 'engine') {
@@ -373,7 +353,6 @@ class RaceAudioEngine {
       osc.start(now); osc.stop(now + duration + 0.02);
     };
     switch (profile) {
-      case 'nutcracker': note([392,523,659,784][tick%4], 'triangle', 0.38, 0.05); if(tick%2===0) this.playSleighBellBurst(now+0.05,0.04); note(98,'sine',0.18,0.025,196); break;
       case 'ice': note(tick % 2 ? 1680 : 1320, 'sine', 0.3, 0.035, 760); break;
       case 'santa': case 'gift': note(tick % 2 ? 1046 : 784, 'triangle', 0.42, 0.055, 1568); this.playSleighBellBurst(now + 0.04, 0.035); break;
       case 'caroler': case 'market': note([523, 659, 784, 988][tick % 4], 'sine', 0.34, 0.04); break;
@@ -458,19 +437,16 @@ class RaceAudioEngine {
       } else if (profile === 'sleigh' || profile === 'bells') {
         if (tick % 2 === 0) this.playSleighBellBurst(now, 0.068);
       } else if (profile === 'penguin') {
-        if (tick % 5 === 1 || tick % 9 === 0) {
-          this.playPenguinChirp(now, 0.9 + Math.random() * 0.35, 0.08);
-        }
         if (tick % 2 === 0 && this.noiseBuffer) {
           // Crisp ice-skate / belly-slide swoosh
           const src = this.ctx.createBufferSource();
           src.buffer = this.noiseBuffer;
           const bp = this.ctx.createBiquadFilter();
           bp.type = 'bandpass';
-          bp.frequency.value = 2800 + Math.random() * 900;
-          bp.Q.value = 1.9;
+          bp.frequency.value = 1850 + Math.random() * 650;
+          bp.Q.value = 0.85;
           const g = this.ctx.createGain();
-          g.gain.setValueAtTime(0.025, now);
+          g.gain.setValueAtTime(0.038, now);
           g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
           src.connect(bp);
           bp.connect(g);
@@ -497,7 +473,7 @@ class RaceAudioEngine {
         this.playEngineRev(now, 0.065, 0.24);
       } else if (profile === 'turkey') {
         if (tick % 4 === 0) this.playTurkeyGobble(now, 0.08);
-      } else if (['ice','santa','caroler','market','gift','candy','workshop','reindeer','forest','steam','cupcake','unicorn','nutcracker'].includes(profile)) {
+      } else if (['ice','santa','caroler','market','gift','candy','workshop','reindeer','forest','steam','cupcake','unicorn'].includes(profile)) {
         this.playTrackAccent(profile, now, tick);
       } else if (profile === 'chime' || profile === 'sparkle') {
         const notes = [659.25, 783.99, 987.77, 1174.66, 1318.51];
