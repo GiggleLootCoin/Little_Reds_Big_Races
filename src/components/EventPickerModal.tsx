@@ -77,9 +77,9 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
         <div className="scroll-clean flex min-h-0 flex-1 flex-col items-stretch gap-4 overflow-x-hidden overflow-y-auto p-3 sm:grid sm:auto-rows-max sm:grid-cols-2 sm:content-start sm:gap-4 sm:p-5 lg:grid-cols-3">
           {visibleEvents.map((event: RaceEventDef) => {
             const active = event.id === selectedEventId;
-            return <button key={event.id} type="button" onClick={() => { onSelectEvent(event.id); onClose(); }} aria-pressed={active} className={`group flex h-auto min-h-[250px] w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border text-left transition-all sm:min-h-[280px] sm:rounded-2xl ${active ? 'border-[#ffe08a] bg-[#202434] shadow-[0_0_0_2px_rgba(255,224,138,0.35),0_12px_28px_rgba(0,0,0,0.5)]' : 'border-white/16 bg-[#171c28] hover:border-[#ffe08a]/65 hover:bg-[#1d2333]'}`}>
-              <div className="relative h-[150px] w-full shrink-0 overflow-hidden bg-[#0d111a] sm:h-auto sm:aspect-[16/9]">
-                <img src={EVENT_ARTWORK[event.id]} alt={`${event.name} artwork`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            return <button key={event.id} type="button" onClick={() => { onSelectEvent(event.id); onClose(); }} aria-pressed={active} className={`event-card-frame group flex h-auto min-h-[250px] w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border text-left transition-all sm:min-h-[280px] sm:rounded-2xl ${active ? 'border-[#ffe08a] bg-[#202434] shadow-[0_0_0_2px_rgba(255,224,138,0.35),0_12px_28px_rgba(0,0,0,0.5)]' : 'border-white/16 bg-[#171c28] hover:border-[#ffe08a]/65 hover:bg-[#1d2333]'}`}>
+              <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-[#0d111a]">
+                <img src={EVENT_ARTWORK[event.id]} alt={`${event.name} artwork`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.035]" />
                 {active && <span className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-md border border-[#ffe08a]/80 bg-[#121620]/95 px-2 py-1 text-[10px] font-bold text-[#ffe08a] sm:right-3 sm:top-3 sm:text-xs"><Check className="h-3 w-3" /> Active</span>}
               </div>
               <div className="flex min-h-[100px] min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:p-4">
