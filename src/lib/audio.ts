@@ -588,23 +588,34 @@ class RaceAudioEngine {
       this.playSleighBellBurst(now + 0.32, 0.12);
     }
 
-    // Rich stadium applause & cheering roar
-    if (this.pinkNoiseBuffer) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.pinkNoiseBuffer;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1280;
-      bp.Q.value = 0.65;
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.001, now + 0.08);
-      gain.gain.linearRampToValueAtTime(0.32, now + 0.32);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
-      src.connect(bp);
-      bp.connect(gain);
-      gain.connect(this.masterGain);
-      src.start(now + 0.05);
-      src.stop(now + 1.9);
+    // Layered applause-like transients: short filtered claps with irregular timing and stereo spread.
+    if (this.noiseBuffer) {
+      for (let i = 0; i < 26; i++) {
+        const at = now + 0.08 + i * 0.052 + Math.random() * 0.16;
+        const src = ctx.createBufferSource();
+        const band = ctx.createBiquadFilter();
+        const high = ctx.createBiquadFilter();
+        const envelope = ctx.createGain();
+        const pan = ctx.createStereoPanner();
+        src.buffer = this.noiseBuffer;
+        band.type = 'bandpass';
+        band.frequency.value = 1050 + Math.random() * 1500;
+        band.Q.value = 0.85 + Math.random() * 0.65;
+        high.type = 'highpass';
+        high.frequency.value = 520;
+        pan.pan.value = Math.random() * 1.7 - 0.85;
+        const peak = 0.025 + Math.random() * 0.026;
+        envelope.gain.setValueAtTime(0.0001, at);
+        envelope.gain.linearRampToValueAtTime(peak, at + 0.006);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, at + 0.075 + Math.random() * 0.035);
+        src.connect(band);
+        band.connect(high);
+        high.connect(envelope);
+        envelope.connect(pan);
+        pan.connect(this.masterGain);
+        src.start(at);
+        src.stop(at + 0.12);
+      }
     }
   }
 }
