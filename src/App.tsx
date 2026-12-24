@@ -20,6 +20,7 @@ import {
   Volume2,
   VolumeX,
   Youtube,
+  Play,
 } from 'lucide-react';
 import { BrandMark } from './components/BrandMark';
 import { EVENT_ARTWORK, EventPickerModal } from './components/EventPickerModal';
@@ -888,7 +889,10 @@ export default function App() {
                 aria-label="Support the Developer and Creator on YouTube — visit LittleRedBigSmile"
                 className="inline-flex min-h-[52px] w-full self-start lg:self-end items-center justify-center gap-3 rounded-xl border border-[#ff4b4b]/70 bg-gradient-to-r from-[#21131a] via-[#17131b] to-[#21131a] px-4 py-3 text-center text-xs sm:text-sm font-bold leading-snug text-[#fff0d2] shadow-[0_8px_24px_rgba(0,0,0,0.6)] transition-all hover:-translate-y-0.5 hover:border-[#ff7777] hover:from-[#35151c] hover:to-[#2a1720]"
               >
-                <Youtube className="h-7 w-7 shrink-0 fill-[#ff3038] text-[#ff3038]" aria-hidden="true" />
+                <span className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center">
+                  <Youtube className="h-8 w-8 fill-[#ff3038] text-[#ff3038]" aria-hidden="true" />
+                  <Play className="absolute left-[11px] top-[11px] h-[10px] w-[10px] fill-white text-white" aria-hidden="true" />
+                </span>
                 <span className="flex flex-col items-center">
                   <span>Support the Developer / Creator</span>
                   <span className="text-[11px] font-semibold text-[#ffe0a0]">Visit YouTube · Hear Her Original Music</span>
