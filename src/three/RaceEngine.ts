@@ -179,9 +179,9 @@ export class RaceEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.1;
     // Cap supersampling for Android thermals while retaining a crisp image.
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.65));
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.8));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = true;
@@ -201,7 +201,7 @@ export class RaceEngine {
     this.pmremGenerator.compileEquirectangularShader();
     this.envRenderTarget = this.pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRenderTarget.texture;
-    this.scene.environmentIntensity = 1.0;
+    this.scene.environmentIntensity = 1.12;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 650);
     this.camera.position.set(-14, 9.5, 16);
@@ -321,7 +321,7 @@ export class RaceEngine {
     this.envRenderTarget = this.pmremGenerator.fromEquirectangular(this.world.skyTexture);
     this.scene.environment = this.envRenderTarget.texture;
     this.scene.environmentIntensity = this.world.isNight ? 1.08 : 1.12;
-    this.renderer.toneMappingExposure = this.world.isNight ? 1.04 : 1.02;
+    this.renderer.toneMappingExposure = this.world.isNight ? 1.08 : 1.1;
     if (this.bloomPass) {
       this.bloomPass.strength = this.world.isNight ? 0.28 : 0.16;
     }
