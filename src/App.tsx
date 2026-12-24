@@ -98,6 +98,8 @@ export default function App() {
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
   const [loadingExiting, setLoadingExiting] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
+  const [engineReady, setEngineReady] = useState(false);
+  const [engineError, setEngineError] = useState(false);
   const [christmasMusicOn, setChristmasMusicOn] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<MusicTrackInfo>(() => christmasMusic.getCurrentTrack());
   const [phase, setPhase] = useState<RacePhase>('title');
@@ -142,42 +144,40 @@ export default function App() {
   }, []);
 
   const dismissOpeningScreen = useCallback(() => {
-    setLoadingExiting(true);
-    window.setTimeout(() => {
-      setShowOpeningScreen(false);
-    }, 440);
-  }, []);
-
-  // Buttery-smooth 60fps requestAnimationFrame loading progression with eased velocity and crossfade reveal
+    se// Real readiness-driven loading: never reveal the game before its 3D engine exists.
   useEffect(() => {
     if (!showOpeningScreen) return;
-    setLoadingProgress(0);
     setLoadingExiting(false);
-    const totalMs = 2250;
-    const startedAt = performance.now();
     let rafId = 0;
     let finishTimer = 0;
+    let warningTimer = 0;
 
+    if (engineReady || engineError) {
+      setLoadingProgress(100);
+      finishTimer = window.setTimeout(() => dismissOpeningScreen(), engineError ? 350 : 250);
+      return () => window.clearTimeout(finishTimer);
+    }
+
+    setLoadingProgress(0);
+    const startedAt = performance.now();
     const step = (now: number) => {
-      const linear = Math.min(1, (now - startedAt) / totalMs);
+      const linear = Math.min(1, (now - startedAt) / 4500);
       const eased = 1 - Math.pow(1 - linear, 2.2);
-      const pct = Math.min(100, Math.round(eased * 100));
-      setLoadingProgress(pct);
-      if (linear < 1) {
-        rafId = requestAnimationFrame(step);
-      } else {
-        setLoadingProgress(100);
-        finishTimer = window.setTimeout(() => dismissOpeningScreen(), 220);
-      }
+      // Progress is capped until the actual renderer signals ready.
+      setLoadingProgress(Math.min(92, Math.round(eased * 92)));
+      if (linear < 1) rafId = requestAnimationFrame(step);
     };
     rafId = requestAnimationFrame(step);
-    const safetyTimer = window.setTimeout(() => {
-      setLoadingProgress(100);
-      dismissOpeningScreen();
-    }, 3000);
+    warningTimer = window.setTimeout(() => {
+      flashNotice('Graphics are taking longer to start. Keep this page open while the device finishes loading.');
+    }, 20000);
     return () => {
       cancelAnimationFrame(rafId);
-      window.clearTimeout(finishTimer);
+      window.clearTimeout(warningTimer);
+    };
+  }, [showOpeningScreen, engineReady, engineError, dismissOpeningScreen, flashNotice]);
+
+  (finishTimer);
       window.clearTimeout(safetyTimer);
     };
   }, [showOpeningScreen, dismissOpeningScreen]);
@@ -286,7 +286,9 @@ export default function App() {
         engine.attachLabelsLayer(labelsMountRef.current);
       }
       engineRef.current = engine;
+      setEngineReady(true);
     } catch (err) {
+      setEngineError(true);
       console.error('3D engine failed to start:', err);
       flashNotice('3D graphics could not start on this device. Try reloading or closing extra tabs.');
     }
@@ -658,7 +660,7 @@ export default function App() {
           ? 'Tuning holiday & everyday orchestras…'
           : loadingProgress < 96
             ? `Preparing all ${RACE_EVENTS.length} 3D race worlds…`
-            : 'Opening the starting gate!';
+            : 'Waiting for your device graphics to finish…';
 
   const handleToggleMusic = useCallback(() => {
     raceAudio.unlock();
