@@ -963,29 +963,39 @@ export default function App() {
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                  <style>{`
+                    .home-action { position:relative; overflow:hidden; isolation:isolate; border:1px solid rgba(245,210,122,.3); border-radius:16px; letter-spacing:.035em; box-shadow:0 8px 20px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.08); transition:transform .18s ease,box-shadow .18s ease,filter .18s ease; }
+                    .home-action::before { content:"";position:absolute;inset:0;z-index:-1;opacity:.8;background:linear-gradient(115deg,transparent 15%,rgba(255,255,255,.13) 45%,transparent 70%); }
+                    .home-action:hover { transform:translateY(-2px);filter:brightness(1.12);box-shadow:0 13px 26px rgba(0,0,0,.5),0 0 0 1px rgba(245,210,122,.18); }
+                    .home-action:active { transform:translateY(1px) scale(.985); }
+                    .home-action:focus-visible { outline:3px solid #ffe08a;outline-offset:3px; }
+                    .home-action-label { display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;line-height:1.1; }
+                    .home-action-label strong { font-size:clamp(12px,3vw,14px);font-weight:900; }
+                    .home-action-label small { font-size:10px;font-weight:600;opacity:.76;letter-spacing:.01em; }
+                  `}</style>
                   <button
                     type="button"
                     onClick={handleEnterReady}
-                    className="btn-championship flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold text-[#fffaf0] sm:min-h-[54px] sm:w-auto sm:px-7 sm:text-base"
+                    className="home-action btn-championship flex min-h-[58px] w-full items-center justify-center gap-3 px-4 text-[#fffaf0] sm:min-h-[62px] sm:w-auto sm:px-7"
                   >
-                    <Flag className="h-5 w-5" />
-                    Open Starting Gate
+                    <Flag className="h-5 w-5 shrink-0" />
+                    <span className="home-action-label"><strong>Open Starting Gate</strong><small>View racers &amp; start your race</small></span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNamesOpen(true)}
-                    className="btn-obsidian flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold text-[#faf6ee] sm:min-h-[54px] sm:w-auto sm:px-5 sm:text-sm"
+                    className="home-action btn-obsidian flex min-h-[58px] w-full items-center justify-center gap-3 px-4 text-[#faf6ee] sm:min-h-[62px] sm:w-auto sm:px-5"
                   >
-                    <Users className="h-4 w-4 text-[#ffe08a]" />
-                    Names ({state.activeNames.length})
+                    <Users className="h-5 w-5 shrink-0 text-[#ffe08a]" />
+                    <span className="home-action-label"><strong>Racer Names ({state.activeNames.length})</strong><small>Edit your race participants</small></span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setEventsOpen(true)}
-                    className="btn-gold flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold whitespace-nowrap sm:min-h-[54px] sm:w-auto"
+                    className="home-action btn-gold flex min-h-[58px] w-full items-center justify-center gap-3 px-5 text-sm font-extrabold sm:min-h-[62px] sm:w-auto"
                   >
-                    <Sparkles className="h-4 w-4" />
-                    All {RACE_EVENTS.length} Events
+                    <Sparkles className="h-5 w-5 shrink-0" />
+                    <span className="home-action-label"><strong>Choose Your Arena</strong><small>Browse all {RACE_EVENTS.length} racing worlds</small></span>
                   </button>
                 </div>
               </div>
