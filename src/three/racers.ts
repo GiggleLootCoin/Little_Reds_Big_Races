@@ -2923,6 +2923,60 @@ function refineRacerGeometry(geometry: THREE.BufferGeometry, laneCount: number):
   return geometry;
 }
 
+function buildNutcracker(primary: string, secondary: string, bib: number): RigParts {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const jacket = makeMat('#bd1830', 0.3, 0.18);
+  const deepRed = makeMat('#761326', 0.42, 0.12);
+  const gold = makeMat('#f4c34f', 0.2, 0.86);
+  const goldDark = makeMat('#9c681d', 0.32, 0.78);
+  const skin = makeMat('#f1c18e', 0.72, 0.02);
+  const white = makeMat('#fff1d5', 0.82, 0);
+  const black = makeMat('#171923', 0.28, 0.24);
+  const blue = makeMat(primary, 0.28, 0.18);
+  const trim = makeMat(secondary, 0.22, 0.72);
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, pos: [number,number,number], scale?: [number,number,number]) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(...pos); if(scale) m.scale.set(...scale);
+    m.castShadow = true; m.receiveShadow = true; body.add(m); return m;
+  };
+  // Tailored military coat, broad shoulders and polished gold details.
+  add(new THREE.CylinderGeometry(0.42,0.34,0.92,16), jacket, [0,0.94,0], [1,1,0.72]);
+  add(new THREE.SphereGeometry(0.46,16,12), jacket, [0,1.35,0], [1.12,0.48,0.78]);
+  add(new THREE.BoxGeometry(0.12,0.84,0.04), gold, [0,0.97,0.305]);
+  for(let y=0.72;y<1.38;y+=0.2) add(new THREE.SphereGeometry(0.055,10,8),gold,[0,y,0.34]);
+  // Head, carved moustache, square jaw and tall bearskin-style hat.
+  add(new THREE.SphereGeometry(0.39,18,14), skin, [0,1.92,0], [0.9,1.04,0.82]);
+  add(new THREE.BoxGeometry(0.42,0.12,0.12), white, [0,1.63,0.29]);
+  add(new THREE.SphereGeometry(0.17,12,8), white, [-0.14,1.79,0.34], [1.25,0.52,0.55]);
+  add(new THREE.SphereGeometry(0.17,12,8), white, [0.14,1.79,0.34], [1.25,0.52,0.55]);
+  add(new THREE.SphereGeometry(0.052,10,8), black, [-0.14,1.99,0.335]);
+  add(new THREE.SphereGeometry(0.052,10,8), black, [0.14,1.99,0.335]);
+  add(new THREE.BoxGeometry(0.13,0.09,0.09), skin, [0,1.88,0.36]);
+  add(new THREE.CylinderGeometry(0.34,0.39,0.13,16), gold, [0,2.27,0]);
+  add(new THREE.CylinderGeometry(0.27,0.32,0.58,16), jacket, [0,2.58,0]);
+  add(new THREE.CylinderGeometry(0.31,0.31,0.09,16), gold, [0,2.88,0]);
+  add(new THREE.SphereGeometry(0.1,12,8), gold, [0,2.98,0]);
+  // Gold epaulettes, cuffs, arms, white gloves and black boots.
+  for(const side of [-1,1]){
+    add(new THREE.SphereGeometry(0.19,12,8),gold,[side*0.46,1.38,0]);
+    const arm=add(new THREE.CapsuleGeometry(0.12,0.48,4,8),jacket,[side*0.52,1.02,0.02]);
+    arm.rotation.z=side*-0.22;
+    add(new THREE.SphereGeometry(0.13,12,8),gold,[side*0.59,0.75,0.08]);
+    add(new THREE.SphereGeometry(0.14,12,8),white,[side*0.61,0.65,0.1]);
+    add(new THREE.CylinderGeometry(0.15,0.17,0.42,12),black,[side*0.2,0.23,0]);
+    add(new THREE.BoxGeometry(0.32,0.16,0.48),black,[side*0.2,0.08,0.08]);
+    add(new THREE.SphereGeometry(0.07,10,8),gold,[side*0.2,0.24,0.16]);
+  }
+  // A small royal baton/sabre in the right hand.
+  const baton=add(new THREE.CylinderGeometry(0.035,0.035,0.78,10),gold,[0.78,1.04,0.08]);
+  baton.rotation.z=-0.28;
+  add(new THREE.SphereGeometry(0.09,10,8),gold,[0.89,1.42,0.08]);
+  add(new THREE.BoxGeometry(0.34,0.07,0.1),goldDark,[0.78,0.72,0.08]);
+  add(new THREE.BoxGeometry(0.34,0.12,0.08),blue,[0,0.52,0.3]);
+  return { root, body, labelAnchorY: 3.12 };
+}
+
 export function createRacerRig(
   theme: RaceThemeId,
   primary: string,
@@ -2934,6 +2988,9 @@ export function createRacerRig(
   const bibNum = index + 1;
   let parts: RigParts;
   switch (theme) {
+    case 'nutcracker':
+      parts = buildNutcracker(primary, secondary, bibNum);
+      break;
     case 'polarbear':
       parts = buildPolarBear(primary, secondary, bibNum);
       break;
