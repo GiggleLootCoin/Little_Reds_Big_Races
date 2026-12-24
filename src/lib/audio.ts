@@ -424,7 +424,7 @@ class RaceAudioEngine {
 
     } else if (profile === 'hoof') {
       this.playRecorded('animal', 0.48);
-      this.playDonkeyBray(now + 0.04, 0.045);
+      // Use the installed animal recording; avoid layering an obviously synthetic bray.
     } else if (profile === 'engine') {
       this.playEngineRev(now, 0.16, 0.55);
     } else if (profile === 'sleigh' || profile === 'bells') {
@@ -516,7 +516,7 @@ class RaceAudioEngine {
 
       if (profile === 'engine') {
         this.updateRecordedEngine(tick);
-        if (tick % 7 === 0) this.playEngineRev(now, 0.025, 0.28);
+        // Keep the engine bed recording-led; no synthetic oscillator rev layered over it.
       } else if (profile === 'penguin' || profile === 'ice') {
         if (tick % 3 === 0) this.playRecorded('snow', 0.28, 0.92 + Math.random() * 0.18);
       } else if (profile === 'hoof' || profile === 'reindeer' || profile === 'forest') {
