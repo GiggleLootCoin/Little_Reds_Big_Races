@@ -17,8 +17,7 @@ export type RaceThemeId =
   | 'market'
   | 'unicorn'
   | 'duck'
-  | 'car'
-  | 'nutcracker';
+  | 'car';
 
 export type RacePhase =
   | 'title'
@@ -60,7 +59,7 @@ export interface RaceEventDef {
   cardGradient: string;
   isFeatured?: boolean;
   startCallout: string;
-  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin' | 'ice' | 'santa' | 'caroler' | 'market' | 'gift' | 'candy' | 'workshop' | 'reindeer' | 'forest' | 'steam' | 'cupcake' | 'unicorn' | 'nutcracker';
+  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin' | 'ice' | 'santa' | 'caroler' | 'market' | 'gift' | 'candy' | 'workshop' | 'reindeer' | 'forest' | 'steam' | 'cupcake' | 'unicorn';
 }
 
 export interface SavedNameList {
