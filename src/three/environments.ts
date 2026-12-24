@@ -1410,8 +1410,8 @@ function addLanternRow(
   const haloMat = new THREE.MeshBasicMaterial({
     color: glowHex,
     transparent: true,
-    opacity: 0.18,
-    depthWrite: false,
+    opacity: 0,
+    depthWrite: false, // remove diffuse lamp haze; keep the lamp itself crisp
   });
   const wreathMat = new THREE.MeshStandardMaterial({ color: '#1f7a44', roughness: 0.8 });
   const wreathGeo = new THREE.TorusGeometry(0.28, 0.08, 6, 12);
@@ -2769,7 +2769,7 @@ function addThemeProps(
       const mastMat = new THREE.MeshStandardMaterial({ color: '#39404d', roughness: 0.36, metalness: 0.88 });
       const headMat = new THREE.MeshStandardMaterial({ color: '#fff6de', emissive: new THREE.Color('#ffefc2'), emissiveIntensity: 1.9 });
       const flareGeo = new THREE.SphereGeometry(2.0, 10, 8);
-      const flareMat = new THREE.MeshBasicMaterial({ color: '#ffefc2', transparent: true, opacity: 0.14, depthWrite: false });
+      const flareMat = new THREE.MeshBasicMaterial({ color: '#ffefc2', transparent: true, opacity: 0, depthWrite: false });
       disposables.push(kerbTex, kerbMat, standMat, ledMat, mastMat, headMat, flareGeo, flareMat);
       anim.flickerMats.push({ mat: ledMat, base: 1.5, amp: 0.32, phase: 0, speed: 4.5 });
 
