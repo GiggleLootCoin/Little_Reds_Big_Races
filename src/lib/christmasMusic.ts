@@ -874,8 +874,14 @@ class ChristmasMusicEngine {
       this.onTrackChange?.(this.getCurrentTrack());
     };
 
+    // Mobile browsers may suspend Web Audio after tab switches or screen lock.
+    // Resume from the initiating tap and launch only when the context is running.
     if (ctx.state === 'suspended') {
-      ctx.resume().then(launch).catch(launch);
+      void ctx.resume().then(() => {
+        if (ctx.state === 'running') launch();
+      }).catch(() => {
+        this.playing = false;
+      });
     } else {
       launch();
     }
