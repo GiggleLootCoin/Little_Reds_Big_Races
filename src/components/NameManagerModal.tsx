@@ -145,7 +145,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
             <h2 className="mt-1 font-display text-2xl sm:text-3xl font-black tracking-[-0.02em] text-[#fffaf2]">
               Racer Roster
             </h2>
-            <p className="mt-1.5 text-sm text-slate-300 font-mono-tabular">
+            <p className="mt-1.5 text-sm text-slate-300">Add, edit, remove, paste, shuffle, or save racer names. Your roster is saved on this device.</p>\n            <p className="mt-1.5 text-sm text-slate-300 font-mono-tabular">
               {names.length} saved · {effectiveRacers} racing on track right now
             </p>
           </div>
