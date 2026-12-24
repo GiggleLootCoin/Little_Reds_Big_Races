@@ -2205,8 +2205,8 @@ export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight
   ctx.scale(2, 2);
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
   grad.addColorStop(0, topHex);
-  grad.addColorStop(0.32, topHex);
-  grad.addColorStop(0.49, horizonHex);
+  grad.addColorStop(0.46, topHex);
+  grad.addColorStop(0.50, horizonHex);
   grad.addColorStop(1, horizonHex);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 512);
