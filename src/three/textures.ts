@@ -1626,6 +1626,7 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
   ctx.scale(2, 2);
 
   const palette: Record<RaceThemeId, [string, string, string]> = {
+    nutcracker: ['#a62b45', '#5b1d32', '#f2cb72'],
     polarbear: ['#d4f0ff', '#7ac7f0', '#ffffff'],
     penguin: ['#b8ecff', '#62c4f5', '#ffffff'],
     snowman: ['#d8f1ff', '#9bd2f8', '#ffffff'],
