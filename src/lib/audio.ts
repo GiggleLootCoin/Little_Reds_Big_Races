@@ -17,6 +17,8 @@ class RaceAudioEngine {
   private pulseInterval = 0;
   private bedSource: AudioBufferSourceNode | null = null;
   private bedGain: GainNode | null = null;
+  private reverb: ConvolverNode | null = null;
+  private reverbSend: GainNode | null = null;
 
   private ensureContext(ignoreMute = false): AudioContext | null {
     if (this.muted && !ignoreMute) return null;
@@ -36,6 +38,24 @@ class RaceAudioEngine {
       limiter.release.value = 0.22;
       this.masterGain.connect(limiter);
       limiter.connect(this.ctx.destination);
+
+      // Short, warm room reverb on a quiet parallel send adds depth without washing out transients.
+      this.reverb = this.ctx.createConvolver();
+      this.reverbSend = this.ctx.createGain();
+      const impulseLength = Math.floor(this.ctx.sampleRate * 0.72);
+      const impulse = this.ctx.createBuffer(2, impulseLength, this.ctx.sampleRate);
+      for (let channel = 0; channel < 2; channel++) {
+        const data = impulse.getChannelData(channel);
+        for (let i = 0; i < impulseLength; i++) {
+          const decay = Math.pow(1 - i / impulseLength, 3.4);
+          data[i] = (Math.random() * 2 - 1) * decay * 0.16;
+        }
+      }
+      this.reverb.buffer = impulse;
+      this.reverbSend.gain.value = 0.075;
+      this.masterGain.connect(this.reverb);
+      this.reverb.connect(this.reverbSend);
+      this.reverbSend.connect(limiter);
       this.createNoiseBuffers();
     }
 
@@ -168,65 +188,72 @@ class RaceAudioEngine {
 
   private playEngineRev(now: number, gainPeak = 0.11, duration = 0.45): void {
     if (!this.ctx || !this.masterGain) return;
-    for (const det of [-8, 0, 7]) {
-      const osc = this.ctx.createOscillator();
-      const lp = this.ctx.createBiquadFilter();
-      const g = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(92, now);
-      osc.frequency.exponentialRampToValueAtTime(235, now + duration * 0.6);
-      osc.frequency.exponentialRampToValueAtTime(140, now + duration);
-      osc.detune.value = det;
-
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(420, now);
-      lp.frequency.exponentialRampToValueAtTime(1450, now + duration * 0.5);
-
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(gainPeak / 3, now + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-      osc.connect(lp);
-      lp.connect(g);
-      g.connect(this.masterGain);
+    // Layered low combustion pulse, harmonics and a rising intake whine.
+    const layers: Array<{ type: OscillatorType; start: number; end: number; level: number; cutoff: number; detune: number }> = [
+      { type: 'sawtooth', start: 76, end: 188, level: 0.42, cutoff: 1250, detune: -5 },
+      { type: 'sawtooth', start: 82, end: 204, level: 0.34, cutoff: 1550, detune: 5 },
+      { type: 'triangle', start: 38, end: 94, level: 0.52, cutoff: 260, detune: 0 },
+      { type: 'triangle', start: 152, end: 376, level: 0.12, cutoff: 2600, detune: 0 },
+    ];
+    layers.forEach((layer, index) => {
+      const osc = this.ctx!.createOscillator();
+      const filter = this.ctx!.createBiquadFilter();
+      const amp = this.ctx!.createGain();
+      osc.type = layer.type;
+      osc.detune.value = layer.detune;
+      osc.frequency.setValueAtTime(layer.start, now);
+      osc.frequency.exponentialRampToValueAtTime(layer.end, now + duration * 0.62);
+      osc.frequency.exponentialRampToValueAtTime(layer.start * 1.28, now + duration);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(layer.cutoff * 0.42, now);
+      filter.frequency.exponentialRampToValueAtTime(layer.cutoff, now + duration * 0.5);
+      filter.Q.value = index < 2 ? 1.15 : 0.55;
+      amp.gain.setValueAtTime(0.0001, now);
+      amp.gain.linearRampToValueAtTime(gainPeak * layer.level, now + 0.055);
+      amp.gain.setValueAtTime(gainPeak * layer.level * 0.78, now + duration * 0.58);
+      amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(filter);
+      filter.connect(amp);
+      amp.connect(this.masterGain!);
       osc.start(now);
-      osc.stop(now + duration + 0.05);
-    }
+      osc.stop(now + duration + 0.025);
+    });
   }
 
   private playSleighBellBurst(now: number, gainPeak = 0.11): void {
     if (!this.ctx || !this.masterGain) return;
-    const bellFreqs = [2349, 2637, 3136, 3520, 4186];
-    bellFreqs.forEach((hz, i) => {
-      const t = now + i * 0.014;
-      const osc = this.ctx!.createOscillator();
-      const g = this.ctx!.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(hz, t);
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(gainPeak * 0.35, t + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-      osc.connect(g);
-      g.connect(this.masterGain!);
-      osc.start(t);
-      osc.stop(t + 0.26);
+    // Small inharmonic partial stacks emulate struck metal bells, with varied timing and stereo placement.
+    const notes = [1568, 1976, 2349, 2637, 3136];
+    notes.forEach((hz, i) => {
+      const at = now + i * 0.026 + Math.random() * 0.012;
+      const pan = this.ctx!.createStereoPanner();
+      pan.pan.value = (i - 2) * 0.24;
+      const body = this.ctx!.createGain();
+      const shimmer = this.ctx!.createGain();
+      const fundamental = this.ctx!.createOscillator();
+      const upper = this.ctx!.createOscillator();
+      const high = this.ctx!.createOscillator();
+      fundamental.type = 'sine';
+      upper.type = 'sine';
+      high.type = 'sine';
+      fundamental.frequency.setValueAtTime(hz, at);
+      upper.frequency.setValueAtTime(hz * 2.71, at);
+      high.frequency.setValueAtTime(hz * 5.43, at);
+      body.gain.setValueAtTime(0.0001, at);
+      body.gain.linearRampToValueAtTime(gainPeak * (0.26 + Math.random() * 0.12), at + 0.004);
+      body.gain.exponentialRampToValueAtTime(0.0001, at + 0.58);
+      shimmer.gain.setValueAtTime(0.0001, at);
+      shimmer.gain.linearRampToValueAtTime(gainPeak * 0.075, at + 0.002);
+      shimmer.gain.exponentialRampToValueAtTime(0.0001, at + 0.31);
+      fundamental.connect(body);
+      upper.connect(body);
+      high.connect(shimmer);
+      body.connect(pan);
+      shimmer.connect(pan);
+      pan.connect(this.masterGain!);
+      fundamental.start(at); upper.start(at); high.start(at);
+      fundamental.stop(at + 0.61); upper.stop(at + 0.59); high.stop(at + 0.33);
     });
-    if (this.noiseBuffer) {
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 6800;
-      bp.Q.value = 2.6;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(gainPeak * 0.55, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-      src.connect(bp);
-      bp.connect(g);
-      g.connect(this.masterGain);
-      src.start(now);
-      src.stop(now + 0.2);
-    }
   }
 
   public playClick(): void {
@@ -479,7 +506,7 @@ class RaceAudioEngine {
         osc.start(now);
         osc.stop(now + 0.1);
       }
-    }, 520);
+    }, 760);
   }
 
   public stopAtmosphere(): void {
