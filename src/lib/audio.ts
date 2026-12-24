@@ -314,24 +314,28 @@ class RaceAudioEngine {
       this.playSleighBellBurst(now, 0.13);
     }
 
-    // Crowd cheer burst
-    if (this.pinkNoiseBuffer) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.pinkNoiseBuffer;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = profile === 'splash' ? 1400 : 1050;
-      filter.Q.value = 0.75;
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.26, now + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.masterGain);
-      src.start(now);
-      src.stop(now + 1.0);
-    }
+    // Clean launch sparkle: a short, pitched three-note flourish instead of broadband noise.
+    [1, 1.25, 1.5].forEach((ratio, index) => {
+      const bell = ctx.createOscillator();
+      const partial = ctx.createOscillator();
+      const envelope = ctx.createGain();
+      const shimmer = ctx.createGain();
+      const at = now + index * 0.075;
+      bell.type = 'sine';
+      partial.type = 'triangle';
+      bell.frequency.setValueAtTime(660 * ratio, at);
+      partial.frequency.setValueAtTime(1320 * ratio, at);
+      envelope.gain.setValueAtTime(0.0001, at);
+      envelope.gain.linearRampToValueAtTime(0.075 - index * 0.012, at + 0.012);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, at + 0.62);
+      shimmer.gain.setValueAtTime(0.0001, at);
+      shimmer.gain.linearRampToValueAtTime(0.018, at + 0.008);
+      shimmer.gain.exponentialRampToValueAtTime(0.0001, at + 0.38);
+      bell.connect(envelope); envelope.connect(this.masterGain!);
+      partial.connect(shimmer); shimmer.connect(this.masterGain!);
+      bell.start(at); partial.start(at);
+      bell.stop(at + 0.65); partial.stop(at + 0.4);
+    });
   }
 
   private playTrackAccent(profile: RaceEventDef['soundProfile'], now: number, tick: number): void {
@@ -379,37 +383,7 @@ class RaceAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
 
-    // 1. Continuous soft ambient background bed using looped pink noise
-    if (this.pinkNoiseBuffer) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.pinkNoiseBuffer;
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      if (profile === 'splash') {
-        filter.type = 'bandpass';
-        filter.frequency.value = 680;
-        filter.Q.value = 0.6;
-      } else if (profile === 'engine') {
-        filter.type = 'lowpass';
-        filter.frequency.value = 340;
-      } else if (profile === 'sleigh' || profile === 'bells') {
-        filter.type = 'bandpass';
-        filter.frequency.value = 520;
-        filter.Q.value = 0.45;
-      } else {
-        filter.type = 'lowpass';
-        filter.frequency.value = 460;
-      }
-      const bedGain = ctx.createGain();
-      bedGain.gain.setValueAtTime(0.001, ctx.currentTime);
-      bedGain.gain.linearRampToValueAtTime(profile === 'splash' ? 0.24 : profile === 'engine' ? 0.22 : 0.14, ctx.currentTime + 0.45);
-      src.connect(filter);
-      filter.connect(bedGain);
-      bedGain.connect(this.masterGain);
-      src.start();
-      this.bedSource = src;
-      this.bedGain = bedGain;
-    }
+    // Keep the soundstage clean: no continuous synthetic pink-noise bed.
 
     // 2. Dynamic rhythmic character & environmental SFX
     let tick = 0;
@@ -505,7 +479,7 @@ class RaceAudioEngine {
         osc.start(now);
         osc.stop(now + 0.1);
       }
-    }, 340);
+    }, 520);
   }
 
   public stopAtmosphere(): void {
