@@ -23,8 +23,8 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({
   const podium = result.finishOrder.slice(0, 3);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center p-4 sm:items-center sm:p-6 safe-bottom">
-      <div className="animate-winner-pop pointer-events-auto w-full max-w-lg overflow-hidden rounded-2xl border-[1.5px] border-[#f5d27a]/80 bg-[#0e121b] text-[#fff8ed] shadow-[0_32px_96px_rgba(0,0,0,0.85)]">
+    <div className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center p-3 sm:items-center sm:p-6 safe-top safe-bottom">
+      <div className="animate-winner-pop scroll-clean pointer-events-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border-[1.5px] border-[#f5d27a]/80 bg-[#0e121b] text-[#fff8ed] shadow-[0_32px_96px_rgba(0,0,0,0.85)]">
         {/* Champion Banner */}
         <div
           className="relative border-b border-[#f5d27a]/30 px-6 pt-6 pb-5 text-center sm:px-8"

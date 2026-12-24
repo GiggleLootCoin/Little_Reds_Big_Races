@@ -352,6 +352,8 @@ export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
       return 'sleighbell-promenade';
     case 'candy':
       return 'sugarplum-celesta';
+    case 'nutcracker':
+      return 'sugarplum-celesta';
     case 'caroler':
       return 'starlight-carol';
     default:

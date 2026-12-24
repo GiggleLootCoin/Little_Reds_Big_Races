@@ -32,7 +32,22 @@ export default defineConfig(() => {
       },
     ],
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'lucide-react',
+        'three',
+        'three/addons/environments/RoomEnvironment.js',
+        'three/addons/loaders/GLTFLoader.js',
+        'three/addons/loaders/HDRLoader.js',
+        'three/addons/postprocessing/EffectComposer.js',
+        'three/addons/postprocessing/RenderPass.js',
+        'three/addons/postprocessing/UnrealBloomPass.js',
+        'three/addons/postprocessing/SMAAPass.js',
+        'three/addons/postprocessing/ShaderPass.js',
+        'three/addons/postprocessing/OutputPass.js',
+      ],
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

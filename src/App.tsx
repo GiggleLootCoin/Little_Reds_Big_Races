@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronUp,
   Flag,
-  Gauge,
   Maximize,
   Minimize,
   Moon,
@@ -38,7 +37,6 @@ import type {
   CameraMode,
   LightingMode,
   PersistedState,
-  QualityTier,
   RaceEventDef,
   RaceHistoryItem,
   RacePhase,
@@ -173,9 +171,14 @@ export default function App() {
       }
     };
     rafId = requestAnimationFrame(step);
+    const safetyTimer = window.setTimeout(() => {
+      setLoadingProgress(100);
+      dismissOpeningScreen();
+    }, 3000);
     return () => {
       cancelAnimationFrame(rafId);
       window.clearTimeout(finishTimer);
+      window.clearTimeout(safetyTimer);
     };
   }, [showOpeningScreen, dismissOpeningScreen]);
 
@@ -227,67 +230,73 @@ export default function App() {
     if (!mount) return;
 
     const initialEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
-    const engine = new RaceEngine(mount, initialEv, slotsRef.current, {
-      onCountdownTick: (step) => {
-        if (step > 0) {
-          setCountdownNum(step);
-          raceAudio.playCountdownBeep(step);
-        } else {
-          setCountdownNum(0);
-          setPhase('racing');
-          const ev = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
-          raceAudio.playStartSignal(ev.soundProfile);
-          raceAudio.startAtmosphere(ev.soundProfile);
-          window.setTimeout(() => setCountdownNum(null), 650);
-        }
-      },
-      onTimerUpdate: (rem, prog, lead) => {
-        setRemainingSec(rem);
-        setProgress(prog);
-        setLeaderName(lead);
-      },
-      onFinalSecondTick: () => {
-        raceAudio.playFinalTick();
-      },
-      onRaceFinished: (result) => {
-        setRemainingSec(0);
-        setProgress(1);
-        setWinnerResult(result);
-        setPhase('finished');
-        const finishedEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
-        raceAudio.playFinishFanfare(Boolean(finishedEv.isHoliday));
+    let engine: RaceEngine | null = null;
+    try {
+      engine = new RaceEngine(mount, initialEv, slotsRef.current, {
+        onCountdownTick: (step) => {
+          if (step > 0) {
+            setCountdownNum(step);
+            raceAudio.playCountdownBeep(step);
+          } else {
+            setCountdownNum(0);
+            setPhase('racing');
+            const ev = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
+            raceAudio.playStartSignal(ev.soundProfile);
+            raceAudio.startAtmosphere(ev.soundProfile);
+            window.setTimeout(() => setCountdownNum(null), 650);
+          }
+        },
+        onTimerUpdate: (rem, prog, lead) => {
+          setRemainingSec(rem);
+          setProgress(prog);
+          setLeaderName(lead);
+        },
+        onFinalSecondTick: () => {
+          raceAudio.playFinalTick();
+        },
+        onRaceFinished: (result) => {
+          setRemainingSec(0);
+          setProgress(1);
+          setWinnerResult(result);
+          setPhase('finished');
+          const finishedEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
+          raceAudio.playFinishFanfare(Boolean(finishedEv.isHoliday));
 
-        const item: RaceHistoryItem = {
-          id: `${result.timestamp}-${result.drawCode}`,
-          winnerName: result.winner.name,
-          laneNumber: result.winner.displayNumber,
-          eventId: result.eventId,
-          eventName: result.eventName,
-          totalRacers: result.totalRacers,
-          durationSec: result.durationSec,
-          timestamp: result.timestamp,
-          drawCode: result.drawCode,
-        };
-        setState((prev) => ({
-          ...prev,
-          history: [item, ...prev.history].slice(0, 20),
-        }));
-      },
-    }, stateRef.current.lightingMode, stateRef.current.qualityTier ?? 'auto');
+          const item: RaceHistoryItem = {
+            id: `${result.timestamp}-${result.drawCode}`,
+            winnerName: result.winner.name,
+            laneNumber: result.winner.displayNumber,
+            eventId: result.eventId,
+            eventName: result.eventName,
+            totalRacers: result.totalRacers,
+            durationSec: result.durationSec,
+            timestamp: result.timestamp,
+            drawCode: result.drawCode,
+          };
+          setState((prev) => ({
+            ...prev,
+            history: [item, ...prev.history].slice(0, 20),
+          }));
+        },
+      }, stateRef.current.lightingMode);
 
-    engine.setCameraMode(stateRef.current.cameraMode);
-    engine.setDuration(stateRef.current.durationSec);
-    if (labelsMountRef.current) {
-      engine.attachLabelsLayer(labelsMountRef.current);
+      engine.setCameraMode(stateRef.current.cameraMode);
+      engine.setDuration(stateRef.current.durationSec);
+      if (labelsMountRef.current) {
+        engine.attachLabelsLayer(labelsMountRef.current);
+      }
+      engineRef.current = engine;
+    } catch (err) {
+      console.error('3D engine failed to start:', err);
+      flashNotice('3D graphics could not start on this device. Try reloading or closing extra tabs.');
     }
-    engineRef.current = engine;
 
     return () => {
       raceAudio.stopAtmosphere();
-      engine.dispose();
+      engine?.dispose();
       engineRef.current = null;
     };
-  }, []);
+  }, [flashNotice]);
 
   // Update engine camera mode immediately
   useEffect(() => {
@@ -298,11 +307,6 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setLightingMode(state.lightingMode);
   }, [state.lightingMode]);
-
-  // Update engine graphics quality tier immediately
-  useEffect(() => {
-    engineRef.current?.setQualityTier(state.qualityTier ?? 'auto');
-  }, [state.qualityTier]);
 
   const rebuildLineup = useCallback(
     (
@@ -483,25 +487,6 @@ export default function App() {
       const next = order[(idx + 1) % order.length];
       flashNotice(labels[next]);
       return { ...prev, lightingMode: next };
-    });
-  }, [flashNotice]);
-
-  const handleCycleQualityTier = useCallback(() => {
-    raceAudio.unlock();
-    raceAudio.playClick();
-    const order: QualityTier[] = ['auto', 'high', 'balanced', 'performance'];
-    const labels: Record<QualityTier, string> = {
-      auto: 'Graphics: Auto',
-      high: 'Graphics: High',
-      balanced: 'Graphics: Balanced',
-      performance: 'Graphics: Fast Mobile',
-    };
-    setState((prev) => {
-      const current = prev.qualityTier ?? 'auto';
-      const idx = order.indexOf(current);
-      const next = order[(idx + 1) % order.length];
-      flashNotice(labels[next]);
-      return { ...prev, qualityTier: next };
     });
   }, [flashNotice]);
 
@@ -743,7 +728,7 @@ export default function App() {
   return (
     <div
       ref={appRootRef}
-      className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#14171f] text-[#f8f5ef] select-none"
+      className="fixed inset-0 h-[100dvh] w-full overflow-hidden bg-[#14171f] text-[#f8f5ef] select-none"
     >
       {/* Refined Opening Loading Screen with Smooth Eased Transition */}
       {showOpeningScreen && (
@@ -801,7 +786,7 @@ export default function App() {
               Little Red&apos;s Big Races
             </h1>
             <p className="mt-2 text-xs sm:text-sm font-semibold text-[#f3e6c8]">
-              {RACE_EVENTS.length} Distinct 3D Worlds · Up to 100 Racers · {CHRISTMAS_TRACKS.length} Original Soundtrack Themes
+              {RACE_EVENTS.length} Sculpted 3D Worlds · Up to 100 Racers · {CHRISTMAS_TRACKS.length} Orchestral Songs
             </p>
 
             <div className="mt-6 w-full max-w-[23rem]">
@@ -936,27 +921,8 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={handleCycleQualityTier}
-                className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/22 bg-[#0d121c]/94 px-3.5 text-xs sm:text-sm font-bold text-[#ffe7a4] hover:bg-[#192133] transition-colors whitespace-nowrap"
-                aria-label="Cycle graphics quality"
-                title="Switch Graphics Quality (Auto / High / Balanced / Fast)"
-              >
-                <Gauge className="h-4 w-4 text-[#ffd97a]" />
-                <span>
-                  {(state.qualityTier ?? 'auto') === 'performance'
-                    ? 'Fast'
-                    : (state.qualityTier ?? 'auto') === 'balanced'
-                      ? 'Balanced'
-                      : (state.qualityTier ?? 'auto') === 'high'
-                        ? 'High'
-                        : 'Auto GFX'}
-                </span>
-              </button>
-
-              <button
-                type="button"
                 onClick={handleNextTrack}
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-[#ffe7a4] hover:bg-[#192133] transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-[#ffe7a4] hover:bg-[#192133] transition-colors"
                 aria-label="Next song"
                 title={`Skip song (${currentTrack.title})`}
               >
@@ -966,7 +932,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-white hover:bg-[#192133] transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-white hover:bg-[#192133] transition-colors"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
               >
                 {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
@@ -982,7 +948,7 @@ export default function App() {
                 <p
                   className="max-w-lg text-sm sm:text-base font-semibold leading-snug text-[#fffaf2] text-hud-crisp"
                 >
-                  {RACE_EVENTS.length} distinct 3D racing worlds · Up to 100 racers free · {CHRISTMAS_TRACKS.length} original soundtrack themes with live preview.
+                  {RACE_EVENTS.length} sculpted 3D worlds · Up to 100 racers free · {CHRISTMAS_TRACKS.length} holiday &amp; everyday songs with live preview.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -1005,7 +971,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setEventsOpen(true)}
-                    className="btn-gold flex min-h-[50px] sm:min-h-[54px] items-center gap-2 rounded-xl px-5 text-sm font-extrabold whitespace-nowrap"
+                    className="btn-gold flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold whitespace-nowrap sm:min-h-[54px] sm:w-auto"
                   >
                     <Sparkles className="h-4 w-4" />
                     All {RACE_EVENTS.length} Events
@@ -1080,9 +1046,9 @@ export default function App() {
       {phase !== 'title' && (
         <>
           {/* Top Bar */}
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-2 safe-top safe-x">
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-2 safe-top safe-x sm:flex-nowrap">
             {/* Top-left Brand & Event */}
-            <div className="pointer-events-auto flex flex-col gap-0.5 rounded-xl border border-[#f5d27a]/35 bg-[#12161f]/94 px-3 py-2 shadow-lg max-w-[54vw] sm:max-w-none">
+            <div className="pointer-events-auto order-1 min-w-0 max-w-[60%] sm:max-w-[260px] flex flex-col gap-0.5 rounded-xl border border-[#f5d27a]/35 bg-[#12161f]/90 px-2.5 sm:px-3 py-1.5 sm:py-2 shadow-lg">
               <button
                 type="button"
                 onClick={() => {
@@ -1090,33 +1056,33 @@ export default function App() {
                   setPhase('title');
                   engineRef.current?.setPhase('title');
                 }}
-                className="min-h-[36px] text-left"
+                className="text-left"
                 title="Back to title"
               >
                 <BrandMark size="compact" />
               </button>
-              <div className="truncate text-[11px] font-medium text-[#ffe3a3]/90 whitespace-nowrap">
-                {currentEvent.shortName} · {activeRacerCount} racers
+              <div className="truncate text-[10.5px] sm:text-[11px] font-medium text-[#ffe3a3]/90">
+                {currentEvent.name} · {activeRacerCount} racers
               </div>
             </div>
 
             {/* Top-center Broadcast Timer */}
-            <div className="flex flex-col items-center">
+            <div className="order-2 flex shrink-0 flex-col items-end sm:items-center">
               <div
-                className={`rounded-xl border px-4 sm:px-6 py-1.5 sm:py-2 text-center shadow-xl transition-colors ${
+                className={`rounded-xl border px-3 sm:px-6 py-1.5 sm:py-2 text-center shadow-xl transition-colors ${
                   isFinalWarning
                     ? 'border-[#ffbd4a] bg-[#42141b]/95'
                     : 'border-[#f5d27a]/40 bg-[#12161f]/92'
                 }`}
               >
                 <div
-                  className={`font-mono-tabular text-2xl sm:text-4xl font-bold leading-none tracking-tight ${
+                  className={`font-mono-tabular text-xl sm:text-4xl font-bold leading-none tracking-tight ${
                     isFinalWarning ? 'text-[#ffd166]' : 'text-[#fff8ed]'
                   }`}
                 >
                   {formatTimer(remainingSec)}
                 </div>
-                <div className="mt-1.5 h-1.5 w-28 sm:w-44 overflow-hidden rounded-full bg-white/15">
+                <div className="mt-1 sm:mt-1.5 h-1.5 w-20 sm:w-44 overflow-hidden rounded-full bg-white/15">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-[#b8202c] via-[#f5c75d] to-[#fff2c2] transition-[width] duration-75"
                     style={{ width: `${Math.round(progress * 100)}%` }}
@@ -1124,7 +1090,7 @@ export default function App() {
                 </div>
               </div>
               {phase === 'racing' && leaderName && (
-                <div className="mt-1 rounded-md border border-[#f5d27a]/30 bg-[#12161f]/88 px-2.5 py-0.5 text-[11px] font-semibold text-[#ffe08a] max-w-[200px] truncate">
+                <div className="mt-1 rounded-md border border-[#f5d27a]/30 bg-[#12161f]/88 px-2.5 py-0.5 text-[10.5px] sm:text-[11px] font-semibold text-[#ffe08a] max-w-[160px] sm:max-w-[200px] truncate">
                   Front: {leaderName}
                 </div>
               )}
@@ -1136,11 +1102,11 @@ export default function App() {
             </div>
 
             {/* Top-right Utility Controls */}
-            <div className="pointer-events-auto flex items-center gap-2">
+            <div className="pointer-events-auto order-3 flex w-full items-center justify-end gap-1.5 sm:w-auto sm:gap-2">
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
-                className="flex h-11 items-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Choose or preview music"
                 title="Open Music & Preview menu"
               >
@@ -1150,7 +1116,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleMusic}
-                className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   christmasMusicOn
                     ? 'border-emerald-300/75 bg-emerald-700/90 text-white hover:bg-emerald-600/90'
                     : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
@@ -1164,7 +1130,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleSfx}
-                className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   !sfxMuted
                     ? 'border-sky-300/75 bg-sky-700/90 text-white hover:bg-sky-600/90'
                     : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
@@ -1178,7 +1144,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCycleLightingMode}
-                className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   state.lightingMode === 'day'
                     ? 'border-amber-300/80 bg-amber-600/90 text-white hover:bg-amber-500/90'
                     : state.lightingMode === 'night'
@@ -1202,7 +1168,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCycleCamera}
-                className="flex h-11 items-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Switch camera view"
                 title="Switch camera (C)"
               >
@@ -1212,7 +1178,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/14 bg-[#12161f]/90 text-white hover:bg-[#1e2634] transition-colors"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/14 bg-[#12161f]/90 text-white hover:bg-[#1e2634] transition-colors"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
                 title="Fullscreen (F)"
               >
@@ -1256,28 +1222,28 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setDockCollapsed((c) => !c)}
-                className="pointer-events-auto mb-1 flex min-h-[44px] items-center gap-1.5 rounded-t-xl border border-b-0 border-white/14 bg-[#12161e]/94 px-4 text-xs font-semibold text-slate-100 hover:bg-[#1e2634] transition-colors"
+                className="pointer-events-auto mb-1 flex h-8 items-center gap-1 rounded-t-lg border border-b-0 border-white/12 bg-[#12161e]/92 px-3 text-[11px] font-medium text-slate-200 hover:bg-[#1e2634] transition-colors"
                 aria-label={dockCollapsed ? 'Show race controls' : 'Hide race controls'}
               >
-                {dockCollapsed ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                {dockCollapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                 <span>{dockCollapsed ? 'Show Controls' : 'Hide Controls'}</span>
               </button>
 
               {!dockCollapsed && (
-                <div className="pointer-events-auto w-full max-w-[980px] rounded-2xl border border-[#f5d27a]/30 bg-[#12161e]/96 p-3.5 sm:p-4 shadow-[0_20px_56px_rgba(0,0,0,0.62)]">
-                  {/* Optional inline custom duration & graphics bar */}
+                <div className="pointer-events-auto w-full max-w-[980px] rounded-2xl border border-[#f5d27a]/30 bg-[#12161e]/95 p-2.5 sm:p-4 shadow-[0_20px_56px_rgba(0,0,0,0.62)]">
+                  {/* Optional inline custom duration bar */}
                   {showCustomDuration && (
-                    <div className="mb-3 flex flex-wrap items-center justify-center gap-2 border-b border-white/10 pb-3">
-                      <span className="text-xs font-medium text-slate-300">Duration:</span>
+                    <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2 border-b border-white/10 pb-2.5">
+                      <span className="text-xs text-slate-300">Duration:</span>
                       {DURATION_PRESETS.map((sec) => (
                         <button
                           key={sec}
                           type="button"
                           onClick={() => handleDurationSelect(sec)}
-                          className={`min-h-[44px] min-w-[44px] rounded-lg px-3 text-xs font-semibold font-mono-tabular transition-colors ${
+                          className={`min-h-[38px] rounded-lg px-3 text-xs font-semibold font-mono-tabular transition-colors ${
                             state.durationSec === sec
                               ? 'bg-[#f5d27a] text-[#14171f]'
-                              : 'border border-white/14 bg-white/8 text-white hover:bg-white/15'
+                              : 'border border-white/12 bg-white/6 text-white hover:bg-white/15'
                           }`}
                         >
                           {sec}s
@@ -1300,12 +1266,12 @@ export default function App() {
                           max={300}
                           value={customDurInput}
                           onChange={(e) => setCustomDurInput(e.target.value)}
-                          className="h-[44px] w-16 rounded-lg border border-white/18 bg-[#0c0f15] px-2 text-center font-mono-tabular text-xs text-white focus:border-[#f5d27a] focus:outline-none"
+                          className="h-[38px] w-16 rounded-lg border border-white/15 bg-[#0c0f15] px-2 text-center font-mono-tabular text-xs text-white focus:border-[#f5d27a] focus:outline-none"
                           aria-label="Custom race duration in seconds"
                         />
                         <button
                           type="submit"
-                          className="min-h-[44px] min-w-[44px] rounded-lg bg-white/14 px-3 text-xs font-semibold text-white hover:bg-white/22"
+                          className="min-h-[38px] rounded-lg bg-white/12 px-2.5 text-xs font-semibold text-white hover:bg-white/20"
                         >
                           Set
                         </button>
@@ -1319,27 +1285,10 @@ export default function App() {
                           step={0.05}
                           value={state.audio.volume}
                           onChange={(e) => handleChangeVolume(Number(e.target.value))}
-                          className="h-3 w-20 accent-[#f5d27a] cursor-pointer"
+                          className="h-2 w-20 accent-[#f5d27a] cursor-pointer"
                           aria-label="Master volume"
                         />
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleCycleQualityTier}
-                        className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#f5d27a]/35 bg-[#0c101a] px-3 text-xs font-semibold text-[#ffe08a] hover:bg-white/10"
-                        title="Switch graphics quality"
-                      >
-                        <Gauge className="h-3.5 w-3.5" />
-                        <span>
-                          {(state.qualityTier ?? 'auto') === 'performance'
-                            ? 'Fast'
-                            : (state.qualityTier ?? 'auto') === 'balanced'
-                              ? 'Balanced'
-                              : (state.qualityTier ?? 'auto') === 'high'
-                                ? 'High'
-                                : 'Auto GFX'}
-                        </span>
-                      </button>
                     </div>
                   )}
 

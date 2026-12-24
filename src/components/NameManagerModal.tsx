@@ -125,18 +125,18 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-4 sm:p-6 safe-top safe-bottom"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-0 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Manage Racers"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#f5d27a]/45 bg-[#0e131d] text-[#faf6ee] shadow-[0_32px_90px_rgba(0,0,0,0.88)]"
+        className="flex h-[100dvh] max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden rounded-none border-0 bg-[#0e131d] text-[#faf6ee] shadow-[0_32px_90px_rgba(0,0,0,0.88)] sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl sm:border sm:border-[#f5d27a]/45"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Spacious Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#231218] via-[#171b27] to-[#0e131d] px-6 py-5 sm:px-8 sm:py-6">
+        <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#231218] via-[#171b27] to-[#0e131d] px-4 pb-4 sm:px-8 sm:py-6 safe-top">
           <div className="min-w-0">
             <div className="font-eyebrow flex items-center gap-2 text-[11px] text-[#ffe08a]">
               <Users className="h-4 w-4" />
@@ -204,7 +204,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
         </div>
 
         {/* Clean Tabs */}
-        <div className="flex items-center gap-2 border-b border-white/10 bg-[#121620] px-6 py-3 sm:px-8">
+        <div className="scroll-clean flex items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#121620] px-4 py-3 sm:px-8">
           {(
             [
               { id: 'list', label: `Names (${names.length})` },
@@ -216,7 +216,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`min-h-[42px] rounded-xl px-4 text-sm font-semibold transition-all whitespace-nowrap ${
+              className={`min-h-[42px] shrink-0 rounded-xl px-4 text-sm font-semibold transition-all whitespace-nowrap ${
                 tab === t.id
                   ? 'btn-gold'
                   : 'border border-white/12 bg-white/5 text-slate-200 hover:border-[#ffe08a]/40 hover:bg-white/10'
@@ -228,7 +228,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
         </div>
 
         {/* Tab Content */}
-        <div className="scroll-clean flex-1 overflow-y-auto px-6 py-6 sm:px-8">
+        <div className="scroll-clean min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-8 sm:py-6">
           {statusMsg && (
             <div className="mb-5 rounded-xl border border-[#f5d27a]/45 bg-[#2a2314] px-4 py-3 text-sm font-medium text-[#ffe699]">
               {statusMsg}
@@ -448,7 +448,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-4 border-t border-white/10 bg-[#0d111a]/80 px-6 py-4 sm:px-8">
+        <div className="flex items-center justify-between gap-4 border-t border-white/10 bg-[#0d111a]/80 px-4 pt-3 sm:px-8 sm:py-4 safe-bottom">
           <div className="text-xs sm:text-sm text-slate-300">
             Changes save automatically on this device.
           </div>

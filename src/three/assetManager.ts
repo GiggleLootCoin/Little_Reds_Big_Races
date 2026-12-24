@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import type { RaceThemeId } from '../types/race';
 
 export type HdriId =
@@ -53,6 +53,7 @@ const WORLD_PROFILES: Record<RaceThemeId, WorldAssetProfile> = {
   // Polar Bear Fjord Sprint has its own arctic material/lighting profile; do not silently fall back to the generic snowman world.
   polarbear: { hdri: 'winter_evening', groundPbr: 'snow', trackPbr: 'marble', envIntensity: 0.62, skyEnvBackdrop: false, trackRoughnessScale: 0.24, trackNormalScale: 0.72, groundNormalScale: 1.12 },
   penguin: { hdri: 'winter_evening', groundPbr: 'snow', trackPbr: 'marble', envIntensity: 0.48, skyEnvBackdrop: false, trackRoughnessScale: 0.22, trackNormalScale: 0.55, groundNormalScale: 0.9 },
+  polarbear: { hdri: 'winter_evening', groundPbr: 'snow', trackPbr: 'marble', envIntensity: 0.46, skyEnvBackdrop: false, trackRoughnessScale: 0.26, trackNormalScale: 0.6, groundNormalScale: 0.95 },
   snowman: { hdri: 'snowy_park', groundPbr: 'snow', trackPbr: 'snow', envIntensity: 0.36, skyEnvBackdrop: true, trackRoughnessScale: 0.78, trackNormalScale: 0.85, groundNormalScale: 1.0 },
   gingerbread: { hdri: 'village_night', groundPbr: 'snow', trackPbr: 'courtyard', envIntensity: 0.46, skyEnvBackdrop: false, trackRoughnessScale: 0.82, trackNormalScale: 0.9, groundNormalScale: 0.85 },
   santa: { hdri: 'winter_evening', groundPbr: 'snow', trackPbr: 'snow', envIntensity: 0.44, skyEnvBackdrop: false, trackRoughnessScale: 0.72, trackNormalScale: 0.85, groundNormalScale: 0.95 },
@@ -145,7 +146,7 @@ const baseUrl = () => {
 };
 
 class PolyHavenAssetManager {
-  private rgbeLoader = new RGBELoader();
+  private hdrLoader = new HDRLoader();
   private texLoader = new THREE.TextureLoader();
   private gltfLoader = new GLTFLoader();
 
@@ -195,7 +196,8 @@ class PolyHavenAssetManager {
 
   public async loadHdri(
     renderer: THREE.WebGLRenderer,
-    id: HdriId
+    id: HdriId,
+    sharedPmrem?: THREE.PMREMGenerator
   ): Promise<THREE.WebGLRenderTarget | null> {
     const cached = this.hdriCache.get(id);
     if (cached) return cached;
@@ -207,17 +209,17 @@ class PolyHavenAssetManager {
         const gl = renderer.getContext();
         if (!gl || gl.isContextLost()) return null;
         const url = `${baseUrl()}assets/hdri/${id}.hdr`;
-        const equirect = await this.rgbeLoader.loadAsync(url);
+        const equirect = await this.hdrLoader.loadAsync(url);
         equirect.mapping = THREE.EquirectangularReflectionMapping;
         if (renderer.getContext().isContextLost()) {
           equirect.dispose();
           return null;
         }
-        const pmrem = new THREE.PMREMGenerator(renderer);
-        pmrem.compileEquirectangularShader();
+        const pmrem = sharedPmrem ?? new THREE.PMREMGenerator(renderer);
+        if (!sharedPmrem) pmrem.compileEquirectangularShader();
         const rt = pmrem.fromEquirectangular(equirect);
         equirect.dispose();
-        pmrem.dispose();
+        if (!sharedPmrem) pmrem.dispose();
         this.hdriCache.set(id, rt);
         return rt;
       } catch {

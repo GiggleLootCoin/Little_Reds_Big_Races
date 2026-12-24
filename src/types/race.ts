@@ -12,14 +12,14 @@ export type RaceThemeId =
   | 'reindeer'
   | 'penguin'
   | 'polarbear'
+  | 'nutcracker'
   | 'tree'
   | 'cake'
   | 'train'
   | 'market'
   | 'unicorn'
   | 'duck'
-  | 'car'
-  | 'nutcracker';
+  | 'car';
 
 export type RacePhase =
   | 'title'
@@ -61,7 +61,7 @@ export interface RaceEventDef {
   cardGradient: string;
   isFeatured?: boolean;
   startCallout: string;
-  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin' | 'polarbear' | 'ice' | 'santa' | 'caroler' | 'market' | 'gift' | 'candy' | 'workshop' | 'reindeer' | 'forest' | 'steam' | 'cupcake' | 'unicorn' | 'nutcracker';
+  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin' | 'polarbear' | 'nutcracker' | 'ice' | 'santa' | 'caroler' | 'market' | 'gift' | 'candy' | 'workshop' | 'reindeer' | 'forest' | 'steam' | 'cupcake' | 'unicorn';
 }
 
 export interface SavedNameList {
@@ -115,22 +115,6 @@ export interface AudioSettings {
 
 export type LightingMode = 'auto' | 'day' | 'night';
 
-export type QualityTier = 'auto' | 'high' | 'balanced' | 'performance';
-
-export type ResolvedQualityTier = 'high' | 'balanced' | 'performance';
-
-export interface ResolvedQualityProfile {
-  tier: ResolvedQualityTier;
-  useComposer: boolean;
-  dprCap: number;
-  shadowMapSize: 0 | 512 | 1024 | 2048;
-  terrainSegmentsX: number;
-  terrainSegmentsZ: number;
-  particleScale: number;
-  castShadowMaxLanes: number;
-  maxAnisotropy: number;
-}
-
 export interface PersistedState {
   activeNames: string[];
   savedLists: SavedNameList[];
@@ -141,7 +125,6 @@ export interface PersistedState {
   avoidDuplicates: boolean;
   cameraMode: CameraMode;
   lightingMode: LightingMode;
-  qualityTier?: QualityTier;
   audio: AudioSettings;
   history: RaceHistoryItem[];
 }

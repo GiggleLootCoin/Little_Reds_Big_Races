@@ -74,18 +74,18 @@ export const MusicModal: React.FC<MusicModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 sm:p-6 safe-top safe-bottom"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-0 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Music & Live Preview"
       onClick={handleClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#f5d27a]/45 bg-[#0e131d] text-[#faf6ee] shadow-[0_32px_90px_rgba(0,0,0,0.88)]"
+        className="flex h-[100dvh] max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden rounded-none border-0 bg-[#0e131d] text-[#faf6ee] shadow-[0_32px_90px_rgba(0,0,0,0.88)] sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl sm:border sm:border-[#f5d27a]/45"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Spacious Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#231218] via-[#171b27] to-[#0e131d] px-6 py-5 sm:px-8 sm:py-6">
+        <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#231218] via-[#171b27] to-[#0e131d] px-4 pb-4 sm:px-8 sm:py-6 safe-top">
           <div className="min-w-0">
             <div className="font-eyebrow text-[11px] text-[#ffe08a]">
               {CHRISTMAS_TRACKS.length} Original Orchestral Tracks
@@ -175,7 +175,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
         </div>
 
         {/* Scrollable Song List */}
-        <div className="scroll-clean flex-1 space-y-3.5 overflow-y-auto px-6 py-5 sm:px-8">
+        <div className="scroll-clean min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:space-y-3.5 sm:px-8 sm:py-5">
           {visibleTracks.map((track) => {
             const isSelected = track.slug === selectedTrackSlug;
             const isPreviewing = previewingSlug === track.slug;
@@ -256,7 +256,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-4 border-t border-white/10 bg-[#0d111a]/85 px-6 py-4 sm:px-8">
+        <div className="flex items-center justify-between gap-4 border-t border-white/10 bg-[#0d111a]/85 px-4 pt-3 sm:px-8 sm:py-4 safe-bottom">
           <span className="text-xs sm:text-sm text-slate-300">
             Showing {visibleTracks.length} of {CHRISTMAS_TRACKS.length} songs
           </span>
