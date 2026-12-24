@@ -3142,7 +3142,7 @@ export function animateRacerRig(
     const stretch = (jump - 0.35) * 0.085;
     rig.body.position.y = jump * 0.82;
     rig.body.scale.set(bs * (1 - stretch * 0.45), bs * (1 + stretch), bs * (1 - stretch * 0.45));
-    rig.body.rotation.y = Math.sin(elapsed * 3.4) * 0.52;
+    rig.body.rotation.y = (theme === 'nutcracker' ? Math.PI / 2 : 0) + Math.sin(elapsed * 3.4) * 0.52;
     rig.body.rotation.z = Math.sin(elapsed * 7.2) * 0.08;
     rig.body.rotation.x = 0;
     if (rig.leftArm) rig.leftArm.rotation.z = 0.88 + Math.sin(elapsed * 11.5) * 0.28;
@@ -3162,7 +3162,7 @@ export function animateRacerRig(
     rig.body.scale.set(bs * (1 - breath * 0.014), bs * (1 + breath * 0.018), bs * (1 - breath * 0.014));
     rig.body.rotation.z = sway * 0.028;
     rig.body.rotation.x = Math.cos(elapsed * 1.3 + ph) * 0.022;
-    rig.body.rotation.y = Math.sin(elapsed * 0.95 + ph) * 0.04;
+    rig.body.rotation.y = (theme === 'nutcracker' ? Math.PI / 2 : 0) + Math.sin(elapsed * 0.95 + ph) * 0.04;
     if (rig.head) {
       rig.head.rotation.y = Math.sin(elapsed * 1.25 + ph) * 0.17;
       rig.head.rotation.z = Math.cos(elapsed * 1.6 + ph) * 0.055;
