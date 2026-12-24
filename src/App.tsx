@@ -227,9 +227,11 @@ export default function App() {
     const mount = canvasMountRef.current;
     if (!mount) return;
 
-    const initialEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
     let engine: RaceEngine | null = null;
-    try {
+    // Let the browser paint the lightweight loader before Three.js does heavy startup work.
+    const startTimer = window.setTimeout(() => {
+      const initialEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
+      try {
       engine = new RaceEngine(mount, initialEv, slotsRef.current, {
         onCountdownTick: (step) => {
           if (step > 0) {
@@ -289,9 +291,11 @@ export default function App() {
       setEngineError(true);
       console.error('3D engine failed to start:', err);
       flashNotice('3D graphics could not start on this device. Try reloading or closing extra tabs.');
-    }
+      }
+    }, 120);
 
     return () => {
+      window.clearTimeout(startTimer);
       raceAudio.stopAtmosphere();
       engine?.dispose();
       engineRef.current = null;
