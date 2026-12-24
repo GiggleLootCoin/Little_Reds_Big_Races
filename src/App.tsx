@@ -1127,7 +1127,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
-                className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Choose or preview music"
                 title="Open Music & Preview menu"
               >
@@ -1137,7 +1137,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleMusic}
-                className={`flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   christmasMusicOn
                     ? 'border-emerald-300/75 bg-emerald-700/90 text-white hover:bg-emerald-600/90'
                     : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
@@ -1151,7 +1151,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleSfx}
-                className={`flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   !sfxMuted
                     ? 'border-sky-300/75 bg-sky-700/90 text-white hover:bg-sky-600/90'
                     : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
@@ -1165,7 +1165,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCycleLightingMode}
-                className={`flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   state.lightingMode === 'day'
                     ? 'border-amber-300/80 bg-amber-600/90 text-white hover:bg-amber-500/90'
                     : state.lightingMode === 'night'
@@ -1189,7 +1189,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCycleCamera}
-                className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Switch camera view"
                 title="Switch camera (C)"
               >
