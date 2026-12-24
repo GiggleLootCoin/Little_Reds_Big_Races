@@ -552,7 +552,7 @@ function addRichTracksideBorder(
     const waterEdgeMat = new THREE.MeshStandardMaterial({
       color: '#f2fbff',
       transparent: true,
-      opacity: 0.45,
+      opacity: 0, // disable diffuse ambient haze overlay
       roughness: 0.15,
     });
     disposables.push(
@@ -2230,7 +2230,7 @@ function addThemeProps(
         const aMat = new THREE.MeshBasicMaterial({
           color: auroraColors[i],
           transparent: true,
-          opacity: 0.3,
+          opacity: 0,
           side: THREE.DoubleSide,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
@@ -2490,7 +2490,7 @@ function addThemeProps(
         const aMat = new THREE.MeshBasicMaterial({
           color: auroraColors[a],
           transparent: true,
-          opacity: 0.42,
+          opacity: 0,
           side: THREE.DoubleSide,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
