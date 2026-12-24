@@ -800,8 +800,8 @@ export default function App() {
               </div>
               <div className="relative h-3 w-full overflow-hidden rounded-lg border border-[#ffe08a]/40 bg-[#121723] shadow-[inset_0_1px_4px_rgba(0,0,0,0.75)]">
                 <div
-                  className="loading-gold-rail h-full rounded-lg transition-[width] duration-75"
-                  style={{ width: `${loadingProgress}%` }}
+                  className="h-full rounded-lg transition-[width] duration-75"
+                  style={{ width: `${loadingProgress}%`, background: "repeating-linear-gradient(135deg, #c51e32 0px, #c51e32 10px, #fff7e8 10px, #fff7e8 20px)", boxShadow: "0 0 12px rgba(220,35,55,.55)", minWidth: loadingProgress > 0 ? "8px" : "0" }}
                 />
               </div>
             </div>
