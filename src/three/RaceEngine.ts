@@ -289,7 +289,7 @@ export class RaceEngine {
     if (this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.65);
+    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.8);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr);
@@ -1061,7 +1061,7 @@ export class RaceEngine {
   ): void {
     const hw = this.world?.trackHalfWidth ?? 10;
     const isPortrait = this.camera.aspect < 0.85;
-    const portraitZoom = isPortrait ? 1.38 : 1.0;
+    const portraitZoom = isPortrait ? 1.72 : 1.0;
     let targetFov = 48;
 
     if (this.phase === 'title') {
@@ -1069,8 +1069,8 @@ export class RaceEngine {
       const t = this.globalClock;
       const focusX = TRACK_START_X + 22 + Math.sin(t * 0.22) * 19;
       getTrackProfile(this.currentEvent.id, focusX + 8, _trackSample);
-      const camLift = _trackSample.y + 5.1 + hw * 0.2 + Math.sin(t * 0.34) * 1.85;
-      const camDist = _trackSample.z + (hw * 0.68 + 8.4) * portraitZoom + Math.cos(t * 0.26) * 2.2;
+      const camLift = _trackSample.y + (isPortrait ? 7.2 : 5.1) + hw * (isPortrait ? 0.27 : 0.2) + Math.sin(t * 0.34) * 1.25;
+      const camDist = _trackSample.z + (hw * 0.82 + 10.2) * portraitZoom + Math.cos(t * 0.26) * 1.2;
       const camLead = Math.sin(t * 0.22) * 7.2 - 5.8;
       _camPos.set(focusX + camLead, camLift, camDist);
       _camTarget.set(focusX + 8.8, _trackSample.y + 1.45, _trackSample.z - 0.35 + Math.sin(t * 0.2) * 0.9);
