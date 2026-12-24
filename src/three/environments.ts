@@ -3707,7 +3707,7 @@ export function buildRaceWorld(
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
   // Zero fog / atmospheric haze — razor-sharp full-depth visibility to the horizon
-  scene.fog = null;
+  scene.fog = new THREE.Fog(skyHorizonHex, 112, 260);
   scene.background = new THREE.Color(skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(skyTopHex, skyHorizonHex, isNight);
@@ -3719,10 +3719,10 @@ export function buildRaceWorld(
   group.add(skyDome);
 
   // Calibrated 4-point Studio Day/Night lighting rig with soft shadows and plush fill separation
-  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 1.18 : 1.48);
+  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.92 : 1.08);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(isNight ? '#f2f6ff' : '#fff8e8', isNight ? 2.25 : 2.72);
+  const keyLight = new THREE.DirectionalLight(isNight ? '#e9f1ff' : '#fff3df', isNight ? 1.85 : 2.05);
   keyLight.position.set(22, 34, 24);
   keyLight.castShadow = !isSoftwareGl;
   keyLight.shadow.mapSize.width = isSoftwareGl ? 512 : 2048;
@@ -3740,7 +3740,7 @@ export function buildRaceWorld(
   group.add(keyLight.target);
 
   // Soft camera-side bounce fill light so plush fabrics & faces never have harsh dark undersides
-  const fillLight = new THREE.DirectionalLight(isNight ? '#8bb6f2' : '#e6f3ff', isNight ? 0.68 : 0.78);
+  const fillLight = new THREE.DirectionalLight(isNight ? '#8bb6f2' : '#d9edff', isNight ? 0.42 : 0.48);
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
 
@@ -3749,7 +3749,7 @@ export function buildRaceWorld(
     : event.id === 'unicorn' || event.id === 'candy' || event.id === 'cake' ? '#ff6ec7'
     : event.id === 'car' ? '#ffd040'
     : '#ffdba8',
-    isNight ? 1.42 : 1.16
+    isNight ? 0.92 : 0.78
   );
   rimLight.position.set(-22, 18, -28);
   group.add(rimLight);
