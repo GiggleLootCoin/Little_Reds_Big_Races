@@ -19,7 +19,6 @@ import {
   Users,
   Volume2,
   VolumeX,
-  Youtube,
 } from 'lucide-react';
 import { BrandMark } from './components/BrandMark';
 import { EVENT_ARTWORK, EventPickerModal } from './components/EventPickerModal';
@@ -95,7 +94,6 @@ export default function App() {
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
-  const [engineReady, setEngineReady] = useState(false);
   const [christmasMusicOn, setChristmasMusicOn] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<MusicTrackInfo>(() => christmasMusic.getCurrentTrack());
   const [phase, setPhase] = useState<RacePhase>('title');
@@ -139,28 +137,24 @@ export default function App() {
     window.setTimeout(() => setNotice((prev) => (prev === msg ? null : prev)), 2600);
   }, []);
 
-  // Loading starts at 0 and only completes after the 3D engine has mounted.
+  // Reliable visible loading animation: begin at 0%, progress smoothly, then reveal the landing screen at 100%.
   useEffect(() => {
-    if (!showOpeningScreen || !engineReady) return;
+    if (!showOpeningScreen) return;
     setLoadingProgress(0);
-    let frame = 0;
-    let start = 0;
-    let raf = 0;
-    const tick = (now: number) => {
-      if (!start) start = now;
-      const elapsed = now - start;
-      const eased = 1 - Math.pow(1 - Math.min(1, elapsed / 1450), 3);
-      const pct = Math.min(100, Math.floor(eased * 100));
+    const totalMs = 5200;
+    const startedAt = performance.now();
+    const interval = window.setInterval(() => {
+      const elapsed = performance.now() - startedAt;
+      const pct = Math.min(100, Math.floor((elapsed / totalMs) * 100));
       setLoadingProgress(pct);
-      if (pct >= 100) {
-        window.setTimeout(() => setShowOpeningScreen(false), 180);
-      } else {
-        raf = window.requestAnimationFrame(tick);
+      if (elapsed >= totalMs) {
+        window.clearInterval(interval);
+        setLoadingProgress(100);
+        window.setTimeout(() => setShowOpeningScreen(false), 250);
       }
-    };
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
-  }, [showOpeningScreen, engineReady]);
+    }, 50);
+    return () => window.clearInterval(interval);
+  }, [showOpeningScreen]);
 
   // Persist settings/lists/history to localStorage
   useEffect(() => {
@@ -264,7 +258,6 @@ export default function App() {
       engine.attachLabelsLayer(labelsMountRef.current);
     }
     engineRef.current = engine;
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => setEngineReady(true)));
 
     return () => {
       raceAudio.stopAtmosphere();
@@ -684,38 +677,16 @@ export default function App() {
             src={`${import.meta.env.BASE_URL}images/banner-sleds.jpg`}
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-15"
+            className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-85"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#080b12]/55 via-[#080b12]/75 to-[#080b12]/95" />
-
-          {/* Gentle falling snow */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, i) => (
-              <span
-                key={i}
-                className="snow-flake absolute top-[-14px] rounded-full bg-white/85 shadow-[0_0_8px_rgba(205,235,255,0.85)]"
-                style={{
-                  left: `${(i * 41 + 7) % 100}%`,
-                  width: `${3 + (i % 4) * 1.4}px`,
-                  height: `${3 + (i % 4) * 1.4}px`,
-                  animationDelay: `${(i % 8) * -0.75}s`,
-                  animationDuration: `${5.5 + (i % 5) * 1.1}s`,
-                }}
-              />
-            ))}
-          </div>
+          <div className="pointer-events-none absolute inset-0 bg-[#080b12]/38" />
 
           <div className="relative z-10 my-auto flex w-full max-w-md flex-col items-center gap-1 py-4">
             <div className="relative h-[clamp(7rem,24dvh,12rem)] w-[clamp(7rem,24dvh,12rem)] shrink-0 overflow-hidden rounded-2xl border-[3px] border-[#ffe08a] bg-[#141923] shadow-[0_18px_50px_rgba(0,0,0,0.85),0_0_32px_rgba(245,210,122,0.3)]">
               <img
-                src={`${import.meta.env.BASE_URL}images/logo-hero.jpg`}
-                alt="Little Red's Big Races"
+                src={`${import.meta.env.BASE_URL}images/loading-logo.gif`}
+                alt="Little Red's Big Races animated logo"
                 className="h-full w-full object-cover"
-                onError={(event) => {
-                  const image = event.currentTarget;
-                  image.onerror = null;
-                  image.src = `${import.meta.env.BASE_URL}images/app-icon.jpg`;
-                }}
               />
             </div>
 
@@ -736,8 +707,8 @@ export default function App() {
               </div>
               <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#ffe08a] bg-[#171923] shadow-[0_3px_18px_rgba(0,0,0,0.75),0_0_14px_rgba(245,210,122,0.2)]">
                 <div
-                  className="loading-candy-stripes relative h-full rounded-full transition-[width] duration-150 ease-out"
-                  style={{ width: `${loadingProgress}%`, backgroundColor: "#c51f30", backgroundImage: "repeating-linear-gradient(135deg, #ffffff 0 9px, #c51f30 9px 18px)", backgroundSize: "36px 36px", boxShadow: "inset 0 1px 2px rgba(255,255,255,.4), 0 0 10px rgba(255,220,130,.25)" }}
+                  className="relative h-full rounded-full transition-[width] duration-100"
+                  style={{ width: `${loadingProgress}%`, backgroundColor: "#c51f30", backgroundImage: "repeating-linear-gradient(135deg, #fff9e9 0 9px, #c51f30 9px 18px)", backgroundSize: "36px 36px", boxShadow: "inset 0 1px 2px rgba(255,255,255,.4), 0 0 10px rgba(255,220,130,.25)", animation: "candyStripeTravel .65s linear infinite" }}
                 />
               </div>
             </div>
@@ -890,17 +861,10 @@ export default function App() {
                 href="https://www.youtube.com/channel/UCESaIz5i9XJ1pGk7OV_l28g"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Support the Developer and Creator on YouTube — visit LittleRedBigSmile"
-                className="inline-flex min-h-[52px] w-full self-start lg:self-end items-center justify-center gap-3 rounded-xl border border-[#ff4b4b]/70 bg-gradient-to-r from-[#21131a] via-[#17131b] to-[#21131a] px-4 py-3 text-center text-xs sm:text-sm font-bold leading-snug text-[#fff0d2] shadow-[0_8px_24px_rgba(0,0,0,0.6)] transition-all hover:-translate-y-0.5 hover:border-[#ff7777] hover:from-[#35151c] hover:to-[#2a1720]"
+                className="inline-flex min-h-[44px] self-start lg:self-end items-center justify-center gap-2 rounded-xl border border-[#f5d27a]/65 bg-[#120e16]/90 px-4 py-2 text-center text-xs sm:text-sm font-semibold leading-snug text-[#ffe7a4] shadow-[0_8px_24px_rgba(0,0,0,0.6)] transition-all hover:-translate-y-0.5 hover:border-[#ffe08a] hover:bg-[#2a1925]"
               >
-                <span className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center">
-                  <Youtube className="h-8 w-8 fill-[#ff3038] text-[#ff3038]" aria-hidden="true" />
-                  <Play className="absolute left-[11px] top-[11px] h-[10px] w-[10px] fill-white text-white" aria-hidden="true" />
-                </span>
-                <span className="flex flex-col items-center">
-                  <span>Support the Developer / Creator</span>
-                  <span className="text-[11px] font-semibold text-[#ffe0a0]">Visit YouTube · Hear Her Original Music</span>
-                </span>
+                <span aria-hidden="true">♥</span>
+                <span>Show The Dev A Little Love And Check Out Her Original Music Right Here</span>
               </a>
             </div>
 

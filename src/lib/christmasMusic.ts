@@ -39,9 +39,77 @@ export interface MusicTrackInfo {
     | 'speedway'
     | 'meadow'
     | 'bakery';
+  /** Optional real recorded CC0 / Public Domain MP3 file inside /public/assets/audio/ */
+  audioFile?: string;
 }
 
 export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
+  // ========== RECORDED PUBLIC DOMAIN & CC0 ORCHESTRAL / HOLIDAY CLASSICS ==========
+  {
+    id: 19,
+    slug: 'deck-the-halls-concert',
+    title: 'Deck the Halls (Concert Band)',
+    category: 'Holiday',
+    isHoliday: true,
+    feel: 'Live US Air Force Concert Band recording (Public Domain)',
+    description: 'Real recorded brass, woodwind, and percussion concert-band performance of Deck the Halls.',
+    tempo: 126,
+    beatsPerBar: 4,
+    style: 'fanfare',
+    audioFile: 'music_deck_halls.mp3',
+  },
+  {
+    id: 20,
+    slug: 'sugar-plum-fairy-recorded',
+    title: 'Dance of the Sugar Plum Fairy',
+    category: 'Holiday',
+    isHoliday: true,
+    feel: 'Recorded celesta classical arrangement (CC0)',
+    description: 'Authentic recorded performance of Tchaikovsky’s sparkling Sugar Plum Fairy—tailored for Nutcrackers & Candy.',
+    tempo: 112,
+    beatsPerBar: 4,
+    style: 'musicbox',
+    audioFile: 'music_sugar_plum.mp3',
+  },
+  {
+    id: 21,
+    slug: 'silent-night-choir',
+    title: 'Silent Night (Singing Sergeants)',
+    category: 'Cozy',
+    isHoliday: true,
+    feel: 'Live US Air Force Band vocal choir recording (Public Domain)',
+    description: 'Rich recorded choral arrangement of Silent Night for peaceful snowscapes and cozy village races.',
+    tempo: 84,
+    beatsPerBar: 3,
+    style: 'carol',
+    audioFile: 'music_silent_night.mp3',
+  },
+  {
+    id: 22,
+    slug: 'we-wish-music-box',
+    title: 'We Wish You a Merry Christmas (Music Box)',
+    category: 'Playful',
+    isHoliday: true,
+    feel: 'Real recorded vintage music box (CC0)',
+    description: 'Charming genuine mechanical music-box recording—great for Elf Workshop, Gifts, and Gingerbread.',
+    tempo: 120,
+    beatsPerBar: 3,
+    style: 'musicbox',
+    audioFile: 'music_wish_box.mp3',
+  },
+  {
+    id: 23,
+    slug: 'winter-magic-recorded',
+    title: 'Winter Magic Suite (Recorded)',
+    category: 'Epic',
+    isHoliday: true,
+    feel: 'Real recorded seasonal orchestral loop (CC0)',
+    description: 'Lush recorded holiday instrumental soundtrack ideal for Penguin Ice Slide, Reindeer, and Santa Dash.',
+    tempo: 108,
+    beatsPerBar: 4,
+    style: 'aurora',
+    audioFile: 'music_winter_magic.mp3',
+  },
   // ========== NON-HOLIDAY / EVERYDAY & ANIMAL RACES ==========
   {
     id: 0,
@@ -289,27 +357,27 @@ export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
     case 'cake':
       return 'confetti-bakery-swing';
     case 'penguin':
-      return 'aurora-reverie';
+      return 'winter-magic-recorded';
     case 'market':
-      return 'fireside-nocturne';
+      return 'deck-the-halls-concert';
     case 'gingerbread':
-      return 'gingerbread-polka';
+      return 'we-wish-music-box';
     case 'elf':
-      return 'toymaker-jig';
+      return 'we-wish-music-box';
     case 'reindeer':
-      return 'midnight-sleighride';
+      return 'deck-the-halls-concert';
     case 'santa':
-      return 'north-pole-march';
+      return 'deck-the-halls-concert';
     case 'sleigh':
-      return 'sleighbell-promenade';
+      return 'winter-magic-recorded';
     case 'candy':
-      return 'sugarplum-celesta';
+      return 'sugar-plum-fairy-recorded';
     case 'caroler':
-      return 'starlight-carol';
+      return 'silent-night-choir';
     case 'nutcracker':
-      return 'nutcracker-toy-march';
+      return 'sugar-plum-fairy-recorded';
     default:
-      return 'snowglobe-waltz';
+      return 'deck-the-halls-concert';
   }
 }
 
@@ -418,6 +486,7 @@ class ChristmasMusicEngine {
   private previewing = false;
   private motif: number[] = [0, 2, 4, 2, 5, 4, 2, 1];
   private onTrackChange?: (info: MusicTrackInfo) => void;
+  private audioEl: HTMLAudioElement | null = null;
 
   public setOnTrackChange(cb: (info: MusicTrackInfo) => void): void {
     this.onTrackChange = cb;
@@ -460,6 +529,9 @@ class ChristmasMusicEngine {
 
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
+    if (this.audioEl && this.playing && !this.previewing) {
+      this.audioEl.volume = Math.max(0, Math.min(1, this.volume * 0.85));
+    }
     if (this.masterGain && this.ctx && this.playing && !this.previewing) {
       this.masterGain.gain.setTargetAtTime(Math.max(0.0001, this.volume * 0.92), this.ctx.currentTime, 0.08);
     }
@@ -522,13 +594,45 @@ class ChristmasMusicEngine {
   }
 
   private startPlayback(idx: number, isPreview: boolean): boolean {
-    const ctx = this.ensureAudio();
-    if (!ctx || !this.masterGain) return false;
-
+    const info = CHRISTMAS_TRACKS[idx];
     this.activeIndex = idx;
     this.playing = true;
     this.previewing = isPreview;
     this.bar = 0;
+
+    // Stop any previously active synth timer / audio element cleanly
+    if (this.timer) {
+      window.clearInterval(this.timer);
+      this.timer = 0;
+    }
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
+    }
+    if (this.audioEl) {
+      this.audioEl.pause();
+      this.audioEl.currentTime = 0;
+    }
+
+    if (info.audioFile && typeof window !== 'undefined') {
+      const base = `${(import.meta.env.BASE_URL || './').replace(/\/?$/, '/')}assets/audio/`;
+      if (!this.audioEl) {
+        this.audioEl = new Audio();
+        this.audioEl.loop = true;
+        this.audioEl.preload = 'auto';
+      }
+      this.audioEl.src = `${base}${info.audioFile}`;
+      this.audioEl.loop = true;
+      this.audioEl.volume = isPreview
+        ? Math.max(0.55, this.volume) * 0.9
+        : Math.max(0.05, this.volume) * 0.85;
+      this.audioEl.play().catch(() => {});
+      this.onTrackChange?.(this.getCurrentTrack());
+      return true;
+    }
+
+    const ctx = this.ensureAudio();
+    if (!ctx || !this.masterGain) return false;
     this.evolveMotif();
 
     const targetGain = isPreview ? Math.max(0.48, this.volume) * 0.95 : Math.max(0.05, this.volume) * 0.92;
@@ -609,6 +713,9 @@ class ChristmasMusicEngine {
     if (this.timer) {
       window.clearInterval(this.timer);
       this.timer = 0;
+    }
+    if (this.audioEl) {
+      this.audioEl.pause();
     }
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);

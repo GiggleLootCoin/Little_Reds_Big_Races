@@ -13,10 +13,7 @@ function configureTexture(
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = Math.max(1, Math.min(maxAnisotropy, 12));
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
+  tex.anisotropy = Math.max(1, maxAnisotropy);
   tex.needsUpdate = true;
   return tex;
 }
@@ -116,8 +113,8 @@ export function createTrackTexture(
   maxAnisotropy: number
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 1024;
+  canvas.width = 1024;
+  canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
   const w = canvas.width;
   const h = canvas.height;
@@ -1373,7 +1370,7 @@ export function createBannerTextTexture(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.max(1, Math.min(maxAnisotropy, 12));
+  tex.anisotropy = Math.max(1, maxAnisotropy);
   tex.needsUpdate = true;
   return tex;
 }
@@ -1394,7 +1391,7 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** High-resolution clear sky dome with crisp sun/moon discs and a clean, unobstructed sky gradient */
+/** High-resolution atmospheric sky dome with glowing sun/moon orb, soft layered clouds, and Milky Way stars */
 export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight: boolean): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
@@ -1409,34 +1406,77 @@ export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight
   ctx.fillRect(0, 0, 1024, 512);
 
   if (isNight) {
-    // Deep, clean winter-night gradient: no starfield, bloom or atmospheric veil.
-    const night = ctx.createLinearGradient(0, 0, 0, 512);
-    night.addColorStop(0, topHex);
-    night.addColorStop(0.48, topHex);
-    night.addColorStop(0.76, horizonHex);
-    night.addColorStop(1, horizonHex);
-    ctx.fillStyle = night;
-    ctx.fillRect(0, 0, 1024, 512);
+    // Subtle shimmering Milky Way dust band across zenith
+    ctx.save();
+    ctx.translate(512, 110);
+    ctx.rotate(-0.18);
+    const mw = ctx.createLinearGradient(0, -58, 0, 58);
+    mw.addColorStop(0, 'rgba(160,190,255,0)');
+    mw.addColorStop(0.5, 'rgba(180,210,255,0.08)');
+    mw.addColorStop(1, 'rgba(160,190,255,0)');
+    ctx.fillStyle = mw;
+    ctx.fillRect(-600, -58, 1200, 116);
+    ctx.restore();
 
-    // A restrained architectural horizon glow keeps the skyline readable.
-    const horizonGlow = ctx.createLinearGradient(0, 330, 0, 512);
-    horizonGlow.addColorStop(0, 'rgba(255,210,150,0)');
-    horizonGlow.addColorStop(1, 'rgba(255,210,150,0.075)');
-    ctx.fillStyle = horizonGlow;
-    ctx.fillRect(0, 330, 1024, 182);
+    // Rich twinkling starfield with crisp color tints
+    const starTints = ['255,250,235', '215,235,255', '255,232,188', '245,225,255'];
+    for (let i = 0; i < 420; i++) {
+      const x = seeded(i * 3) * 1024;
+      const y = seeded(i * 7) * 238;
+      const r = 0.6 + seeded(i * 5) * 1.9;
+      ctx.fillStyle = `rgba(${starTints[i % starTints.length]},${0.42 + seeded(i * 11) * 0.58})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp Full Moon with tight halo
+    const mx = 680;
+    const my = 128;
+    const halo = ctx.createRadialGradient(mx, my, 14, mx, my, 52);
+    halo.addColorStop(0, 'rgba(255,248,218,0.65)');
+    halo.addColorStop(0.4, 'rgba(220,232,255,0.16)');
+    halo.addColorStop(1, 'rgba(220,232,255,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(mx, my, 52, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff8e2';
+    ctx.beginPath();
+    ctx.arc(mx, my, 20, 0, Math.PI * 2);
+    ctx.fill();
   } else {
-    // Crisp daylight disc with no diffuse halo.
+    // Crisp bright sun with tight corona (no wide milky sky wash)
     const sx = 640;
     const sy = 152;
+    const sunHalo = ctx.createRadialGradient(sx, sy, 10, sx, sy, 68);
+    sunHalo.addColorStop(0, 'rgba(255,252,226,0.85)');
+    sunHalo.addColorStop(0.32, 'rgba(255,232,168,0.22)');
+    sunHalo.addColorStop(1, 'rgba(255,232,168,0)');
+    ctx.fillStyle = sunHalo;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 68, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#fffbe8';
     ctx.beginPath();
-    ctx.arc(sx, sy, 19, 0, Math.PI * 2);
+    ctx.arc(sx, sy, 22, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,245,210,0.72)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 24, 0, Math.PI * 2);
-    ctx.stroke();
+
+    // Layered billowing sunlit cloud banks
+    for (let i = 0; i < 42; i++) {
+      const cx = seeded(i * 5) * 1024;
+      const cy = 128 + seeded(i * 9) * 112;
+      const rx = 42 + seeded(i * 13) * 95;
+      const ry = 12 + seeded(i * 17) * 20;
+      const cg = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
+      cg.addColorStop(0, 'rgba(255,255,255,0.42)');
+      cg.addColorStop(1, 'rgba(255,245,235,0.08)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
