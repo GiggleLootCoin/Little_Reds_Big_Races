@@ -2868,6 +2868,61 @@ function buildPolarBear(primary: string, secondary: string, num: number): RigPar
   return { root, body, head, leftLeg, rightLeg, rearLeftLeg, rearRightLeg, tail, labelAnchorY: 2.02 };
 }
 
+/**
+ * Refine primitive surfaces before they reach the renderer. The event artwork
+ * uses soft, rounded silhouettes; very low primitive segment counts were
+ * making the live figurines look faceted at normal phone viewing distance.
+ * Keep a restrained stylised look while removing visible polygon edges.
+ */
+function refineRacerGeometry(geometry: THREE.BufferGeometry, laneCount: number): THREE.BufferGeometry {
+  const p = (geometry as THREE.BufferGeometry & { parameters?: Record<string, any> }).parameters;
+  if (!p) return geometry;
+  const denseGrid = laneCount <= 16;
+  let refined: THREE.BufferGeometry | null = null;
+
+  switch (geometry.type) {
+    case 'SphereGeometry':
+      refined = new THREE.SphereGeometry(
+        p.radius, Math.max(p.widthSegments ?? 8, denseGrid ? 32 : 24),
+        Math.max(p.heightSegments ?? 6, denseGrid ? 24 : 18),
+        p.phiStart, p.phiLength, p.thetaStart, p.thetaLength
+      );
+      break;
+    case 'CylinderGeometry':
+      refined = new THREE.CylinderGeometry(
+        p.radiusTop, p.radiusBottom, p.height,
+        Math.max(p.radialSegments ?? 8, denseGrid ? 28 : 20),
+        Math.max(p.heightSegments ?? 1, 2),
+        p.openEnded, p.thetaStart, p.thetaLength
+      );
+      break;
+    case 'ConeGeometry':
+      refined = new THREE.ConeGeometry(
+        p.radius, p.height, Math.max(p.radialSegments ?? 8, denseGrid ? 28 : 20),
+        Math.max(p.heightSegments ?? 1, 2), p.openEnded, p.thetaStart, p.thetaLength
+      );
+      break;
+    case 'CapsuleGeometry':
+      refined = new THREE.CapsuleGeometry(
+        p.radius, p.length, Math.max(p.capSegments ?? 4, 8),
+        Math.max(p.radialSegments ?? 8, denseGrid ? 20 : 16)
+      );
+      break;
+    case 'TorusGeometry':
+      refined = new THREE.TorusGeometry(
+        p.radius, p.tube, Math.max(p.radialSegments ?? 8, 16),
+        Math.max(p.tubularSegments ?? 12, denseGrid ? 40 : 28), p.arc
+      );
+      break;
+  }
+
+  if (refined) {
+    geometry.dispose();
+    return refined;
+  }
+  return geometry;
+}
+
 export function createRacerRig(
   theme: RaceThemeId,
   primary: string,
@@ -2940,6 +2995,16 @@ export function createRacerRig(
       parts = buildCar(primary, secondary, bibNum);
       break;
   }
+
+  // Upgrade every rounded primitive in every event rig so the live models
+  // keep the soft, detailed finish of the event-card artwork at phone scale.
+  parts.body.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.isMesh && mesh.geometry) {
+      mesh.geometry = refineRacerGeometry(mesh.geometry, laneCount);
+      mesh.geometry.computeVertexNormals();
+    }
+  });
 
   const baseScale = laneCount <= 8 ? 1.0 : laneCount <= 16 ? 0.88 : laneCount <= 24 ? 0.78 : 0.72;
   parts.body.scale.setScalar(baseScale);
