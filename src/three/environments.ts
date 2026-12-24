@@ -622,6 +622,7 @@ function addDistantHorizon(
   disposables: Array<{ dispose: () => void }>
 ): void {
   const palette: Record<RaceThemeId, [string, string]> = {
+    nutcracker: ['#4b203b', '#f0d18a'],
     polarbear: ['#1b4b75', '#dff6ff'],
     penguin: ['#1a4f7a', '#d8f2ff'],
     snowman: ['#33567d', '#eef6ff'],
@@ -1564,13 +1565,25 @@ function buildGantry(
     tex.repeat.set(1, 3);
     disposables.push(tex);
     pillarMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.08 });
-  } else if (event.id === 'polarbear' || event.id === 'penguin') {
+  } else if (event.id === 'polarbear') {
+    // Polar Bear Fjord: pale glacial ice with a frosted clearcoat and cold blue core.
     pillarMat = new THREE.MeshPhysicalMaterial({
-      color: '#5be2ff',
+      color: '#d9f7ff',
+      emissive: new THREE.Color('#2a9fc7'),
+      emissiveIntensity: 0.18,
+      roughness: 0.2,
+      metalness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.12,
+    });
+  } else if (event.id === 'penguin') {
+    // Penguin course keeps its deeper turquoise, polished-ice identity.
+    pillarMat = new THREE.MeshPhysicalMaterial({
+      color: '#2b9fbd',
       emissive: new THREE.Color('#004f80'),
-      emissiveIntensity: 0.3,
-      roughness: 0.14,
-      metalness: 0.16,
+      emissiveIntensity: 0.34,
+      roughness: 0.12,
+      metalness: 0.22,
       clearcoat: 1.0,
     });
   } else {
@@ -2884,9 +2897,11 @@ function addWorldScenery(
           tree.position.set(x-1.9,1.1+t*0.85,z+side*(1.8+t*0.12)); parent.add(tree); disposables.push(tree.geometry);
         }
       }
-      addSignpost(parent,18,-halfWidth-2.7,0.3,'TOY SOLDIER SQUARE','#a71932','#fff4d8','#f4c451',disposables);
-      addSignpost(parent,66,halfWidth+2.7,Math.PI-0.3,'ROYAL CLOCKWORK PALACE','#173d36','#fff4d8','#f4c451',disposables);
-      addLanternRow(parent,halfWidth+0.4,12,'#ffd77a','#9f142b',disposables,anim);
+      const soldierSign = sampleAt(18);
+      addSignpost(parent,18,soldierSign.y,soldierSign.z-halfWidth-2.7,soldierSign.yaw+0.3,'TOY SOLDIER SQUARE','#a71932','#fff4d8','#f4c451',disposables);
+      const palaceSign = sampleAt(66);
+      addSignpost(parent,66,palaceSign.y,palaceSign.z+halfWidth+2.7,palaceSign.yaw+Math.PI-0.3,'ROYAL CLOCKWORK PALACE','#173d36','#fff4d8','#f4c451',disposables);
+      addLanternRow(parent,theme,halfWidth,12,'#ffd77a','#9f142b',disposables,anim);
       break;
     }
 
@@ -3591,6 +3606,7 @@ function addWorldScenery(
 }
 
 const SKY_PALETTES: Record<RaceThemeId, { day: [string, string, string]; night: [string, string, string] }> = {
+  nutcracker: { day: ['#1b315e', '#e2c6c2', '#cda66e'], night: ['#100d28', '#3d1c3e', '#8a4c42'] },
   polarbear: { day: ['#0c74bc', '#b6ecff', '#def5ff'], night: ['#030c1f', '#103760', '#4da4d6'] },
   penguin: { day: ['#0b82cf', '#bceeff', '#d0f1ff'], night: ['#041028', '#0e3660', '#4a93c4'] },
   snowman: { day: ['#197dd6', '#d2ecff', '#eaf7ff'], night: ['#0a1632', '#1d3c6d', '#7da8d6'] },
@@ -3707,7 +3723,7 @@ export function buildRaceWorld(
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
   // Zero fog / atmospheric haze — razor-sharp full-depth visibility to the horizon
-  scene.fog = null;
+  scene.fog = new THREE.Fog(skyHorizonHex, 112, 260);
   scene.background = new THREE.Color(skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(skyTopHex, skyHorizonHex, isNight);
@@ -3719,10 +3735,10 @@ export function buildRaceWorld(
   group.add(skyDome);
 
   // Calibrated 4-point Studio Day/Night lighting rig with soft shadows and plush fill separation
-  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 1.18 : 1.48);
+  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.92 : 1.08);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(isNight ? '#f2f6ff' : '#fff8e8', isNight ? 2.25 : 2.72);
+  const keyLight = new THREE.DirectionalLight(isNight ? '#e9f1ff' : '#fff3df', isNight ? 1.85 : 2.05);
   keyLight.position.set(22, 34, 24);
   keyLight.castShadow = !isSoftwareGl;
   keyLight.shadow.mapSize.width = isSoftwareGl ? 512 : 2048;
@@ -3740,7 +3756,7 @@ export function buildRaceWorld(
   group.add(keyLight.target);
 
   // Soft camera-side bounce fill light so plush fabrics & faces never have harsh dark undersides
-  const fillLight = new THREE.DirectionalLight(isNight ? '#8bb6f2' : '#e6f3ff', isNight ? 0.68 : 0.78);
+  const fillLight = new THREE.DirectionalLight(isNight ? '#8bb6f2' : '#d9edff', isNight ? 0.42 : 0.48);
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
 
@@ -3749,7 +3765,7 @@ export function buildRaceWorld(
     : event.id === 'unicorn' || event.id === 'candy' || event.id === 'cake' ? '#ff6ec7'
     : event.id === 'car' ? '#ffd040'
     : '#ffdba8',
-    isNight ? 1.42 : 1.16
+    isNight ? 0.92 : 0.78
   );
   rimLight.position.set(-22, 18, -28);
   group.add(rimLight);

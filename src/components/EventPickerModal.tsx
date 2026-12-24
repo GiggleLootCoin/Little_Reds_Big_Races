@@ -60,9 +60,9 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
         <header className="shrink-0 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#231218] via-[#171b27] to-[#0e131d] px-4 py-4 sm:px-7 sm:py-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="font-eyebrow text-[10px] text-[#ffe08a] sm:text-[11px]">{RACE_EVENTS.length} bespoke 3D racing worlds</div>
+              <div className="font-eyebrow text-[10px] text-[#ffe08a] sm:text-[11px]">{RACE_EVENTS.length} distinct racing worlds</div>
               <h2 className="mt-1 font-display text-xl font-black tracking-[-0.02em] text-[#fffaf2] sm:text-3xl">Choose Your Racing Event</h2>
-              <p className="mt-1 text-xs text-slate-300 sm:text-sm">Select any arena to instantly transform the course, terrain, racers, and atmosphere.</p>
+              <p className="mt-1 text-xs text-slate-300 sm:text-sm">Choose an arena to change the course, terrain, racers, and atmosphere.</p>
             </div>
             <button type="button" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-slate-200 hover:border-[#ffe08a]/55 hover:bg-white/15" aria-label="Close event picker"><X className="h-5 w-5" /></button>
           </div>

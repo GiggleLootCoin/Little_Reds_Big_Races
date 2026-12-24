@@ -775,7 +775,7 @@ export default function App() {
               Little Red&apos;s Big Races
             </h1>
             <p className="mt-2 text-xs sm:text-sm font-semibold text-[#f3e6c8]">
-              {RACE_EVENTS.length} Sculpted 3D Worlds · Up to 100 Racers · {CHRISTMAS_TRACKS.length} Orchestral Songs
+              {RACE_EVENTS.length} Distinct 3D Worlds · Up to 100 Racers · {CHRISTMAS_TRACKS.length} Original Soundtrack Themes
             </p>
 
             <div className="mt-6 w-full max-w-[23rem]">
@@ -937,7 +937,7 @@ export default function App() {
                 <p
                   className="max-w-lg text-sm sm:text-base font-semibold leading-snug text-[#fffaf2] text-hud-crisp"
                 >
-                  {RACE_EVENTS.length} sculpted 3D worlds · Up to 100 racers free · {CHRISTMAS_TRACKS.length} holiday &amp; everyday songs with live preview.
+                  {RACE_EVENTS.length} distinct 3D racing worlds · Up to 100 racers free · {CHRISTMAS_TRACKS.length} original soundtrack themes with live preview.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">

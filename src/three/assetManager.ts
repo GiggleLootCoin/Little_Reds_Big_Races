@@ -50,6 +50,8 @@ export interface PbrTextureSet {
 }
 
 const WORLD_PROFILES: Record<RaceThemeId, WorldAssetProfile> = {
+  // Polar Bear Fjord Sprint has its own arctic material/lighting profile; do not silently fall back to the generic snowman world.
+  polarbear: { hdri: 'winter_evening', groundPbr: 'snow', trackPbr: 'marble', envIntensity: 0.62, skyEnvBackdrop: false, trackRoughnessScale: 0.24, trackNormalScale: 0.72, groundNormalScale: 1.12 },
   penguin: { hdri: 'winter_evening', groundPbr: 'snow', trackPbr: 'marble', envIntensity: 0.48, skyEnvBackdrop: false, trackRoughnessScale: 0.22, trackNormalScale: 0.55, groundNormalScale: 0.9 },
   snowman: { hdri: 'snowy_park', groundPbr: 'snow', trackPbr: 'snow', envIntensity: 0.36, skyEnvBackdrop: true, trackRoughnessScale: 0.78, trackNormalScale: 0.85, groundNormalScale: 1.0 },
   gingerbread: { hdri: 'village_night', groundPbr: 'snow', trackPbr: 'courtyard', envIntensity: 0.46, skyEnvBackdrop: false, trackRoughnessScale: 0.82, trackNormalScale: 0.9, groundNormalScale: 0.85 },

@@ -419,8 +419,9 @@ class RaceAudioEngine {
       case 'caroler': case 'market': note([523, 659, 784, 988][tick % 4], 'sine', 0.34, 0.04); break;
       case 'candy': note(tick % 2 ? 1568 : 1175, 'sine', 0.18, 0.035, 1900); break;
       case 'workshop': note(tick % 2 ? 220 : 330, 'triangle', 0.11, 0.05, 110); note(1760, 'sine', 0.16, 0.018); break;
+      case 'nutcracker': { const chord = [392, 493.88, 587.33, 783.99]; note(chord[tick % 4], 'sawtooth', 0.26, 0.026, chord[tick % 4] * 0.985); if (tick % 2 === 0) note(98, 'triangle', 0.18, 0.065, 62); if (tick % 4 === 0) this.playSleighBellBurst(now + 0.06, 0.025); break; }
+      case 'steam': note(tick % 2 ? 146.83 : 110, 'sawtooth', 0.3, 0.045, 55); if (tick % 3 === 0) note(659.25, 'triangle', 0.16, 0.025, 440); break;
       case 'reindeer': case 'forest': note(tick % 2 ? 392 : 294, 'triangle', 0.28, 0.035, 196); if (tick % 4 === 0) this.playSleighBellBurst(now, 0.045); break;
-      case 'steam': note(110 + (tick % 3) * 24, 'sawtooth', 0.32, 0.06, 58); if (tick % 3 === 0) note(880, 'sine', 0.1, 0.025, 440); break;
       case 'cupcake': case 'unicorn': note([784, 988, 1175, 1568][tick % 4], 'sine', 0.28, 0.04, 1175); break;
       default: note(440, 'triangle', 0.12, 0.025, 330); break;
     }
@@ -448,6 +449,11 @@ class RaceAudioEngine {
       } else if (profile === 'engine') {
         filter.type = 'lowpass';
         filter.frequency.value = 340;
+      } else if (profile === 'polarbear') {
+        // Wide, low arctic wind bed; transient paw-crunches remain clear above it.
+        filter.type = 'lowpass';
+        filter.frequency.value = 285;
+        filter.Q.value = 0.32;
       } else if (profile === 'sleigh' || profile === 'bells') {
         filter.type = 'bandpass';
         filter.frequency.value = 520;
@@ -458,7 +464,7 @@ class RaceAudioEngine {
       }
       const bedGain = ctx.createGain();
       bedGain.gain.setValueAtTime(0.001, ctx.currentTime);
-      bedGain.gain.linearRampToValueAtTime(profile === 'splash' ? 0.24 : profile === 'engine' ? 0.22 : 0.14, ctx.currentTime + 0.45);
+      bedGain.gain.linearRampToValueAtTime(profile === 'splash' ? 0.24 : profile === 'engine' ? 0.22 : profile === 'polarbear' ? 0.105 : 0.14, ctx.currentTime + 0.45);
       src.connect(filter);
       filter.connect(bedGain);
       bedGain.connect(this.masterGain);
@@ -555,7 +561,7 @@ class RaceAudioEngine {
         this.playEngineRev(now, 0.065, 0.24);
       } else if (profile === 'turkey') {
         if (tick % 4 === 0) this.playTurkeyGobble(now, 0.08);
-      } else if (['ice','santa','caroler','market','gift','candy','workshop','reindeer','forest','steam','cupcake','unicorn'].includes(profile)) {
+      } else if (['ice','santa','caroler','market','gift','candy','workshop','nutcracker','reindeer','forest','steam','cupcake','unicorn'].includes(profile)) {
         this.playTrackAccent(profile, now, tick);
       } else if (profile === 'chime' || profile === 'sparkle') {
         const notes = [659.25, 783.99, 987.77, 1174.66, 1318.51];
