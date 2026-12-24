@@ -52,72 +52,6 @@ export interface TrackSample {
 function evalTrackCenter(theme: RaceThemeId, x: number): { y: number; z: number; bankScale: number } {
   const t = Math.max(0, Math.min(1, x / TRACK_LENGTH));
   switch (theme) {
-    case 'nutcracker': {
-      const stripe = createStripeTexture('#c51d35', '#fff1cf', maxAnisotropy, 1);
-      stripe.repeat.set(1, 5);
-      const red = new THREE.MeshStandardMaterial({ color: '#9f142b', roughness: 0.34, metalness: 0.12 });
-      const velvet = new THREE.MeshStandardMaterial({ color: '#173d36', roughness: 0.78 });
-      const gold = new THREE.MeshPhysicalMaterial({ color: '#f3c451', roughness: 0.2, metalness: 0.88, clearcoat: 0.6 });
-      const cream = new THREE.MeshStandardMaterial({ color: '#fff0ce', roughness: 0.65 });
-      const pine = new THREE.MeshStandardMaterial({ color: '#123e32', roughness: 0.9 });
-      disposables.push(stripe, red, velvet, gold, cream, pine);
-      // Palace turrets, peppermint watchtowers and glowing royal windows.
-      for(let i=0;i<8;i++){
-        const x=5+i*11.5, side=i%2===0?-1:1, z=side*(halfWidth+10.5);
-        const tower=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.9,7.2,12),red);
-        tower.position.set(x,3.6,z); tower.castShadow=true; parent.add(tower); disposables.push(tower.geometry);
-        const roof=new THREE.Mesh(new THREE.ConeGeometry(2.05,3.5,12),gold);
-        roof.position.set(x,8.95,z); roof.castShadow=true; parent.add(roof); disposables.push(roof.geometry);
-        const cap=new THREE.Mesh(new THREE.SphereGeometry(0.28,12,8),cream);
-        cap.position.set(x,10.78,z); parent.add(cap); disposables.push(cap.geometry);
-        for(let w=0;w<3;w++){
-          const win=new THREE.Mesh(new THREE.BoxGeometry(0.62,1.1,0.12),new THREE.MeshBasicMaterial({color:w%2?'#ffd978':'#fff0b0'}));
-          win.position.set(x,2.5+w*1.45,z+(side<0?1.58:-1.58)); parent.add(win); disposables.push(win.geometry,win.material as THREE.Material);
-        }
-      }
-      // Giant clockwork gears mounted like illuminated palace ornaments.
-      for(let i=0;i<9;i++){
-        const x=7+i*10, side=i%2===0?-1:1;
-        const gear=new THREE.Mesh(new THREE.TorusGeometry(1.65,0.22,10,20),gold);
-        gear.position.set(x,5.3,side*(halfWidth+5.4)); gear.rotation.y=Math.PI/2; parent.add(gear);
-        const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.38,12),red);
-        hub.position.copy(gear.position); hub.rotation.z=Math.PI/2; parent.add(hub);
-        anim.spinners.push({obj:gear,axis:'x',speed:side*0.32});
-        disposables.push(gear.geometry,hub.geometry);
-      }
-      // Candy-striped arches over the track and velvet pennants.
-      for(let x=10;x<TRACK_LENGTH;x+=20){
-        const arch=new THREE.Mesh(new THREE.TorusGeometry(halfWidth+1.1,0.2,10,48,Math.PI),gold);
-        arch.rotation.z=Math.PI/2; arch.position.set(x,5.4,0); parent.add(arch); disposables.push(arch.geometry);
-        for(const side of [-1,1]){
-          const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.24,5.2,12),new THREE.MeshStandardMaterial({map:stripe,roughness:0.32}));
-          pole.position.set(x,2.6,side*(halfWidth+0.7)); parent.add(pole); disposables.push(pole.geometry,pole.material as THREE.Material);
-          const flag=new THREE.Mesh(new THREE.ConeGeometry(0.46,1.25,4),red);
-          flag.position.set(x+0.25,5.1,side*(halfWidth+1.4)); flag.rotation.z=Math.PI/2; parent.add(flag); disposables.push(flag.geometry);
-        }
-      }
-      // Toy drums, wrapped presents and miniature evergreen groves.
-      for(let i=0;i<14;i++){
-        const x=4+i*6.5, side=i%2===0?-1:1, z=side*(halfWidth+3.2);
-        const drum=new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.72,0.9,16),i%2?red:velvet);
-        drum.position.set(x,0.48,z); parent.add(drum); disposables.push(drum.geometry);
-        const top=new THREE.Mesh(new THREE.CylinderGeometry(0.74,0.74,0.1,16),gold);
-        top.position.set(x,0.98,z); parent.add(top); disposables.push(top.geometry);
-        const present=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.1,1.1),i%2?cream:red);
-        present.position.set(x+1.8,0.62,z*1.04); parent.add(present); disposables.push(present.geometry);
-        const ribbon=new THREE.Mesh(new THREE.BoxGeometry(1.16,0.12,1.16),gold);
-        ribbon.position.copy(present.position); parent.add(ribbon); disposables.push(ribbon.geometry);
-        for(let t=0;t<3;t++){
-          const tree=new THREE.Mesh(new THREE.ConeGeometry(1.2-t*0.22,2.6,8),pine);
-          tree.position.set(x-1.9,1.1+t*0.85,z+side*(1.8+t*0.12)); parent.add(tree); disposables.push(tree.geometry);
-        }
-      }
-      addSignpost(parent,18,-halfWidth-2.7,0.3,'TOY SOLDIER SQUARE','#a71932','#fff4d8','#f4c451',disposables);
-      addSignpost(parent,66,halfWidth+2.7,Math.PI-0.3,'ROYAL CLOCKWORK PALACE','#173d36','#fff4d8','#f4c451',disposables);
-      addLanternRow(parent,halfWidth+0.4,12,'#ffd77a','#9f142b',disposables,anim);
-      break;
-    }
-
     case 'polarbear':
       return { y: 0.9 + Math.sin(x * 0.044 + 0.4) * 0.85, z: Math.sin(x * 0.052) * 5.2, bankScale: 0.14 };
     case 'duck':
@@ -2885,6 +2819,72 @@ function addWorldScenery(
           }
         }
       }
+      break;
+    }
+
+    case 'nutcracker': {
+      const stripe = createStripeTexture('#c51d35', '#fff1cf', maxAnisotropy, 1);
+      stripe.repeat.set(1, 5);
+      const red = new THREE.MeshStandardMaterial({ color: '#9f142b', roughness: 0.34, metalness: 0.12 });
+      const velvet = new THREE.MeshStandardMaterial({ color: '#173d36', roughness: 0.78 });
+      const gold = new THREE.MeshPhysicalMaterial({ color: '#f3c451', roughness: 0.2, metalness: 0.88, clearcoat: 0.6 });
+      const cream = new THREE.MeshStandardMaterial({ color: '#fff0ce', roughness: 0.65 });
+      const pine = new THREE.MeshStandardMaterial({ color: '#123e32', roughness: 0.9 });
+      disposables.push(stripe, red, velvet, gold, cream, pine);
+      // Palace turrets, peppermint watchtowers and glowing royal windows.
+      for(let i=0;i<8;i++){
+        const x=5+i*11.5, side=i%2===0?-1:1, z=side*(halfWidth+10.5);
+        const tower=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.9,7.2,12),red);
+        tower.position.set(x,3.6,z); tower.castShadow=true; parent.add(tower); disposables.push(tower.geometry);
+        const roof=new THREE.Mesh(new THREE.ConeGeometry(2.05,3.5,12),gold);
+        roof.position.set(x,8.95,z); roof.castShadow=true; parent.add(roof); disposables.push(roof.geometry);
+        const cap=new THREE.Mesh(new THREE.SphereGeometry(0.28,12,8),cream);
+        cap.position.set(x,10.78,z); parent.add(cap); disposables.push(cap.geometry);
+        for(let w=0;w<3;w++){
+          const win=new THREE.Mesh(new THREE.BoxGeometry(0.62,1.1,0.12),new THREE.MeshBasicMaterial({color:w%2?'#ffd978':'#fff0b0'}));
+          win.position.set(x,2.5+w*1.45,z+(side<0?1.58:-1.58)); parent.add(win); disposables.push(win.geometry,win.material as THREE.Material);
+        }
+      }
+      // Giant clockwork gears mounted like illuminated palace ornaments.
+      for(let i=0;i<9;i++){
+        const x=7+i*10, side=i%2===0?-1:1;
+        const gear=new THREE.Mesh(new THREE.TorusGeometry(1.65,0.22,10,20),gold);
+        gear.position.set(x,5.3,side*(halfWidth+5.4)); gear.rotation.y=Math.PI/2; parent.add(gear);
+        const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.38,12),red);
+        hub.position.copy(gear.position); hub.rotation.z=Math.PI/2; parent.add(hub);
+        anim.spinners.push({obj:gear,axis:'x',speed:side*0.32});
+        disposables.push(gear.geometry,hub.geometry);
+      }
+      // Candy-striped arches over the track and velvet pennants.
+      for(let x=10;x<TRACK_LENGTH;x+=20){
+        const arch=new THREE.Mesh(new THREE.TorusGeometry(halfWidth+1.1,0.2,10,48,Math.PI),gold);
+        arch.rotation.z=Math.PI/2; arch.position.set(x,5.4,0); parent.add(arch); disposables.push(arch.geometry);
+        for(const side of [-1,1]){
+          const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.24,5.2,12),new THREE.MeshStandardMaterial({map:stripe,roughness:0.32}));
+          pole.position.set(x,2.6,side*(halfWidth+0.7)); parent.add(pole); disposables.push(pole.geometry,pole.material as THREE.Material);
+          const flag=new THREE.Mesh(new THREE.ConeGeometry(0.46,1.25,4),red);
+          flag.position.set(x+0.25,5.1,side*(halfWidth+1.4)); flag.rotation.z=Math.PI/2; parent.add(flag); disposables.push(flag.geometry);
+        }
+      }
+      // Toy drums, wrapped presents and miniature evergreen groves.
+      for(let i=0;i<14;i++){
+        const x=4+i*6.5, side=i%2===0?-1:1, z=side*(halfWidth+3.2);
+        const drum=new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.72,0.9,16),i%2?red:velvet);
+        drum.position.set(x,0.48,z); parent.add(drum); disposables.push(drum.geometry);
+        const top=new THREE.Mesh(new THREE.CylinderGeometry(0.74,0.74,0.1,16),gold);
+        top.position.set(x,0.98,z); parent.add(top); disposables.push(top.geometry);
+        const present=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.1,1.1),i%2?cream:red);
+        present.position.set(x+1.8,0.62,z*1.04); parent.add(present); disposables.push(present.geometry);
+        const ribbon=new THREE.Mesh(new THREE.BoxGeometry(1.16,0.12,1.16),gold);
+        ribbon.position.copy(present.position); parent.add(ribbon); disposables.push(ribbon.geometry);
+        for(let t=0;t<3;t++){
+          const tree=new THREE.Mesh(new THREE.ConeGeometry(1.2-t*0.22,2.6,8),pine);
+          tree.position.set(x-1.9,1.1+t*0.85,z+side*(1.8+t*0.12)); parent.add(tree); disposables.push(tree.geometry);
+        }
+      }
+      addSignpost(parent,18,-halfWidth-2.7,0.3,'TOY SOLDIER SQUARE','#a71932','#fff4d8','#f4c451',disposables);
+      addSignpost(parent,66,halfWidth+2.7,Math.PI-0.3,'ROYAL CLOCKWORK PALACE','#173d36','#fff4d8','#f4c451',disposables);
+      addLanternRow(parent,halfWidth+0.4,12,'#ffd77a','#9f142b',disposables,anim);
       break;
     }
 
