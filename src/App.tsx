@@ -94,6 +94,7 @@ export default function App() {
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
+  const [engineReady, setEngineReady] = useState(false);
   const [christmasMusicOn, setChristmasMusicOn] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<MusicTrackInfo>(() => christmasMusic.getCurrentTrack());
   const [phase, setPhase] = useState<RacePhase>('title');
@@ -137,24 +138,28 @@ export default function App() {
     window.setTimeout(() => setNotice((prev) => (prev === msg ? null : prev)), 2600);
   }, []);
 
-  // Reliable visible loading animation: begin at 0%, progress smoothly, then reveal the landing screen at 100%.
+  // Loading starts at 0 and only completes after the 3D engine has mounted.
   useEffect(() => {
-    if (!showOpeningScreen) return;
+    if (!showOpeningScreen || !engineReady) return;
     setLoadingProgress(0);
-    const totalMs = 5200;
-    const startedAt = performance.now();
-    const interval = window.setInterval(() => {
-      const elapsed = performance.now() - startedAt;
-      const pct = Math.min(100, Math.floor((elapsed / totalMs) * 100));
+    let frame = 0;
+    let start = 0;
+    let raf = 0;
+    const tick = (now: number) => {
+      if (!start) start = now;
+      const elapsed = now - start;
+      const eased = 1 - Math.pow(1 - Math.min(1, elapsed / 1450), 3);
+      const pct = Math.min(100, Math.floor(eased * 100));
       setLoadingProgress(pct);
-      if (elapsed >= totalMs) {
-        window.clearInterval(interval);
-        setLoadingProgress(100);
-        window.setTimeout(() => setShowOpeningScreen(false), 250);
+      if (pct >= 100) {
+        window.setTimeout(() => setShowOpeningScreen(false), 180);
+      } else {
+        raf = window.requestAnimationFrame(tick);
       }
-    }, 50);
-    return () => window.clearInterval(interval);
-  }, [showOpeningScreen]);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [showOpeningScreen, engineReady]);
 
   // Persist settings/lists/history to localStorage
   useEffect(() => {
@@ -258,6 +263,7 @@ export default function App() {
       engine.attachLabelsLayer(labelsMountRef.current);
     }
     engineRef.current = engine;
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => setEngineReady(true)));
 
     return () => {
       raceAudio.stopAtmosphere();
@@ -677,7 +683,7 @@ export default function App() {
             src={`${import.meta.env.BASE_URL}images/banner-sleds.jpg`}
             alt=""
             aria-hidden="true"
-            className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-15"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#080b12]/55 via-[#080b12]/75 to-[#080b12]/95" />
 
@@ -724,8 +730,8 @@ export default function App() {
               </div>
               <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#ffe08a] bg-[#171923] shadow-[0_3px_18px_rgba(0,0,0,0.75),0_0_14px_rgba(245,210,122,0.2)]">
                 <div
-                  className="relative h-full rounded-full transition-[width] duration-100"
-                  style={{ width: `${loadingProgress}%`, backgroundColor: "#c51f30", backgroundImage: "repeating-linear-gradient(135deg, #fff9e9 0 9px, #c51f30 9px 18px)", backgroundSize: "36px 36px", boxShadow: "inset 0 1px 2px rgba(255,255,255,.4), 0 0 10px rgba(255,220,130,.25)", animation: "candyStripeTravel .65s linear infinite" }}
+                  className="loading-candy-stripes relative h-full rounded-full transition-[width] duration-150 ease-out"
+                  style={{ width: `${loadingProgress}%`, backgroundColor: "#c51f30", backgroundImage: "repeating-linear-gradient(135deg, #ffffff 0 9px, #c51f30 9px 18px)", backgroundSize: "36px 36px", boxShadow: "inset 0 1px 2px rgba(255,255,255,.4), 0 0 10px rgba(255,220,130,.25)" }}
                 />
               </div>
             </div>
