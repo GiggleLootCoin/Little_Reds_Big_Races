@@ -152,7 +152,7 @@ export class RaceEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = true;
@@ -178,7 +178,7 @@ export class RaceEngine {
 
     this.shadowTex = createContactShadowTexture();
     this.trailSprite = createParticleSpriteTexture('soft');
-    this.trailMax = this.isSoftwareGl ? 90 : 280;
+    this.trailMax = this.isSoftwareGl ? 65 : 160;
     this.trailPos = new Float32Array(this.trailMax * 3);
     this.trailVel = new Float32Array(this.trailMax * 3);
     this.trailLife = new Float32Array(this.trailMax);
