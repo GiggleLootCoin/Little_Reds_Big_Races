@@ -2834,10 +2834,10 @@ export function buildRaceWorld(
   group.add(skyDome);
 
   // Upgraded 3-point lighting rig with warm/cool contrast + crisp rim backlight
-  const hemi = new THREE.HemisphereLight(event.skyHorizonHex, event.groundHex, isNight ? 0.42 : 0.48);
+  const hemi = new THREE.HemisphereLight(event.skyHorizonHex, event.groundHex, isNight ? 0.54 : 0.60);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(isNight ? '#fff0d4' : '#fff8e8', isNight ? 0.95 : 1.05);
+  const keyLight = new THREE.DirectionalLight(isNight ? '#fff0d4' : '#fff8e8', isNight ? 1.20 : 1.34);
   keyLight.position.set(22, 34, 24);
   keyLight.castShadow = !isSoftwareGl;
   keyLight.shadow.mapSize.width = isSoftwareGl ? 512 : 2048;
@@ -2858,7 +2858,7 @@ export function buildRaceWorld(
     : event.id === 'unicorn' || event.id === 'candy' || event.id === 'cake' ? '#ff6ec7'
     : event.id === 'car' ? '#ffd040'
     : '#ffdba8',
-    0.24
+    0.42
   );
   rimLight.position.set(-22, 18, -28);
   group.add(rimLight);
