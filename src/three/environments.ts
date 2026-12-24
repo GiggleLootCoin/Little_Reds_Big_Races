@@ -52,6 +52,8 @@ export interface TrackSample {
 function evalTrackCenter(theme: RaceThemeId, x: number): { y: number; z: number; bankScale: number } {
   const t = Math.max(0, Math.min(1, x / TRACK_LENGTH));
   switch (theme) {
+    case 'nutcracker':
+      return { y: 0.35 + Math.sin(x * 0.05) * 0.35, z: Math.sin(x * 0.045) * 3.2, bankScale: 0.06 };
     case 'polarbear':
       return { y: 0.9 + Math.sin(x * 0.044 + 0.4) * 0.85, z: Math.sin(x * 0.052) * 5.2, bankScale: 0.14 };
     case 'duck':
