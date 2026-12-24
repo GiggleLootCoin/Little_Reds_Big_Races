@@ -2834,7 +2834,7 @@ export function buildRaceWorld(
   group.add(skyDome);
 
   // Upgraded 3-point lighting rig with warm/cool contrast + crisp rim backlight
-  const hemi = new THREE.HemisphereLight(event.skyHorizonHex, event.groundHex, isNight ? 0.54 : 0.60);
+  const hemi = new THREE.HemisphereLight(event.skyHorizonHex, event.groundHex, isNight ? 0.58 : 0.66);
   group.add(hemi);
 
   const keyLight = new THREE.DirectionalLight(isNight ? '#fff0d4' : '#fff8e8', isNight ? 1.20 : 1.34);
