@@ -266,7 +266,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                       onReshuffleLineup();
                       flash('Shuffled lane order!');
                     }}
-                    className="btn-obsidian flex min-h-[40px] items-center gap-2 rounded-xl px-4 text-xs font-semibold whitespace-nowrap"
+                    className="btn-obsidian flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-semibold whitespace-nowrap"
                   >
                     <Shuffle className="h-3.5 w-3.5 text-[#ffe08a]" />
                     Shuffle Order
@@ -275,7 +275,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                     <button
                       type="button"
                       onClick={handleRemoveDuplicates}
-                      className="flex min-h-[40px] items-center gap-2 rounded-xl border border-amber-400/45 bg-amber-950/50 px-4 text-xs font-semibold text-amber-100 hover:bg-amber-900/60 transition-colors whitespace-nowrap"
+                      className="flex min-h-[44px] items-center gap-2 rounded-xl border border-amber-400/45 bg-amber-950/50 px-4 text-xs font-semibold text-amber-100 hover:bg-amber-900/60 transition-colors whitespace-nowrap"
                     >
                       Remove {duplicateCount} Duplicates
                     </button>
@@ -286,7 +286,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                   <button
                     type="button"
                     onClick={() => onChangeNames([])}
-                    className="min-h-[40px] rounded-xl px-3 text-xs font-semibold text-rose-300 hover:bg-rose-950/40 hover:text-rose-200 transition-colors"
+                    className="min-h-[44px] rounded-xl px-3 text-xs font-semibold text-rose-300 hover:bg-rose-950/40 hover:text-rose-200 transition-colors"
                   >
                     Clear All
                   </button>
@@ -340,7 +340,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => onChangeNames(names.filter((_, i) => i !== idx))}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300 transition-colors"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300 transition-colors"
                         aria-label={`Remove ${name}`}
                       >
                         <X className="h-4 w-4" />
@@ -426,7 +426,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                           flash(`Loaded "${list.title}".`);
                           setTab('list');
                         }}
-                        className="btn-obsidian flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap"
+                        className="btn-obsidian flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap"
                       >
                         <Check className="h-3.5 w-3.5 text-[#ffe08a]" />
                         Load List
@@ -434,7 +434,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteList(list.id)}
-                        className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-white/12 bg-white/5 text-slate-400 hover:border-rose-400/50 hover:bg-rose-950/40 hover:text-rose-300 transition-colors"
+                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-slate-400 hover:border-rose-400/50 hover:bg-rose-950/40 hover:text-rose-300 transition-colors"
                         aria-label={`Delete ${list.title}`}
                       >
                         <Trash2 className="h-4 w-4" />

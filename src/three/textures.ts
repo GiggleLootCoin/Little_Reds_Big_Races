@@ -6,7 +6,8 @@ function configureTexture(
   repeatX: number,
   repeatY: number,
   maxAnisotropy: number,
-  isColor = true
+  isColor = true,
+  isShared = false
 ): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
@@ -14,6 +15,7 @@ function configureTexture(
   tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.anisotropy = Math.max(1, maxAnisotropy);
+  if (isShared) tex.userData.sharedAsset = true;
   tex.needsUpdate = true;
   return tex;
 }
@@ -272,9 +274,9 @@ export function createClothTexturePair(
 
   const normalCanvas = buildNormalCanvasFromHeight(heightC, 3.0);
   const set: TactileTextureSet = {
-    map: configureTexture(albedo, 1, 1, maxAnisotropy, true),
-    normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false),
-    roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false),
+    map: configureTexture(albedo, 1, 1, maxAnisotropy, true, true),
+    normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false, true),
+    roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false, true),
   };
   tactileTexCache.set(key, set);
   return set;
@@ -348,9 +350,9 @@ export function createKnitTexturePair(
 
   const normalCanvas = buildNormalCanvasFromHeight(heightC, 3.2);
   const set: TactileTextureSet = {
-    map: configureTexture(albedo, 2, 1, maxAnisotropy, true),
-    normalMap: configureTexture(normalCanvas, 2, 1, maxAnisotropy, false),
-    roughnessMap: configureTexture(roughC, 2, 1, maxAnisotropy, false),
+    map: configureTexture(albedo, 2, 1, maxAnisotropy, true, true),
+    normalMap: configureTexture(normalCanvas, 2, 1, maxAnisotropy, false, true),
+    roughnessMap: configureTexture(roughC, 2, 1, maxAnisotropy, false, true),
   };
   tactileTexCache.set(key, set);
   return set;
@@ -427,9 +429,9 @@ export function createPlushFeatherTexturePair(
 
   const normalCanvas = buildNormalCanvasFromHeight(heightC, 2.7);
   const set: TactileTextureSet = {
-    map: configureTexture(albedo, 1, 1, maxAnisotropy, true),
-    normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false),
-    roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false),
+    map: configureTexture(albedo, 1, 1, maxAnisotropy, true, true),
+    normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false, true),
+    roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false, true),
   };
   tactileTexCache.set(key, set);
   return set;
@@ -498,9 +500,9 @@ export function createSouthwestBlanketTexturePair(
 
   const normalCanvas = buildNormalCanvasFromHeight(heightC, 2.8);
   const set: TactileTextureSet = {
-    map: configureTexture(albedo, 1, 1, maxAnisotropy, true),
-    normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false),
-    roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false),
+    map: configureTexture(albedo, 1, 1, maxAnisotropy, true, true),
+    normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false, true),
+    roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false, true),
   };
   tactileTexCache.set(key, set);
   return set;
@@ -1152,6 +1154,66 @@ export function createTrackTexture(
       ctx.quadraticCurveTo(x + 28, y + (seeded(i * 5) - 0.5) * 18, x + 64, y);
       ctx.stroke();
     }
+  } else if (theme === 'nutcracker') {
+    // Royal Nutcracker Palace Grand Promenade: cream veined marble edges flanking crimson velvet & gold brocade carpet
+    ctx.fillStyle = '#ede3d1';
+    ctx.fillRect(0, 0, w, h);
+
+    // Parquet & marble edge inlays
+    const tile = 32;
+    for (let x = 0; x < w; x += tile) {
+      for (const yEdge of [0, h - 32]) {
+        const alt = (x / tile) % 2 === 0;
+        ctx.fillStyle = alt ? '#f5eee1' : '#dec9a6';
+        ctx.fillRect(x + 1, yEdge + 1, tile - 2, 30);
+        ctx.strokeStyle = '#b98b34';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 1, yEdge + 1, tile - 2, 30);
+      }
+    }
+
+    // Deep royal velvet runner down center
+    const velvetGrad = ctx.createLinearGradient(0, 26, 0, h - 26);
+    velvetGrad.addColorStop(0, '#5a0c1b');
+    velvetGrad.addColorStop(0.18, '#8d142a');
+    velvetGrad.addColorStop(0.5, '#a81b34');
+    velvetGrad.addColorStop(0.82, '#8d142a');
+    velvetGrad.addColorStop(1, '#5a0c1b');
+    ctx.fillStyle = velvetGrad;
+    ctx.fillRect(0, 26, w, h - 52);
+
+    // Woven velvet pile & gold filigree embroidery diamonds
+    for (let i = 0; i < 1600; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 224, 150, 0.06)' : 'rgba(25, 2, 8, 0.14)';
+      ctx.fillRect(seeded(i * 3) * w, 28 + seeded(i * 7) * (h - 56), 3, 3);
+    }
+    ctx.strokeStyle = 'rgba(244, 195, 79, 0.36)';
+    ctx.lineWidth = 2.5;
+    for (let x = 48; x < w; x += 96) {
+      for (let i = 0; i < lines; i++) {
+        const cy = (i + 0.5) * laneStep;
+        if (cy < 36 || cy > h - 36) continue;
+        ctx.beginPath();
+        ctx.moveTo(x - 14, cy);
+        ctx.lineTo(x, cy - 8);
+        ctx.lineTo(x + 14, cy);
+        ctx.lineTo(x, cy + 8);
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+
+    // Heavy braided gold trim & brass stud borders
+    ctx.fillStyle = '#e7b848';
+    ctx.fillRect(0, 22, w, 7);
+    ctx.fillRect(0, h - 29, w, 7);
+    ctx.fillStyle = '#8b1428';
+    for (let x = 16; x < w; x += 32) {
+      ctx.beginPath();
+      ctx.arc(x, 25.5, 2.5, 0, Math.PI * 2);
+      ctx.arc(x, h - 25.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
     // High-grip motorsport asphalt with painted apex FIA red/white curbs & rubberized racing grooves
     const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -1335,6 +1397,14 @@ export function createTrackBumpTexture(
       ctx.lineTo(sx + 16 + seeded(i * 5) * 45, sy + (seeded(i * 11) - 0.5) * 12);
       ctx.stroke();
     }
+  } else if (theme === 'nutcracker') {
+    ctx.fillStyle = '#a0a0a0';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#707070';
+    ctx.fillRect(0, 14, w, h - 28);
+    ctx.fillStyle = '#e6e6e6';
+    ctx.fillRect(0, 11, w, 4);
+    ctx.fillRect(0, h - 15, w, 4);
   } else {
     for (let i = 0; i < 2800; i++) {
       const v = 70 + Math.floor(seeded(i * 3) * 120);
@@ -1474,6 +1544,19 @@ export function createTrackNormalTexture(
       ctx.lineTo(sx + 18 + seeded(i * 5) * 45, sy + (seeded(i * 11) - 0.5) * 14);
       ctx.stroke();
     }
+  } else if (theme === 'nutcracker') {
+    ctx.fillStyle = '#929292';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#6c6c6c';
+    ctx.fillRect(0, 14, w, h - 28);
+    for (let i = 0; i < 1200; i++) {
+      const v = 90 + Math.floor(seeded(i * 3) * 45);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(seeded(i * 7) * w, 15 + seeded(i * 11) * (h - 30), 2, 2);
+    }
+    ctx.fillStyle = '#ededed';
+    ctx.fillRect(0, 11, w, 4);
+    ctx.fillRect(0, h - 15, w, 4);
   } else {
     for (let i = 0; i < 3200; i++) {
       const v = 64 + Math.floor(seeded(i * 3) * 130);
@@ -1550,6 +1633,15 @@ export function createTrackRoughnessTexture(
       const cy = (i + 0.5) * laneStep;
       ctx.fillRect(0, cy - laneStep * 0.24, w, laneStep * 0.48);
     }
+  } else if (theme === 'nutcracker') {
+    ctx.fillStyle = '#dcdcdc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#2d2d2d';
+    ctx.fillRect(0, 0, w, 13);
+    ctx.fillRect(0, h - 13, w, 13);
+    ctx.fillStyle = '#383838';
+    ctx.fillRect(0, 11, w, 4);
+    ctx.fillRect(0, h - 15, w, 4);
   } else {
     ctx.fillStyle = '#d4d4d4';
     ctx.fillRect(0, 0, w, h);
@@ -1915,12 +2007,19 @@ export function createPlaidTexture(primary: string, secondary: string): THREE.Ca
   return tex;
 }
 
-/** High-resolution 512x512 brushed championship racing bib texture with corner grommets */
+const bibTexCache = new Map<string, THREE.CanvasTexture>();
+
+/** Crisp 256x256 cached championship racing bib texture with corner grommets */
 export function createBibTexture(number: number, borderColor: string): THREE.CanvasTexture {
+  const key = `${number}:${borderColor}`;
+  const cached = bibTexCache.get(key);
+  if (cached) return cached;
+
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
+  ctx.scale(0.5, 0.5);
 
   const bg = ctx.createLinearGradient(0, 0, 0, 512);
   bg.addColorStop(0, '#ffffff');
@@ -1930,7 +2029,6 @@ export function createBibTexture(number: number, borderColor: string): THREE.Can
   ctx.roundRect(14, 14, 484, 484, 62);
   ctx.fill();
 
-  // Outer vibrant accent border + subtle gold inner hairline
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 34;
   ctx.stroke();
@@ -1940,11 +2038,6 @@ export function createBibTexture(number: number, borderColor: string): THREE.Can
   ctx.roundRect(42, 42, 428, 428, 42);
   ctx.stroke();
 
-  // Subtle woven felt grain + blanket-stitch embroidered patch border
-  ctx.fillStyle = 'rgba(20, 26, 40, 0.045)';
-  for (let y = 44; y < 468; y += 7) {
-    ctx.fillRect(44, y, 424, 2);
-  }
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 7;
   ctx.setLineDash([16, 12]);
@@ -1953,7 +2046,6 @@ export function createBibTexture(number: number, borderColor: string): THREE.Can
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Brushed brass corner grommets
   for (const [gx, gy] of [[68, 68], [444, 68], [68, 444], [444, 444]]) {
     ctx.fillStyle = '#c89b3c';
     ctx.beginPath();
@@ -1974,6 +2066,9 @@ export function createBibTexture(number: number, borderColor: string): THREE.Can
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  tex.userData.sharedAsset = true;
+  if (bibTexCache.size > 400) bibTexCache.clear();
+  bibTexCache.set(key, tex);
   return tex;
 }
 
@@ -2197,7 +2292,7 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** High-resolution atmospheric sky dome with glowing sun/moon orb, soft layered clouds, and stars */
+/** High-resolution atmospheric sky dome with glowing sun/moon halo, starfield, and soft clouds */
 export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight: boolean): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
@@ -2206,34 +2301,65 @@ export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight
   ctx.scale(2, 2);
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
   grad.addColorStop(0, topHex);
-  grad.addColorStop(0.46, topHex);
-  grad.addColorStop(0.50, horizonHex);
+  grad.addColorStop(0.36, topHex);
+  grad.addColorStop(0.5, horizonHex);
   grad.addColorStop(1, horizonHex);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 512);
 
   if (isNight) {
-    // Crisp night sky: retain defined stars and moon, remove atmospheric haze and glow.
     const starTints = ['255,250,235', '215,235,255', '255,232,188', '245,225,255'];
-    for (let i = 0; i < 460; i++) {
+    for (let i = 0; i < 620; i++) {
       const x = seeded(i * 3) * 1024;
-      const y = seeded(i * 7) * 238;
-      const r = 0.55 + seeded(i * 5) * 1.9;
-      ctx.fillStyle = `rgba(${starTints[i % starTints.length]},${0.32 + seeded(i * 11) * 0.68})`;
+      const y = seeded(i * 7) * 246;
+      const r = 0.45 + seeded(i * 5) * 1.7;
+      ctx.fillStyle = `rgba(${starTints[i % starTints.length]},${0.3 + seeded(i * 11) * 0.7})`;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#fff8e2';
+    const moonGlow = ctx.createRadialGradient(680, 128, 18, 680, 128, 86);
+    moonGlow.addColorStop(0, 'rgba(255, 248, 224, 0.46)');
+    moonGlow.addColorStop(0.45, 'rgba(198, 224, 255, 0.14)');
+    moonGlow.addColorStop(1, 'rgba(198, 224, 255, 0)');
+    ctx.fillStyle = moonGlow;
+    ctx.beginPath();
+    ctx.arc(680, 128, 86, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff9e6';
     ctx.beginPath();
     ctx.arc(680, 128, 20, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // Crisp daylight sky: defined sun disc, with no feathered cloud banks or glow haze.
+    const sunGlow = ctx.createRadialGradient(640, 150, 18, 640, 150, 110);
+    sunGlow.addColorStop(0, 'rgba(255, 252, 232, 0.58)');
+    sunGlow.addColorStop(0.4, 'rgba(255, 228, 168, 0.18)');
+    sunGlow.addColorStop(1, 'rgba(255, 228, 168, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath();
+    ctx.arc(640, 150, 110, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = '#fffbe8';
     ctx.beginPath();
-    ctx.arc(640, 152, 22, 0, Math.PI * 2);
+    ctx.arc(640, 150, 22, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle high-altitude painterly cloud ribbons
+    for (let i = 0; i < 16; i++) {
+      const cx = seeded(i * 19 + 5) * 1024;
+      const cy = 148 + seeded(i * 23 + 9) * 86;
+      const rx = 55 + seeded(i * 31) * 95;
+      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+      cg.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+      cg.addColorStop(0.55, 'rgba(255, 250, 244, 0.1)');
+      cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, rx * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);

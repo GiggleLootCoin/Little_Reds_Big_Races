@@ -18,8 +18,12 @@ export interface RacerRig {
   head?: THREE.Group;
   leftArm?: THREE.Object3D;
   rightArm?: THREE.Object3D;
+  leftElbow?: THREE.Object3D;
+  rightElbow?: THREE.Object3D;
   leftLeg?: THREE.Object3D;
   rightLeg?: THREE.Object3D;
+  leftKnee?: THREE.Object3D;
+  rightKnee?: THREE.Object3D;
   rearLeftLeg?: THREE.Object3D;
   rearRightLeg?: THREE.Object3D;
   tail?: THREE.Object3D;
@@ -36,18 +40,57 @@ export interface RacerRig {
 
 type RigParts = Omit<RacerRig, 'contactShadow' | 'baseScale' | 'phaseOffset'>;
 
+const sharedMatCache = new Map<string, THREE.MeshPhysicalMaterial>();
+const sharedBibMatCache = new Map<string, THREE.MeshStandardMaterial>();
+const sharedPlaneGeoCache = new Map<string, THREE.PlaneGeometry>();
+const sharedShadowMatCache = new WeakMap<THREE.CanvasTexture, THREE.MeshBasicMaterial>();
+const sharedGeoCache = new Map<string, THREE.BufferGeometry>();
+
+function markShared<T extends THREE.BufferGeometry | THREE.Material>(obj: T): T {
+  obj.userData.sharedAsset = true;
+  return obj;
+}
+
+function colorKey(c: THREE.ColorRepresentation | undefined): string {
+  if (c === undefined) return '';
+  if (c instanceof THREE.Color) return c.getHexString();
+  return String(c);
+}
+
+function extraKey(extra?: Partial<THREE.MeshPhysicalMaterialParameters>): string {
+  if (!extra) return '';
+  return [
+    extra.map ? `m:${extra.map.uuid}` : '',
+    extra.normalMap ? `n:${extra.normalMap.uuid}` : '',
+    extra.emissive ? `e:${colorKey(extra.emissive)}:${extra.emissiveIntensity ?? 1}` : '',
+    extra.clearcoat !== undefined ? `cc:${extra.clearcoat}` : '',
+    extra.clearcoatRoughness !== undefined ? `ccr:${extra.clearcoatRoughness}` : '',
+    extra.sheen !== undefined ? `sh:${extra.sheen}` : '',
+    extra.toneMapped !== undefined ? `tm:${extra.toneMapped}` : '',
+    extra.transparent ? `tr:${extra.opacity ?? 1}` : '',
+    extra.side !== undefined ? `sd:${extra.side}` : '',
+  ].filter(Boolean).join('|');
+}
+
 function makeMat(
   color: THREE.ColorRepresentation,
   roughness = 0.62,
   metalness = 0.05,
   extra?: Partial<THREE.MeshPhysicalMaterialParameters>
 ): THREE.MeshPhysicalMaterial {
+  const key = `m:${colorKey(color)}:${roughness}:${metalness}:${extraKey(extra)}`;
+  const cached = sharedMatCache.get(key);
+  if (cached) return cached;
+
   const surfaceFinish: THREE.MeshPhysicalMaterialParameters = {
     clearcoat: roughness < 0.34 ? 0.48 : roughness < 0.58 ? 0.24 : 0.05,
     clearcoatRoughness: roughness < 0.34 ? 0.16 : 0.34,
     envMapIntensity: metalness > 0.25 ? 1.42 : 1.08,
   };
-  return new THREE.MeshPhysicalMaterial({ color, roughness, metalness, ...surfaceFinish, ...extra });
+  const mat = markShared(new THREE.MeshPhysicalMaterial({ color, roughness, metalness, ...surfaceFinish, ...extra }));
+  if (sharedMatCache.size > 600) sharedMatCache.clear();
+  sharedMatCache.set(key, mat);
+  return mat;
 }
 
 /** Tactile handcrafted stitched-cloth/felt material backed by baked albedo, tangent normal, and roughness maps */
@@ -58,69 +101,115 @@ function makeClothMat(
   roughness = 0.86,
   accentHex?: string
 ): THREE.MeshPhysicalMaterial {
+  const key = `cloth:${baseHex}:${stitchHex}:${style}:${roughness}:${accentHex ?? ''}`;
+  const cached = sharedMatCache.get(key);
+  if (cached) return cached;
+
   const set = createClothTexturePair(baseHex, accentHex ?? baseHex, stitchHex, 4, style);
-  return new THREE.MeshPhysicalMaterial({
-    map: set.map,
-    normalMap: set.normalMap,
-    normalScale: new THREE.Vector2(0.54, 0.54),
-    roughnessMap: set.roughnessMap,
-    roughness,
-    metalness: 0.02,
-    sheen: 0.92,
-    sheenRoughness: 0.66,
-    sheenColor: new THREE.Color('#fff7ef'),
-    envMapIntensity: 0.98,
-  });
+  const mat = markShared(
+    new THREE.MeshPhysicalMaterial({
+      map: set.map,
+      normalMap: set.normalMap,
+      normalScale: new THREE.Vector2(0.54, 0.54),
+      roughnessMap: set.roughnessMap,
+      roughness,
+      metalness: 0.02,
+      sheen: 0.92,
+      sheenRoughness: 0.66,
+      sheenColor: new THREE.Color('#fff7ef'),
+      envMapIntensity: 0.98,
+    })
+  );
+  if (sharedMatCache.size > 600) sharedMatCache.clear();
+  sharedMatCache.set(key, mat);
+  return mat;
 }
 
 /** Chunky cable-knit sweater/scarf fabric with baked V-stitch normal relief */
 function makeKnitMat(primaryHex: string, secondaryHex: string): THREE.MeshPhysicalMaterial {
+  const key = `knit:${primaryHex}:${secondaryHex}`;
+  const cached = sharedMatCache.get(key);
+  if (cached) return cached;
+
   const set = createKnitTexturePair(primaryHex, secondaryHex, 4);
-  return new THREE.MeshPhysicalMaterial({
-    map: set.map,
-    normalMap: set.normalMap,
-    normalScale: new THREE.Vector2(0.68, 0.68),
-    roughnessMap: set.roughnessMap,
-    roughness: 0.9,
-    metalness: 0.0,
-    sheen: 0.95,
-    sheenRoughness: 0.72,
-    sheenColor: new THREE.Color('#fff8f0'),
-    envMapIntensity: 0.94,
-  });
+  const mat = markShared(
+    new THREE.MeshPhysicalMaterial({
+      map: set.map,
+      normalMap: set.normalMap,
+      normalScale: new THREE.Vector2(0.68, 0.68),
+      roughnessMap: set.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.0,
+      sheen: 0.95,
+      sheenRoughness: 0.72,
+      sheenColor: new THREE.Color('#fff8f0'),
+      envMapIntensity: 0.94,
+    })
+  );
+  if (sharedMatCache.size > 600) sharedMatCache.clear();
+  sharedMatCache.set(key, mat);
+  return mat;
 }
 
 /** Layered scalloped stitched-felt plumage material for ducks, Christmas turkeys & plush wings */
 function makeFeatherMat(baseHex: string, tipHex: string, stitchHex = '#fff3df'): THREE.MeshPhysicalMaterial {
+  const key = `feather:${baseHex}:${tipHex}:${stitchHex}`;
+  const cached = sharedMatCache.get(key);
+  if (cached) return cached;
+
   const set = createPlushFeatherTexturePair(baseHex, tipHex, stitchHex, 4);
-  return new THREE.MeshPhysicalMaterial({
-    map: set.map,
-    normalMap: set.normalMap,
-    normalScale: new THREE.Vector2(0.62, 0.62),
-    roughnessMap: set.roughnessMap,
-    roughness: 0.84,
-    metalness: 0.02,
-    sheen: 0.86,
-    sheenRoughness: 0.66,
-    sheenColor: new THREE.Color('#fff8ee'),
-    envMapIntensity: 1.0,
-  });
+  const mat = markShared(
+    new THREE.MeshPhysicalMaterial({
+      map: set.map,
+      normalMap: set.normalMap,
+      normalScale: new THREE.Vector2(0.62, 0.62),
+      roughnessMap: set.roughnessMap,
+      roughness: 0.84,
+      metalness: 0.02,
+      sheen: 0.86,
+      sheenRoughness: 0.66,
+      sheenColor: new THREE.Color('#fff8ee'),
+      envMapIntensity: 1.0,
+    })
+  );
+  if (sharedMatCache.size > 600) sharedMatCache.clear();
+  sharedMatCache.set(key, mat);
+  return mat;
 }
 
 /** Southwest geometric woven blanket material with normal map */
 function makeSwBlanketMat(primaryHex: string, secondaryHex: string): THREE.MeshPhysicalMaterial {
+  const key = `sw:${primaryHex}:${secondaryHex}`;
+  const cached = sharedMatCache.get(key);
+  if (cached) return cached;
+
   const set = createSouthwestBlanketTexturePair(primaryHex, secondaryHex, 4);
-  return new THREE.MeshPhysicalMaterial({
-    map: set.map,
-    normalMap: set.normalMap,
-    normalScale: new THREE.Vector2(0.65, 0.65),
-    roughnessMap: set.roughnessMap,
-    roughness: 0.88,
-    metalness: 0.02,
-    sheen: 0.88,
-    sheenRoughness: 0.68,
-    sheenColor: new THREE.Color('#fff5e2'),
-  });
+  const mat = markShared(
+    new THREE.MeshPhysicalMaterial({
+      map: set.map,
+      normalMap: set.normalMap,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughnessMap: set.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.02,
+      sheen: 0.88,
+      sheenRoughness: 0.68,
+      sheenColor: new THREE.Color('#fff5e2'),
+    })
+  );
+  if (sharedMatCache.size > 600) sharedMatCache.clear();
+  sharedMatCache.set(key, mat);
+  return mat;
+}
+
+function getPlaneGeo(w: number, h: number): THREE.PlaneGeometry {
+  const key = `${w.toFixed(3)}x${h.toFixed(3)}`;
+  let geo = sharedPlaneGeoCache.get(key);
+  if (!geo) {
+    geo = markShared(new THREE.PlaneGeometry(w, h));
+    sharedPlaneGeoCache.set(key, geo);
+  }
+  return geo;
 }
 
 function addBibBadge(
@@ -134,9 +223,15 @@ function addBibBadge(
   size = 0.34,
   rotX = 0
 ): void {
-  const tex = createBibTexture(num, borderHex);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.08 });
-  const badge = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+  const key = `${num}:${borderHex}`;
+  let mat = sharedBibMatCache.get(key);
+  if (!mat) {
+    const tex = createBibTexture(num, borderHex);
+    mat = markShared(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.08 }));
+    if (sharedBibMatCache.size > 400) sharedBibMatCache.clear();
+    sharedBibMatCache.set(key, mat);
+  }
+  const badge = new THREE.Mesh(getPlaneGeo(size, size), mat);
   badge.position.set(x, y, z);
   badge.rotation.order = 'YXZ';
   badge.rotation.y = rotY;
@@ -153,7 +248,11 @@ function enableShadows(group: THREE.Object3D, cast: boolean): void {
   });
 }
 
-function makeRoundedBoxGeo(w: number, h: number, d: number, r = 0.06, segs = 5): THREE.ExtrudeGeometry {
+function makeRoundedBoxGeo(w: number, h: number, d: number, r = 0.06, segs = 5): THREE.BufferGeometry {
+  const key = `rb:${w.toFixed(3)}:${h.toFixed(3)}:${d.toFixed(3)}:${r.toFixed(3)}:${segs}`;
+  const cached = sharedGeoCache.get(key);
+  if (cached) return cached;
+
   const smoothSegs = Math.max(5, segs);
   const cr = Math.min(r, w * 0.25, h * 0.25, d * 0.35);
   const hw = Math.max(0.01, w * 0.5 - cr);
@@ -181,6 +280,9 @@ function makeRoundedBoxGeo(w: number, h: number, d: number, r = 0.06, segs = 5):
   });
   geo.translate(0, 0, -depth * 0.5);
   geo.computeVertexNormals();
+  markShared(geo);
+  if (sharedGeoCache.size > 900) sharedGeoCache.clear();
+  sharedGeoCache.set(key, geo);
   return geo;
 }
 
@@ -190,13 +292,19 @@ function addContactShadow(
   sizeX: number,
   sizeZ: number
 ): THREE.Mesh {
-  const mat = new THREE.MeshBasicMaterial({
-    map: shadowTex,
-    transparent: true,
-    depthWrite: false,
-    opacity: 0.46,
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sizeX, sizeZ), mat);
+  let mat = sharedShadowMatCache.get(shadowTex);
+  if (!mat) {
+    mat = markShared(
+      new THREE.MeshBasicMaterial({
+        map: shadowTex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.46,
+      })
+    );
+    sharedShadowMatCache.set(shadowTex, mat);
+  }
+  const mesh = new THREE.Mesh(getPlaneGeo(sizeX, sizeZ), mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = 0.03;
   parent.add(mesh);
@@ -2780,10 +2888,15 @@ function buildPolarBear(primary: string, secondary: string, num: number): RigPar
 
   body.add(torso, shoulderHump, chestRuff, rump, harness, saddle, saddleTrim, breastCrest);
 
-  // Fine, low-profile fur relief along the flanks. Instanced to keep the extra
-  // silhouette detail inexpensive on mobile GPUs.
-  const furTuftGeo = new THREE.SphereGeometry(0.034, 7, 5);
-  furTuftGeo.scale(1.35, 0.72, 0.82);
+  // Fine, low-profile fur relief along the flanks. Instanced & geometry-shared for mobile efficiency.
+  const furKey = 'polarbear:furtuft';
+  let furTuftGeo = sharedGeoCache.get(furKey);
+  if (!furTuftGeo) {
+    furTuftGeo = new THREE.SphereGeometry(0.034, 7, 5);
+    furTuftGeo.scale(1.35, 0.72, 0.82);
+    markShared(furTuftGeo);
+    sharedGeoCache.set(furKey, furTuftGeo);
+  }
   const furTufts = new THREE.InstancedMesh(furTuftGeo, bellyMat, 54);
   const tuftDummy = new THREE.Object3D();
   for (let i = 0; i < 54; i++) {
@@ -2897,127 +3010,318 @@ function buildPolarBear(primary: string, secondary: string, num: number): RigPar
  * Keep a restrained stylised look while removing visible polygon edges.
  */
 function refineRacerGeometry(geometry: THREE.BufferGeometry, laneCount: number): THREE.BufferGeometry {
+  if (geometry.userData?.sharedAsset) return geometry;
+
   const p = (geometry as THREE.BufferGeometry & { parameters?: Record<string, any> }).parameters;
   if (!p) return geometry;
   const denseGrid = laneCount <= 16;
-  let refined: THREE.BufferGeometry | null = null;
+  const key = `ref:${geometry.type}:${denseGrid ? 1 : 0}:${JSON.stringify(p)}`;
+  const cached = sharedGeoCache.get(key);
+  if (cached) {
+    geometry.dispose();
+    return cached;
+  }
 
+  let refined: THREE.BufferGeometry | null = null;
   switch (geometry.type) {
     case 'SphereGeometry':
       refined = new THREE.SphereGeometry(
-        p.radius, Math.max(p.widthSegments ?? 8, denseGrid ? 32 : 24),
-        Math.max(p.heightSegments ?? 6, denseGrid ? 24 : 18),
+        p.radius, Math.max(p.widthSegments ?? 8, denseGrid ? 28 : 20),
+        Math.max(p.heightSegments ?? 6, denseGrid ? 20 : 14),
         p.phiStart, p.phiLength, p.thetaStart, p.thetaLength
       );
       break;
     case 'CylinderGeometry':
       refined = new THREE.CylinderGeometry(
         p.radiusTop, p.radiusBottom, p.height,
-        Math.max(p.radialSegments ?? 8, denseGrid ? 28 : 20),
-        Math.max(p.heightSegments ?? 1, 2),
+        Math.max(p.radialSegments ?? 8, denseGrid ? 24 : 18),
+        Math.max(p.heightSegments ?? 1, 1),
         p.openEnded, p.thetaStart, p.thetaLength
       );
       break;
     case 'ConeGeometry':
       refined = new THREE.ConeGeometry(
-        p.radius, p.height, Math.max(p.radialSegments ?? 8, denseGrid ? 28 : 20),
-        Math.max(p.heightSegments ?? 1, 2), p.openEnded, p.thetaStart, p.thetaLength
+        p.radius, p.height, Math.max(p.radialSegments ?? 8, denseGrid ? 24 : 18),
+        Math.max(p.heightSegments ?? 1, 1), p.openEnded, p.thetaStart, p.thetaLength
       );
       break;
     case 'CapsuleGeometry':
       refined = new THREE.CapsuleGeometry(
         p.radius, p.length, Math.max(p.capSegments ?? 4, 8),
-        Math.max(p.radialSegments ?? 8, denseGrid ? 20 : 16)
+        Math.max(p.radialSegments ?? 8, denseGrid ? 18 : 14)
       );
       break;
     case 'TorusGeometry':
       refined = new THREE.TorusGeometry(
-        p.radius, p.tube, Math.max(p.radialSegments ?? 8, 16),
-        Math.max(p.tubularSegments ?? 12, denseGrid ? 40 : 28), p.arc
+        p.radius, p.tube, Math.max(p.radialSegments ?? 8, 14),
+        Math.max(p.tubularSegments ?? 12, denseGrid ? 32 : 24), p.arc
       );
       break;
   }
 
   if (refined) {
+    refined.computeVertexNormals();
+    markShared(refined);
+    if (sharedGeoCache.size > 900) sharedGeoCache.clear();
+    sharedGeoCache.set(key, refined);
     geometry.dispose();
     return refined;
   }
   return geometry;
 }
 
-function buildNutcracker(primary: string, secondary: string, bib: number): RigParts {
+/**
+ * Handcrafted Royal Nutcracker Toy Soldier built NATIVELY facing +X (down-track).
+ * Zero root rotation hacks: +X is forward, +Y is up, -Z is left, +Z is right.
+ * Includes articulated hips + knees and shoulders + elbows so forward marching
+ * swings legs & arms in the X-Y sagittal plane cleanly around local Z with zero sideways drift.
+ */
+function buildNutcracker(primary: string, secondary: string, num: number): RigParts {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  // Racers travel down the +X track. The soldier's face is modelled toward +Z.
-  // Rotate the complete parade figure so its face and toes point down-track.
-  body.rotation.y = Math.PI / 2;
-  const jacket = makeClothMat('#bd1830', '#f4c34f', 'velvet', 0.72, '#761326');
-  const deepRed = makeMat('#761326', 0.42, 0.12);
-  const gold = makeMat('#f4c34f', 0.2, 0.86);
-  const goldDark = makeMat('#9c681d', 0.32, 0.78);
-  const skin = makeMat('#f1c18e', 0.72, 0.02);
-  const white = makeMat('#fff1d5', 0.82, 0);
-  const black = makeMat('#171923', 0.28, 0.24);
-  const blue = makeMat(primary, 0.28, 0.18);
-  const trim = makeMat(secondary, 0.22, 0.72);
-  const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material,
-    pos: [number,number,number], scale?: [number,number,number]) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(...pos);
-    if (scale) m.scale.set(...scale);
-    m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
-  };
-  // Tailored coat with shaped chest, gold piping, epaulettes and a sash.
-  add(body,new THREE.CylinderGeometry(0.42,0.34,0.92,24),jacket,[0,0.94,0],[1,1,0.72]);
-  add(body,new THREE.SphereGeometry(0.46,24,18),jacket,[0,1.35,0],[1.12,0.48,0.78]);
-  add(body,new THREE.BoxGeometry(0.12,0.84,0.045),gold,[0,0.97,0.305]);
-  add(body,new THREE.BoxGeometry(0.09,0.76,0.045),trim,[0.19,0.98,0.3]);
-  for(let y=0.72;y<1.38;y+=0.2) {
-    add(body,new THREE.SphereGeometry(0.055,16,12),gold,[0,y,0.34]);
-    add(body,new THREE.SphereGeometry(0.035,12,8),goldDark,[0,y,0.382]);
+
+  const jacketHex = num % 3 === 0 ? '#a41428' : num % 3 === 1 ? '#be1930' : primary;
+  const jacketMat = makeClothMat(jacketHex, '#f4c54f', 'velvet', 0.72, '#6d0e1f');
+  const trouserMat = makeClothMat(num % 2 === 0 ? '#f7f1e3' : '#1b3d6f', '#e7c15a', 'felt', 0.82);
+  const goldMat = makeMat('#f3c552', 0.18, 0.9);
+  const goldDarkMat = makeMat('#b87f24', 0.3, 0.82);
+  const skinMat = makeMat('#f2c396', 0.68, 0.02);
+  const beardMat = makeClothMat('#fff8ec', '#ddd0ba', 'felt', 0.88);
+  const blackBootMat = makeMat('#171a22', 0.24, 0.26);
+  const accentMat = makeMat(secondary, 0.24, 0.62);
+  const plumeMat = makeClothMat('#ffffff', '#f3c552', 'felt', 0.86);
+
+  // Tailored double-breasted velvet coat via curved Lathe torso + flared peplum coattails
+  const coatProfile = [
+    new THREE.Vector2(0.0, 0.68),
+    new THREE.Vector2(0.39, 0.68),
+    new THREE.Vector2(0.34, 0.88),
+    new THREE.Vector2(0.31, 1.06),
+    new THREE.Vector2(0.37, 1.38),
+    new THREE.Vector2(0.28, 1.54),
+    new THREE.Vector2(0.0, 1.55),
+  ];
+  const coat = new THREE.Mesh(new THREE.LatheGeometry(coatProfile, 26), jacketMat);
+  coat.scale.set(0.84, 1.0, 1.08);
+  body.add(coat);
+
+  // High collar & brass belt sash + baldric
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.15, 22), goldMat);
+  collar.position.set(0, 1.56, 0);
+  const waistBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.33, 0.12, 24), blackBootMat);
+  waistBelt.scale.set(0.86, 1.0, 1.09);
+  waistBelt.position.set(0, 0.92, 0);
+  const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 8, 16), goldMat);
+  buckle.rotation.y = Math.PI / 2;
+  buckle.position.set(0.295, 0.92, 0);
+  const baldric = new THREE.Mesh(new THREE.TorusGeometry(0.355, 0.045, 10, 26), accentMat);
+  baldric.rotation.set(0.68, 0.12, 0.38);
+  baldric.position.set(0.02, 1.18, 0);
+  body.add(collar, waistBelt, buckle, baldric);
+
+  // Sculpted front (+X) chest placket piping & gold bullion bars (NO flat BoxGeometry)
+  for (let i = 0; i < 4; i++) {
+    const y = 1.06 + i * 0.115;
+    const braid = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.22, 6, 10), goldMat);
+    braid.rotation.x = Math.PI / 2;
+    braid.position.set(0.285 + i * 0.008, y, 0);
+    const btnL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), goldDarkMat);
+    btnL.position.set(0.295 + i * 0.008, y, -0.12);
+    const btnR = btnL.clone();
+    btnR.position.z = 0.12;
+    body.add(braid, btnL, btnR);
   }
-  // Head is a separate pivot so the soldier can keep its chin level while marching.
+
+  // Bib number cleanly on the back (-X) & chest side shoulders
+  addBibBadge(body, num, '#f3c552', -0.29, 1.18, 0, -Math.PI / 2, 0.3);
+  addBibBadge(body, num, '#f3c552', 0.02, 1.18, 0.38, 0, 0.26);
+
+  // Carved wooden Nutcracker Head facing +X!
   const head = new THREE.Group();
-  head.position.set(0,1.72,0);
+  head.position.set(0.02, 1.66, 0);
   body.add(head);
-  add(head,new THREE.SphereGeometry(0.39,28,20),skin,[0,0.2,0],[0.9,1.04,0.82]);
-  add(head,new THREE.BoxGeometry(0.42,0.12,0.12),white,[0,-0.09,0.29]);
-  add(head,new THREE.SphereGeometry(0.17,20,14),white,[-0.14,0.07,0.34],[1.25,0.52,0.55]);
-  add(head,new THREE.SphereGeometry(0.17,20,14),white,[0.14,0.07,0.34],[1.25,0.52,0.55]);
-  add(head,new THREE.SphereGeometry(0.052,16,12),black,[-0.14,0.27,0.335]);
-  add(head,new THREE.SphereGeometry(0.052,16,12),black,[0.14,0.27,0.335]);
-  add(head,new THREE.BoxGeometry(0.13,0.09,0.09),skin,[0,0.16,0.36]);
-  add(head,new THREE.CylinderGeometry(0.34,0.39,0.13,24),gold,[0,0.55,0]);
-  add(head,new THREE.CylinderGeometry(0.27,0.32,0.58,24),jacket,[0,0.86,0]);
-  add(head,new THREE.CylinderGeometry(0.31,0.31,0.09,24),gold,[0,1.16,0]);
-  add(head,new THREE.SphereGeometry(0.1,18,12),gold,[0,1.25,0]);
-  // Articulated shoulder pivots and alternating parade arm swing.
-  const leftArm = new THREE.Group(); leftArm.position.set(-0.49,1.36,0); body.add(leftArm);
-  const rightArm = new THREE.Group(); rightArm.position.set(0.49,1.36,0); body.add(rightArm);
-  for (const [pivot, side] of [[leftArm,-1],[rightArm,1]] as const) {
-    add(pivot,new THREE.SphereGeometry(0.2,20,14),gold,[0,0,0]);
-    const sleeve=add(pivot,new THREE.CapsuleGeometry(0.12,0.48,8,16),jacket,[0,-0.31,0.02]);
-    sleeve.rotation.z=side*-0.12;
-    add(pivot,new THREE.CylinderGeometry(0.14,0.15,0.14,18),gold,[0,-0.58,0.08]);
-    add(pivot,new THREE.SphereGeometry(0.14,18,14),white,[0,-0.7,0.1]);
+
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 18), skinMat);
+  skull.scale.set(0.92, 1.08, 0.96);
+  skull.position.set(0, 0.24, 0);
+  head.add(skull);
+
+  // Carved hinged jaw & painted white tooth grille facing +X
+  const teethBlock = new THREE.Mesh(makeRoundedBoxGeo(0.11, 0.11, 0.24, 0.025, 3), beardMat);
+  teethBlock.position.set(0.24, 0.08, 0);
+  const teethGroove = new THREE.Mesh(makeRoundedBoxGeo(0.115, 0.02, 0.22, 0.008, 2), blackBootMat);
+  teethGroove.position.set(0.245, 0.08, 0);
+  const chinBeard = new THREE.Mesh(new THREE.ConeGeometry(0.145, 0.28, 12), beardMat);
+  chinBeard.rotation.x = Math.PI;
+  chinBeard.scale.set(0.65, 1.0, 1.1);
+  chinBeard.position.set(0.22, -0.05, 0);
+  head.add(teethBlock, teethGroove, chinBeard);
+
+  // Sculpted wooden nose pointing +X
+  const nose = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.09, 6, 10), skinMat);
+  nose.rotation.z = -1.25;
+  nose.position.set(0.305, 0.21, 0);
+  head.add(nose);
+
+  // Waxed handlebar mustache curls (+X front flaring smoothly along +-Z)
+  for (const side of [-1, 1]) {
+    const stacheCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.28, 0.15, 0),
+      new THREE.Vector3(0.29, 0.145, side * 0.11),
+      new THREE.Vector3(0.25, 0.175, side * 0.21),
+      new THREE.Vector3(0.21, 0.22, side * 0.24),
+    ]);
+    const stache = new THREE.Mesh(new THREE.TubeGeometry(stacheCurve, 12, 0.036, 8, false), beardMat);
+    head.add(stache);
+
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), blackBootMat);
+    eye.position.set(0.255, 0.29, side * 0.115);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), beardMat);
+    glint.position.set(0.292, 0.305, side * 0.11);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), makeMat('#eb6b7b', 0.52, 0));
+    cheek.scale.set(0.42, 0.72, 1.0);
+    cheek.position.set(0.23, 0.19, side * 0.195);
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.08, 6, 8), beardMat);
+    brow.rotation.x = Math.PI / 2 + side * -0.22;
+    brow.position.set(0.25, 0.355, side * 0.115);
+    head.add(eye, glint, cheek, brow);
   }
-  // Separate hip pivots make the high-step march visible at phone scale.
-  const leftLeg = new THREE.Group(); leftLeg.position.set(-0.2,0.48,0); body.add(leftLeg);
-  const rightLeg = new THREE.Group(); rightLeg.position.set(0.2,0.48,0); body.add(rightLeg);
-  for (const [pivot, side] of [[leftLeg,-1],[rightLeg,1]] as const) {
-    add(pivot,new THREE.CapsuleGeometry(0.145,0.32,8,16),deepRed,[0,-0.19,0]);
-    add(pivot,new THREE.CylinderGeometry(0.15,0.17,0.16,20),gold,[0,-0.38,0]);
-    add(pivot,new THREE.BoxGeometry(0.32,0.16,0.48),black,[0,-0.47,0.08]);
-    add(pivot,new THREE.SphereGeometry(0.07,16,12),gold,[0,-0.43,0.27]);
-  }
-  // Parade baton and a polished chest medallion.
-  const baton = add(rightArm,new THREE.CylinderGeometry(0.035,0.035,0.78,16),gold,[0.2,-0.12,0.08]);
-  baton.rotation.z=-0.16;
-  add(rightArm,new THREE.SphereGeometry(0.09,16,12),gold,[0.2,0.28,0.08]);
-  add(body,new THREE.CylinderGeometry(0.105,0.105,0.045,24),gold,[0,1.23,0.37]);
-  add(body,new THREE.SphereGeometry(0.065,16,12),trim,[0,1.23,0.405]);
-  return { root, body, head, leftArm, rightArm, leftLeg, rightLeg, labelAnchorY: 3.12 };
+
+  // Ornate Royal Shako Crown with forward-facing (+X) visor peak, gold braid & plume!
+  const shakoBand = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.29, 0.11, 24), goldMat);
+  shakoBand.position.set(0, 0.48, 0);
+  const shakoCrown = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.0, 0.52),
+        new THREE.Vector2(0.29, 0.52),
+        new THREE.Vector2(0.265, 0.78),
+        new THREE.Vector2(0.315, 1.02),
+        new THREE.Vector2(0.30, 1.04),
+        new THREE.Vector2(0.0, 1.04),
+      ],
+      26
+    ),
+    blackBootMat
+  );
+  // Sculpted glossy visor projecting forward toward +X!
+  const visor = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.335, 0.34, 0.038, 18, 1, false, Math.PI * 0.16, Math.PI * 0.68),
+    blackBootMat
+  );
+  visor.position.set(0.09, 0.44, 0);
+  visor.rotation.z = -0.18;
+  const frontCrest = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.04, 18), goldMat);
+  frontCrest.rotation.z = Math.PI / 2;
+  frontCrest.position.set(0.28, 0.78, 0);
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 1), accentMat);
+  gem.position.set(0.305, 0.78, 0);
+  const topTrim = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.03, 10, 24), goldMat);
+  topTrim.rotation.x = Math.PI / 2;
+  topTrim.position.set(0, 1.02, 0);
+  const plume = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.18, 8, 12), plumeMat);
+  plume.position.set(0.05, 1.17, 0);
+  plume.rotation.z = -0.14;
+  head.add(shakoBand, shakoCrown, visor, frontCrest, gem, topTrim, plume);
+
+  // Articulated Shoulders + Elbows aligned along Z (left = -Z, right = +Z), bending around Z cleanly!
+  const buildSoldierArm = (side: -1 | 1) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(0, 1.4, side * 0.42);
+    const epaulette = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), goldMat);
+    epaulette.scale.set(1.05, 0.62, 1.25);
+    const upperSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.22, 8, 12), jacketMat);
+    upperSleeve.position.set(0, -0.14, 0);
+    shoulder.add(epaulette, upperSleeve);
+
+    const elbow = new THREE.Group();
+    elbow.position.set(0, -0.28, 0);
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.2, 8, 12), jacketMat);
+    forearm.position.set(0, -0.13, 0);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.105, 0.1, 16), goldMat);
+    cuff.position.set(0, -0.25, 0);
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), beardMat);
+    glove.position.set(0.02, -0.34, 0);
+    elbow.add(forearm, cuff, glove);
+
+    if (side === 1) {
+      // Ornate gold drum-major baton held angled forward (+X) from right hand
+      const baton = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.72, 12), goldMat);
+      baton.rotation.z = -Math.PI * 0.36;
+      baton.position.set(0.24, -0.36, 0.06);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), goldMat);
+      knob.position.set(0.54, -0.5, 0.06);
+      elbow.add(baton, knob);
+    }
+
+    shoulder.add(elbow);
+    return { shoulder, elbow };
+  };
+
+  const leftArmRig = buildSoldierArm(-1);
+  const rightArmRig = buildSoldierArm(1);
+  body.add(leftArmRig.shoulder, rightArmRig.shoulder);
+
+  // Articulated Hips + Knees + Sculpted Lacquer Boots resting cleanly at ground y = 0.00!
+  const buildSoldierLeg = (side: -1 | 1) => {
+    const hip = new THREE.Group();
+    hip.position.set(0, 0.72, side * 0.18);
+
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.24, 8, 14), trouserMat);
+    thigh.position.set(0, -0.16, 0);
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), trouserMat);
+    kneeCap.position.set(0.01, -0.34, 0);
+    hip.add(thigh, kneeCap);
+
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.34, 0);
+
+    const bootCuff = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.032, 8, 18), goldMat);
+    bootCuff.rotation.x = Math.PI / 2;
+    bootCuff.position.set(0, -0.02, 0);
+    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.105, 0.26, 18), blackBootMat);
+    bootShaft.position.set(0, -0.16, 0);
+
+    // Sculpted rounded boot vamp pointing +X (NO blocky rectangular BoxGeometry!)
+    const bootFoot = new THREE.Mesh(new THREE.CapsuleGeometry(0.102, 0.18, 8, 14), blackBootMat);
+    bootFoot.rotation.z = Math.PI / 2;
+    bootFoot.scale.set(0.76, 1.0, 1.04);
+    bootFoot.position.set(0.08, -0.295, 0);
+
+    const heelCap = new THREE.Mesh(makeRoundedBoxGeo(0.24, 0.06, 0.19, 0.024, 3), blackBootMat);
+    heelCap.position.set(0.06, -0.35, 0);
+
+    const toeHighlight = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), blackBootMat);
+    toeHighlight.scale.set(1.12, 0.72, 1.02);
+    toeHighlight.position.set(0.19, -0.305, 0);
+
+    const spur = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), goldMat);
+    spur.position.set(-0.08, -0.32, 0);
+
+    knee.add(bootCuff, bootShaft, bootFoot, heelCap, toeHighlight, spur);
+    hip.add(knee);
+    return { hip, knee };
+  };
+
+  const leftLegRig = buildSoldierLeg(-1);
+  const rightLegRig = buildSoldierLeg(1);
+  body.add(leftLegRig.hip, rightLegRig.hip);
+
+  return {
+    root,
+    body,
+    head,
+    leftArm: leftArmRig.shoulder,
+    rightArm: rightArmRig.shoulder,
+    leftElbow: leftArmRig.elbow,
+    rightElbow: rightArmRig.elbow,
+    leftLeg: leftLegRig.hip,
+    rightLeg: rightLegRig.hip,
+    leftKnee: leftLegRig.knee,
+    rightKnee: rightLegRig.knee,
+    labelAnchorY: 2.98,
+  };
 }
 export function createRacerRig(
   theme: RaceThemeId,
@@ -3142,14 +3446,23 @@ export function animateRacerRig(
     const stretch = (jump - 0.35) * 0.085;
     rig.body.position.y = jump * 0.82;
     rig.body.scale.set(bs * (1 - stretch * 0.45), bs * (1 + stretch), bs * (1 - stretch * 0.45));
-    rig.body.rotation.y = (theme === 'nutcracker' ? Math.PI / 2 : 0) + Math.sin(elapsed * 3.4) * 0.52;
+    rig.body.rotation.y = Math.sin(elapsed * 3.4) * 0.52;
     rig.body.rotation.z = Math.sin(elapsed * 7.2) * 0.08;
     rig.body.rotation.x = 0;
-    if (rig.leftArm) rig.leftArm.rotation.z = 0.88 + Math.sin(elapsed * 11.5) * 0.28;
-    if (rig.rightArm) rig.rightArm.rotation.z = -0.88 - Math.sin(elapsed * 11.5) * 0.28;
+    if (rig.leftLeg) rig.leftLeg.rotation.set(0, 0, jump * 0.16);
+    if (rig.rightLeg) rig.rightLeg.rotation.set(0, 0, -jump * 0.16);
+    if (rig.leftKnee) rig.leftKnee.rotation.set(0, 0, -jump * 0.25);
+    if (rig.rightKnee) rig.rightKnee.rotation.set(0, 0, -jump * 0.25);
+    if (rig.rearLeftLeg) rig.rearLeftLeg.rotation.set(0, 0, 0);
+    if (rig.rearRightLeg) rig.rearRightLeg.rotation.set(0, 0, 0);
+    if (rig.leftArm) rig.leftArm.rotation.set(0, 0, 0.88 + Math.sin(elapsed * 11.5) * 0.28);
+    if (rig.rightArm) rig.rightArm.rotation.set(0, 0, -0.88 - Math.sin(elapsed * 11.5) * 0.28);
+    if (rig.leftElbow) rig.leftElbow.rotation.set(0, 0, 0.45);
+    if (rig.rightElbow) rig.rightElbow.rotation.set(0, 0, 0.45);
     if (rig.head) {
       rig.head.rotation.z = Math.sin(elapsed * 7.5) * 0.14;
       rig.head.rotation.y = Math.sin(elapsed * 4.2) * 0.18;
+      rig.head.rotation.x = 0;
     }
     if (rig.tail) rig.tail.rotation.y = Math.sin(elapsed * 12) * 0.32;
     return;
@@ -3162,7 +3475,7 @@ export function animateRacerRig(
     rig.body.scale.set(bs * (1 - breath * 0.014), bs * (1 + breath * 0.018), bs * (1 - breath * 0.014));
     rig.body.rotation.z = sway * 0.028;
     rig.body.rotation.x = Math.cos(elapsed * 1.3 + ph) * 0.022;
-    rig.body.rotation.y = (theme === 'nutcracker' ? Math.PI / 2 : 0) + Math.sin(elapsed * 0.95 + ph) * 0.04;
+    rig.body.rotation.y = Math.sin(elapsed * 0.95 + ph) * 0.04;
     if (rig.head) {
       rig.head.rotation.y = Math.sin(elapsed * 1.25 + ph) * 0.17;
       rig.head.rotation.z = Math.cos(elapsed * 1.6 + ph) * 0.055;
@@ -3170,47 +3483,65 @@ export function animateRacerRig(
     }
     if (rig.tail) rig.tail.rotation.y = Math.sin(elapsed * 4.2 + ph) * 0.24;
     if (rig.scarfTail) rig.scarfTail.rotation.y = Math.sin(elapsed * 2.1 + ph) * 0.12;
-    if (rig.leftLeg) rig.leftLeg.rotation.z = 0;
-    if (rig.rightLeg) rig.rightLeg.rotation.z = 0;
-    if (rig.rearLeftLeg) rig.rearLeftLeg.rotation.z = 0;
-    if (rig.rearRightLeg) rig.rearRightLeg.rotation.z = 0;
-    if (rig.leftArm) rig.leftArm.rotation.z = sway * 0.07;
-    if (rig.rightArm) rig.rightArm.rotation.z = -sway * 0.07;
+    if (rig.leftLeg) rig.leftLeg.rotation.set(0, 0, 0);
+    if (rig.rightLeg) rig.rightLeg.rotation.set(0, 0, 0);
+    if (rig.leftKnee) rig.leftKnee.rotation.set(0, 0, 0);
+    if (rig.rightKnee) rig.rightKnee.rotation.set(0, 0, 0);
+    if (rig.rearLeftLeg) rig.rearLeftLeg.rotation.set(0, 0, 0);
+    if (rig.rearRightLeg) rig.rearRightLeg.rotation.set(0, 0, 0);
+    if (rig.leftArm) rig.leftArm.rotation.set(0, 0, sway * 0.07);
+    if (rig.rightArm) rig.rightArm.rotation.set(0, 0, -sway * 0.07);
+    if (rig.leftElbow) rig.leftElbow.rotation.set(0, 0, 0.14);
+    if (rig.rightElbow) rig.rightElbow.rotation.set(0, 0, 0.18);
     return;
   }
 
   const amp = Math.min(1.42, Math.max(0.35, speedNorm));
 
   if (theme === 'nutcracker') {
-    // Upright toy-soldier parade: alternating high knees and opposite arm drive.
-    const march = phase * 1.12;
-    const step = Math.sin(march);
-    const opposite = Math.sin(march + Math.PI);
-    const lift = Math.max(0, Math.cos(march * 2));
-    rig.body.position.y = 0.025 + lift * 0.055 * amp;
-    rig.body.rotation.x = Math.sin(march * 2) * 0.018 * amp;
-    rig.body.rotation.y = Math.PI / 2 + Math.sin(march) * 0.018;
-    rig.body.rotation.z = Math.sin(march * 2) * 0.012 * amp;
-    rig.body.scale.set(bs * (1 - lift * 0.012), bs * (1 + lift * 0.018), bs * (1 - lift * 0.012));
+    // True +X forward parade march: hips & shoulders swing cleanly in the X-Y sagittal plane around Z.
+    // Zero sideways (.x/.y) hip splay; alternating high knees with natural negative knee flex.
+    const march = phase * 1.08;
+    const stepL = Math.sin(march);
+    const stepR = Math.sin(march + Math.PI);
+    const doubleSupportBounce = Math.abs(Math.cos(march));
+
+    rig.body.position.y = 0.025 + doubleSupportBounce * 0.052 * amp;
+    rig.body.rotation.x = 0;
+    rig.body.rotation.y = Math.sin(march) * 0.024;
+    rig.body.rotation.z = -0.045 * amp + Math.sin(march * 2) * 0.015;
+    rig.body.scale.set(bs, bs, bs);
+
     if (rig.leftLeg) {
-      rig.leftLeg.rotation.x = step * 0.72 * amp;
-      rig.leftLeg.rotation.z = Math.max(0, step) * 0.12;
+      rig.leftLeg.rotation.set(0, 0, (stepL > 0 ? stepL * 0.86 : stepL * 0.56) * amp);
     }
     if (rig.rightLeg) {
-      rig.rightLeg.rotation.x = opposite * 0.72 * amp;
-      rig.rightLeg.rotation.z = Math.max(0, opposite) * 0.12;
+      rig.rightLeg.rotation.set(0, 0, (stepR > 0 ? stepR * 0.86 : stepR * 0.56) * amp);
+    }
+    if (rig.leftKnee) {
+      const flexL = stepL > 0 ? stepL * 0.94 : -stepL * 0.24;
+      rig.leftKnee.rotation.set(0, 0, -flexL * amp);
+    }
+    if (rig.rightKnee) {
+      const flexR = stepR > 0 ? stepR * 0.94 : -stepR * 0.24;
+      rig.rightKnee.rotation.set(0, 0, -flexR * amp);
     }
     if (rig.leftArm) {
-      rig.leftArm.rotation.x = opposite * 0.62 * amp;
-      rig.leftArm.rotation.z = -0.08 + Math.max(0, step) * 0.08;
+      rig.leftArm.rotation.set(0, 0, -stepL * 0.68 * amp);
     }
     if (rig.rightArm) {
-      rig.rightArm.rotation.x = step * 0.62 * amp;
-      rig.rightArm.rotation.z = 0.08 - Math.max(0, opposite) * 0.08;
+      rig.rightArm.rotation.set(0, 0, -stepR * 0.68 * amp);
+    }
+    if (rig.leftElbow) {
+      rig.leftElbow.rotation.set(0, 0, 0.34 + Math.max(0, -stepL) * 0.44 * amp);
+    }
+    if (rig.rightElbow) {
+      rig.rightElbow.rotation.set(0, 0, 0.42 + Math.max(0, -stepR) * 0.44 * amp);
     }
     if (rig.head) {
-      rig.head.rotation.x = -Math.abs(step) * 0.018;
-      rig.head.rotation.z = -step * 0.018;
+      rig.head.rotation.x = 0;
+      rig.head.rotation.y = -Math.sin(march) * 0.02;
+      rig.head.rotation.z = 0.03 * amp;
     }
   } else if (theme === 'snowman' || theme === 'santa' || theme === 'turkey') {
     const waddle = Math.sin(phase * 1.15);

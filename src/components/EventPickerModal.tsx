@@ -73,7 +73,7 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
           </label>
         </header>
         <nav className="scroll-clean flex shrink-0 items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#0a0e16]/90 px-3 py-3 sm:px-7" aria-label="Filter events by category">
-          {CATEGORIES.map((cat) => <button key={cat} type="button" onClick={() => setCategory(cat)} aria-pressed={category === cat} className={`min-h-[40px] shrink-0 rounded-xl px-3.5 text-xs font-bold transition-all whitespace-nowrap sm:px-4 sm:text-sm ${category === cat ? 'btn-gold' : 'border border-white/14 bg-white/6 text-slate-100 hover:border-[#ffe08a]/45 hover:bg-white/12'}`}>{cat}</button>)}
+          {CATEGORIES.map((cat) => <button key={cat} type="button" onClick={() => setCategory(cat)} aria-pressed={category === cat} className={`min-h-[44px] shrink-0 rounded-xl px-3.5 text-xs font-bold transition-all whitespace-nowrap sm:px-4 sm:text-sm ${category === cat ? 'btn-gold' : 'border border-white/14 bg-white/6 text-slate-100 hover:border-[#ffe08a]/45 hover:bg-white/12'}`}>{cat}</button>)}
         </nav>
         <div className="scroll-clean flex min-h-0 flex-1 flex-col items-stretch gap-4 overflow-x-hidden overflow-y-auto p-3 sm:grid sm:auto-rows-max sm:grid-cols-2 sm:content-start sm:gap-4 sm:p-6 lg:grid-cols-3">
           {visibleEvents.map((event: RaceEventDef) => {
@@ -92,9 +92,9 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
             </div>
           </button>;
           })}
-          {visibleEvents.length === 0 && <div className="col-span-full rounded-xl border border-white/10 bg-white/5 p-8 text-center"><p className="font-display text-lg font-bold text-white">No matching race worlds</p><p className="mt-2 text-sm text-slate-400">Try another search or category.</p><button type="button" onClick={() => { setSearch(''); setCategory('All'); }} className="btn-gold mt-4 rounded-xl px-4 py-2 text-sm font-bold">Show all {RACE_EVENTS.length} events</button></div>}
+          {visibleEvents.length === 0 && <div className="col-span-full rounded-xl border border-white/10 bg-white/5 p-8 text-center"><p className="font-display text-lg font-bold text-white">No matching race worlds</p><p className="mt-2 text-sm text-slate-400">Try another search or category.</p><button type="button" onClick={() => { setSearch(''); setCategory('All'); }} className="btn-gold mt-4 min-h-[44px] rounded-xl px-4 py-2 text-sm font-bold">Show all {RACE_EVENTS.length} events</button></div>}
         </div>
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0a0e16]/95 px-4 py-3 sm:px-7"><div className="text-xs text-slate-300 sm:text-sm">Showing <span className="font-mono-tabular font-bold text-[#ffe08a]">{visibleEvents.length}</span> of {RACE_EVENTS.length} worlds</div><button type="button" onClick={onClose} className="btn-obsidian min-h-[42px] rounded-xl px-5 text-xs font-bold sm:text-sm">Close</button></footer>
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0a0e16]/95 px-4 py-3 sm:px-7"><div className="text-xs text-slate-300 sm:text-sm">Showing <span className="font-mono-tabular font-bold text-[#ffe08a]">{visibleEvents.length}</span> of {RACE_EVENTS.length} worlds</div><button type="button" onClick={onClose} className="btn-obsidian min-h-[44px] rounded-xl px-5 text-xs font-bold sm:text-sm">Close</button></footer>
       </section>
     </div>
   );

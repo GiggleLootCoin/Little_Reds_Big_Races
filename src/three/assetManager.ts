@@ -78,6 +78,67 @@ export function getWorldAssetProfile(theme: RaceThemeId): WorldAssetProfile {
   return WORLD_PROFILES[theme] ?? WORLD_PROFILES.snowman;
 }
 
+const WORLD_DECOR_MODELS: Partial<Record<RaceThemeId, ModelId[]>> = {
+  caroler: ['street_lamp', 'wooden_bench'],
+  market: ['street_lamp', 'wine_barrel', 'wooden_bench'],
+  nutcracker: ['chandelier', 'horse_statue'],
+  gifts: ['chandelier', 'wooden_bench'],
+  cake: ['carrot_cake', 'chandelier'],
+  gingerbread: ['street_lamp', 'wooden_bench'],
+  santa: ['street_lamp', 'wooden_bench'],
+  sleigh: ['street_lamp'],
+  elf: ['wine_barrel', 'wooden_bench'],
+  reindeer: ['wooden_bench'],
+  tree: ['street_lamp', 'wooden_bench'],
+  train: ['street_lamp', 'wine_barrel'],
+  turkey: ['wine_barrel', 'wooden_bench'],
+  duck: ['wooden_bench'],
+  donkey: ['wine_barrel', 'wooden_bench'],
+  car: ['road_barrier'],
+  snowman: ['wooden_bench'],
+  unicorn: ['horse_statue'],
+};
+
+export function getWorldModelIds(theme: RaceThemeId): ModelId[] {
+  return WORLD_DECOR_MODELS[theme] ?? [];
+}
+
+/**
+ * Disposes only non-shared geometries, materials, and non-shared textures in a hierarchy,
+ * leaving cached GLTF prototypes and shared racer/PBR assets intact across rebuilds.
+ */
+export function disposeObjectSafely(root: THREE.Object3D): void {
+  const texKeys = [
+    'map',
+    'normalMap',
+    'roughnessMap',
+    'metalnessMap',
+    'bumpMap',
+    'alphaMap',
+    'emissiveMap',
+  ] as const;
+
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.geometry && !mesh.geometry.userData?.sharedAsset) {
+      mesh.geometry.dispose();
+    }
+    const mat = mesh.material;
+    if (!mat) return;
+    const mats = Array.isArray(mat) ? mat : [mat];
+    for (const m of mats) {
+      if (!m || m.userData?.sharedAsset) continue;
+      for (const k of texKeys) {
+        const t = (m as unknown as Record<string, THREE.Texture | undefined>)[k];
+        if (t && !t.userData?.sharedAsset) {
+          t.dispose();
+        }
+      }
+      m.dispose();
+    }
+  });
+}
+
 const baseUrl = () => {
   const b = (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
   return b;
@@ -96,6 +157,41 @@ class PolyHavenAssetManager {
 
   private modelCache = new Map<ModelId, THREE.Group>();
   private modelInflight = new Map<ModelId, Promise<THREE.Group | null>>();
+
+  public getCachedHdri(id: HdriId): THREE.WebGLRenderTarget | null {
+    return this.hdriCache.get(id) ?? null;
+  }
+
+  public getCachedPbrBase(id: PbrTextureId): PbrTextureSet | null {
+    return this.pbrCache.get(id) ?? null;
+  }
+
+  public getCachedModel(id: ModelId): THREE.Group | null {
+    return this.modelCache.get(id) ?? null;
+  }
+
+  public async preloadWorldAssets(
+    renderer: THREE.WebGLRenderer,
+    theme: RaceThemeId,
+    maxAnisotropy: number,
+    loadModels = true
+  ): Promise<{
+    hdri: THREE.WebGLRenderTarget | null;
+    groundPbr: PbrTextureSet | null;
+    trackPbr: PbrTextureSet | null;
+  }> {
+    const profile = getWorldAssetProfile(theme);
+    const modelIds = loadModels ? getWorldModelIds(theme) : [];
+    const [hdri, groundPbr, trackPbr] = await Promise.all([
+      this.loadHdri(renderer, profile.hdri),
+      this.loadPbrBase(profile.groundPbr, maxAnisotropy),
+      profile.trackPbr === profile.groundPbr
+        ? this.loadPbrBase(profile.groundPbr, maxAnisotropy)
+        : this.loadPbrBase(profile.trackPbr, maxAnisotropy),
+      ...modelIds.map((m) => this.loadModelNormalized(m)),
+    ]);
+    return { hdri, groundPbr, trackPbr };
+  }
 
   public async loadHdri(
     renderer: THREE.WebGLRenderer,
@@ -155,7 +251,8 @@ class PolyHavenAssetManager {
         for (const t of [diff, nor, rough]) {
           t.wrapS = THREE.RepeatWrapping;
           t.wrapT = THREE.RepeatWrapping;
-          t.anisotropy = Math.min(8, maxAnisotropy);
+          t.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
+          t.userData.sharedAsset = true;
           t.needsUpdate = true;
         }
         const set: PbrTextureSet = { diff, nor, rough };
@@ -217,6 +314,22 @@ class PolyHavenAssetManager {
         scene.scale.setScalar(scale);
         scene.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
 
+        wrapper.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.isMesh) {
+            if (mesh.geometry) mesh.geometry.userData.sharedAsset = true;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            mats.forEach((m) => {
+              if (!m) return;
+              m.userData.sharedAsset = true;
+              const rec = m as unknown as Record<string, THREE.Texture | undefined>;
+              for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap']) {
+                if (rec[k]) rec[k]!.userData.sharedAsset = true;
+              }
+            });
+          }
+        });
+
         this.modelCache.set(id, wrapper);
         return wrapper;
       } catch {
@@ -228,6 +341,25 @@ class PolyHavenAssetManager {
 
     this.modelInflight.set(id, p);
     return p;
+  }
+
+  public instantiateCachedModel(
+    id: ModelId,
+    height: number,
+    castShadow: boolean
+  ): THREE.Group | null {
+    const proto = this.modelCache.get(id);
+    if (!proto) return null;
+    const inst = proto.clone(true);
+    inst.scale.setScalar(height);
+    inst.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = true;
+      }
+    });
+    return inst;
   }
 
   public async instantiateModel(

@@ -163,7 +163,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`min-h-[38px] shrink-0 rounded-xl px-4 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
+              className={`min-h-[44px] shrink-0 rounded-xl px-4 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
                 category === cat
                   ? 'btn-gold'
                   : 'border border-white/14 bg-white/6 text-slate-200 hover:border-[#ffe08a]/40 hover:bg-white/12'

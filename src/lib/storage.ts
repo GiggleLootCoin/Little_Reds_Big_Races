@@ -20,6 +20,7 @@ export function getDefaultState(): PersistedState {
     avoidDuplicates: true,
     cameraMode: 'broadcast',
     lightingMode: 'auto',
+    qualityTier: 'auto',
     audio: {
       muted: false,
       sfxMuted: false,
@@ -67,6 +68,13 @@ export function loadPersistedState(): PersistedState {
         parsed.lightingMode === 'day' || parsed.lightingMode === 'night' || parsed.lightingMode === 'auto'
           ? parsed.lightingMode
           : fallback.lightingMode,
+      qualityTier:
+        parsed.qualityTier === 'high' ||
+        parsed.qualityTier === 'balanced' ||
+        parsed.qualityTier === 'performance' ||
+        parsed.qualityTier === 'auto'
+          ? parsed.qualityTier
+          : fallback.qualityTier,
       audio: {
         muted: Boolean(parsed.audio?.muted),
         sfxMuted: typeof parsed.audio?.sfxMuted === 'boolean'

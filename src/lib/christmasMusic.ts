@@ -7,6 +7,23 @@
 
 import type { RaceThemeId } from '../types/race';
 
+type MusicMasterId =
+  | 'music_deck_halls'
+  | 'music_silent_night'
+  | 'music_sugar_plum'
+  | 'music_winter_magic'
+  | 'music_wish_box';
+
+const TRACK_MASTER_MAP: Record<string, MusicMasterId> = {
+  'sleighbell-promenade': 'music_deck_halls',
+  'starlight-carol': 'music_silent_night',
+  'sugarplum-celesta': 'music_sugar_plum',
+  'snowglobe-waltz': 'music_winter_magic',
+  'silver-snowfall': 'music_wish_box',
+};
+
+const musicBaseUrl = () => (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
+
 export interface MusicTrackInfo {
   id: number;
   slug: string;
@@ -530,6 +547,11 @@ class ChristmasMusicEngine {
   private activeBus: SessionBus | null = null;
   private softBrushBuffer: AudioBuffer | null = null;
 
+  private masterBufferCache = new Map<MusicMasterId, AudioBuffer>();
+  private masterInflight = new Map<MusicMasterId, Promise<AudioBuffer | null>>();
+  private activeBufferSource: AudioBufferSourceNode | null = null;
+  private activeBufferRotateTimer = 0;
+
   private schedulerTimer = 0;
   private nextStepTime = 0;
   private stepIndex = 0;
@@ -685,7 +707,50 @@ class ChristmasMusicEngine {
     return this.ctx;
   }
 
+  private async loadMasterBuffer(id: MusicMasterId): Promise<AudioBuffer | null> {
+    const cached = this.masterBufferCache.get(id);
+    if (cached) return cached;
+    const inflight = this.masterInflight.get(id);
+    if (inflight) return inflight;
+    if (!this.ctx || typeof fetch !== 'function') return null;
+
+    const ctx = this.ctx;
+    const p = (async () => {
+      try {
+        const res = await fetch(`${musicBaseUrl()}assets/audio/${id}.mp3`);
+        if (!res.ok) return null;
+        const arr = await res.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arr);
+        this.masterBufferCache.set(id, decoded);
+        return decoded;
+      } catch {
+        return null;
+      } finally {
+        this.masterInflight.delete(id);
+      }
+    })();
+    this.masterInflight.set(id, p);
+    return p;
+  }
+
   private retireActiveBus(): void {
+    if (this.activeBufferRotateTimer) {
+      window.clearTimeout(this.activeBufferRotateTimer);
+      this.activeBufferRotateTimer = 0;
+    }
+    if (this.activeBufferSource) {
+      const oldSrc = this.activeBufferSource;
+      this.activeBufferSource = null;
+      window.setTimeout(() => {
+        try {
+          oldSrc.stop();
+          oldSrc.disconnect();
+        } catch {
+          // ignore
+        }
+      }, 95);
+    }
+
     if (!this.activeBus || !this.ctx) return;
     const oldBus = this.activeBus;
     this.activeBus = null;
@@ -752,17 +817,58 @@ class ChristmasMusicEngine {
     this.stepIndex = 0;
 
     const targetGain = isPreview ? Math.max(0.54, this.volume) * 0.9 : Math.max(0.06, this.volume) * 0.86;
+    const info = CHRISTMAS_TRACKS[idx];
+    const masterId = TRACK_MASTER_MAP[info.slug];
 
     const launch = () => {
       if (!this.playing || this.sessionSeq !== seq || !this.ctx || !this.masterGain) return;
-      this.activeBus = this.createSessionBus();
+      const bus = this.createSessionBus();
+      this.activeBus = bus;
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setTargetAtTime(targetGain, now, 0.05);
 
-      this.nextStepTime = now + 0.05;
-      this.runLookaheadScheduler();
-      this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 25);
+      const startMasterBuffer = (buf: AudioBuffer) => {
+        if (!this.playing || this.sessionSeq !== seq || !this.ctx || !bus || bus.disposed) return;
+        // Stop lookahead synth if switching cleanly into recorded studio master
+        if (this.schedulerTimer) {
+          window.clearInterval(this.schedulerTimer);
+          this.schedulerTimer = 0;
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const mGain = this.ctx.createGain();
+        const tNow = this.ctx.currentTime;
+        mGain.gain.setValueAtTime(0.0001, tNow);
+        mGain.gain.linearRampToValueAtTime(0.62, tNow + 0.35);
+        src.connect(mGain);
+        mGain.connect(bus.dry);
+        src.start(tNow);
+        this.activeBufferSource = src;
+
+        if (!isPreview) {
+          const rotMs = Math.max(28000, Math.min(54000, Math.round(buf.duration * 1000)));
+          this.activeBufferRotateTimer = window.setTimeout(() => {
+            if (this.playing && !this.previewing && this.sessionSeq === seq) {
+              this.nextTrack();
+            }
+          }, rotMs);
+        }
+      };
+
+      const cachedMaster = masterId ? this.masterBufferCache.get(masterId) : undefined;
+      if (cachedMaster) {
+        startMasterBuffer(cachedMaster);
+      } else {
+        this.nextStepTime = now + 0.05;
+        this.runLookaheadScheduler();
+        this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 25);
+        if (masterId) {
+          void this.loadMasterBuffer(masterId);
+        }
+      }
+
       this.onTrackChange?.(this.getCurrentTrack());
     };
 
@@ -1086,14 +1192,62 @@ class ChristmasMusicEngine {
     body.stop(at + dur + 0.09);
   }
 
+  /**
+   * Warm orchestral flute voice with soft breath onset for expressive counter-melodies.
+   */
+  private playFluteNote(bus: SessionBus, freq: number, at: number, dur: number, peak: number, pan = 0): void {
+    if (!this.ctx || bus.disposed) return;
+    const osc = this.ctx.createOscillator();
+    const over = this.ctx.createOscillator();
+    const oGain = this.ctx.createGain();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    over.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, at);
+    over.frequency.setValueAtTime(freq * 2, at);
+    oGain.gain.value = 0.09;
+
+    const attack = Math.min(0.09, dur * 0.3);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(peak, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.14);
+
+    osc.connect(g);
+    over.connect(oGain);
+    oGain.connect(g);
+    this.connectStereo(g, bus, pan, 0.9);
+    osc.start(at);
+    over.start(at);
+    osc.stop(at + dur + 0.18);
+    over.stop(at + dur + 0.18);
+  }
+
+  /**
+   * Tuned orchestral kettledrum / timpani punch for marches, Nutcracker, and fanfares.
+   */
+  private playTimpani(bus: SessionBus, freq: number, at: number, peak: number): void {
+    if (!this.ctx || bus.disposed) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq * 1.15, at);
+    osc.frequency.exponentialRampToValueAtTime(freq, at + 0.06);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(peak, at + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.42);
+    osc.connect(g);
+    this.connectStereo(g, bus, -0.22, 0.65);
+    osc.start(at);
+    osc.stop(at + 0.46);
+  }
+
   private runLookaheadScheduler(): void {
     if (!this.playing || !this.ctx || !this.activeBus || this.activeBus.disposed) return;
     const info = CHRISTMAS_TRACKS[this.activeIndex];
     const beat = 60 / info.tempo;
-    const stepsPerBar = info.beatsPerBar === 3 ? 6 : 8; // eighth-note grid
+    const stepsPerBar = info.beatsPerBar === 3 ? 6 : 8;
     const stepDur = (beat * info.beatsPerBar) / stepsPerBar;
 
-    // Catch up cleanly if browser tab was backgrounded
     if (this.nextStepTime < this.ctx.currentTime - 0.25) {
       this.nextStepTime = this.ctx.currentTime + 0.04;
     }
@@ -1103,8 +1257,8 @@ class ChristmasMusicEngine {
       const bar = Math.floor(this.stepIndex / stepsPerBar);
       const stepInBar = this.stepIndex % stepsPerBar;
 
-      // Smooth automatic playlist rotation every 24 bars outside preview
-      if (!this.previewing && stepInBar === 0 && bar > 0 && bar % 24 === 0) {
+      // Rotate smoothly every 32 bars outside preview
+      if (!this.previewing && stepInBar === 0 && bar > 0 && bar % 32 === 0) {
         this.nextTrack();
         return;
       }
@@ -1128,7 +1282,7 @@ class ChristmasMusicEngine {
 
     const info = CHRISTMAS_TRACKS[this.activeIndex];
     const suite = SUITES[info.style];
-    const section = Math.floor(bar / 8) % 2;
+    const section = Math.floor(bar / 8) % 3; // 3-section architectural flow (A -> B -> Lift)
     const localBar = bar % 8;
     const chord = suite[localBar];
     const barLen = beat * info.beatsPerBar;
@@ -1148,18 +1302,21 @@ class ChristmasMusicEngine {
       info.style === 'hoedown';
     const isGentle = info.style === 'nocturne' || info.style === 'lullaby' || info.style === 'aurora';
 
-    // 1. Bar downbeat: warm orchestral string pads + optional brass swell + bass anchor
+    // 1. Bar downbeat: warm orchestral strings, horn swells, timpani accents, and bass anchor
     if (stepInBar === 0) {
-      const padGain = isEpic ? 0.046 : section === 1 ? 0.038 : 0.03;
+      const padGain = isEpic ? 0.048 : section >= 1 ? 0.04 : 0.032;
       const pans = [-0.45, -0.15, 0.18, 0.45];
       chord.notes.forEach((hz, i) => {
-        const oct = section === 1 && i === 3 ? 2 : 1;
+        const oct = section >= 1 && i === 3 ? 2 : 1;
         this.playStringNote(bus, hz * oct, at + i * 0.025, barLen * 0.96, padGain, pans[i % pans.length]);
       });
 
-      if (isEpic && (section === 1 || localBar % 4 === 0)) {
-        this.playBrassHorn(bus, chord.notes[0], at, beat * 1.35, 0.045, -0.25);
-        this.playBrassHorn(bus, chord.notes[2], at + 0.015, beat * 1.35, 0.038, 0.25);
+      if (isEpic && (section >= 1 || localBar % 2 === 0)) {
+        this.playBrassHorn(bus, chord.notes[0], at, beat * 1.35, 0.048, -0.25);
+        this.playBrassHorn(bus, chord.notes[2], at + 0.015, beat * 1.35, 0.04, 0.25);
+      }
+      if (isEpic && (localBar % 2 === 0 || section === 2)) {
+        this.playTimpani(bus, chord.bass, at, 0.14);
       }
 
       const bassDur =
@@ -1169,13 +1326,14 @@ class ChristmasMusicEngine {
       this.playBass(bus, chord.bass, at, bassDur, 0.125);
     }
 
-    // 2. Rhythmic bass movement inside the bar
+    // 2. Rhythmic bass & timpani momentum
     if (info.beatsPerBar === 4) {
       if (info.style === 'polka' || info.style === 'march' || info.style === 'sleighride' || info.style === 'hoedown' || info.style === 'speedway') {
         if (stepInBar === 2 || stepInBar === 6) {
           this.playBass(bus, chord.bass * 1.498, at, beat * 0.55, 0.088);
         } else if (stepInBar === 4) {
           this.playBass(bus, chord.bass, at, beat * 0.65, 0.115);
+          if (isEpic && section === 2) this.playTimpani(bus, chord.bass * 1.498, at, 0.095);
         }
       } else if (stepInBar === 4 && !isGentle) {
         this.playBass(bus, chord.bass * (localBar % 2 === 0 ? 1.498 : 1), at, beat * 1.35, 0.082);
@@ -1189,21 +1347,19 @@ class ChristmasMusicEngine {
       (info.style === 'nocturne' && stepInBar % 3 === 2 && localBar % 2 === 1) ||
       (info.style === 'lullaby' && stepInBar % 2 === 1);
     if (!skipArp) {
-      const pattern =
-        stepsPerBar === 6 ? [0, 1, 2, 3, 2, 1] : [0, 2, 1, 3, 2, 3, 1, 2];
+      const pattern = stepsPerBar === 6 ? [0, 1, 2, 3, 2, 1] : [0, 2, 1, 3, 2, 3, 1, 2];
       const noteIdx = pattern[stepInBar % pattern.length];
-      const oct = stepInBar >= stepsPerBar - 2 && section === 1 ? 2 : 1;
+      const oct = stepInBar >= stepsPerBar - 2 && section >= 1 ? 2 : 1;
       const hz = chord.notes[noteIdx % chord.notes.length] * oct;
       const dyn = stepInBar === 0 ? 0.082 : stepInBar % 2 === 0 ? 0.064 : 0.052;
       this.playFeltPiano(bus, hz, at, beat * 1.1, dyn);
     }
 
-    // 4. Expressive curated lead melody phrase
+    // 4. Expressive curated lead melody + lyrical woodwind counter-melody
     const phrases = MELODY_PHRASES[info.style];
     const phrase = phrases[section % phrases.length];
     const scale = chord.scale;
 
-    // Trigger melody notes on musical grid positions
     const leadStep =
       info.beatsPerBar === 3
         ? stepInBar === 0 || stepInBar === 2 || stepInBar === 3 || stepInBar === 4 || stepInBar === 5
@@ -1216,6 +1372,9 @@ class ChristmasMusicEngine {
         const vel = stepInBar === 0 ? 0.115 : 0.084;
         const noteHz = scale[deg % scale.length];
         this.playCelesta(bus, noteHz, at, vel, isBright);
+        if ((section >= 1 || info.style === 'meadow' || info.style === 'carol' || info.style === 'orchard' || info.style === 'regatta') && stepInBar % 2 === 0) {
+          this.playFluteNote(bus, noteHz, at, beat * 0.9, 0.048, -0.22);
+        }
       }
     }
 
@@ -1228,14 +1387,12 @@ class ChristmasMusicEngine {
         info.style === 'polka' ||
         info.style === 'jig')
     ) {
-      const hitBell =
-        info.beatsPerBar === 3 ? stepInBar === 2 || stepInBar === 4 : stepInBar % 2 === 1;
+      const hitBell = info.beatsPerBar === 3 ? stepInBar === 2 || stepInBar === 4 : stepInBar % 2 === 1;
       if (hitBell) {
         this.playSoftSleighShake(bus, at, stepInBar === 1 || stepInBar === 5 ? 0.044 : 0.032);
       }
     }
 
-    // Subtle step length usage to avoid unused warnings in strict checks
     void stepDur;
   }
 }

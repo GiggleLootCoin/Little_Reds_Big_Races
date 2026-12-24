@@ -115,6 +115,22 @@ export interface AudioSettings {
 
 export type LightingMode = 'auto' | 'day' | 'night';
 
+export type QualityTier = 'auto' | 'high' | 'balanced' | 'performance';
+
+export type ResolvedQualityTier = 'high' | 'balanced' | 'performance';
+
+export interface ResolvedQualityProfile {
+  tier: ResolvedQualityTier;
+  useComposer: boolean;
+  dprCap: number;
+  shadowMapSize: 0 | 512 | 1024 | 2048;
+  terrainSegmentsX: number;
+  terrainSegmentsZ: number;
+  particleScale: number;
+  castShadowMaxLanes: number;
+  maxAnisotropy: number;
+}
+
 export interface PersistedState {
   activeNames: string[];
   savedLists: SavedNameList[];
@@ -125,6 +141,7 @@ export interface PersistedState {
   avoidDuplicates: boolean;
   cameraMode: CameraMode;
   lightingMode: LightingMode;
+  qualityTier?: QualityTier;
   audio: AudioSettings;
   history: RaceHistoryItem[];
 }

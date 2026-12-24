@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Flag,
+  Gauge,
   Maximize,
   Minimize,
   Moon,
@@ -37,6 +38,7 @@ import type {
   CameraMode,
   LightingMode,
   PersistedState,
+  QualityTier,
   RaceEventDef,
   RaceHistoryItem,
   RacePhase,
@@ -271,7 +273,7 @@ export default function App() {
           history: [item, ...prev.history].slice(0, 20),
         }));
       },
-    }, stateRef.current.lightingMode);
+    }, stateRef.current.lightingMode, stateRef.current.qualityTier ?? 'auto');
 
     engine.setCameraMode(stateRef.current.cameraMode);
     engine.setDuration(stateRef.current.durationSec);
@@ -296,6 +298,11 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setLightingMode(state.lightingMode);
   }, [state.lightingMode]);
+
+  // Update engine graphics quality tier immediately
+  useEffect(() => {
+    engineRef.current?.setQualityTier(state.qualityTier ?? 'auto');
+  }, [state.qualityTier]);
 
   const rebuildLineup = useCallback(
     (
@@ -476,6 +483,25 @@ export default function App() {
       const next = order[(idx + 1) % order.length];
       flashNotice(labels[next]);
       return { ...prev, lightingMode: next };
+    });
+  }, [flashNotice]);
+
+  const handleCycleQualityTier = useCallback(() => {
+    raceAudio.unlock();
+    raceAudio.playClick();
+    const order: QualityTier[] = ['auto', 'high', 'balanced', 'performance'];
+    const labels: Record<QualityTier, string> = {
+      auto: 'Graphics: Auto',
+      high: 'Graphics: High',
+      balanced: 'Graphics: Balanced',
+      performance: 'Graphics: Fast Mobile',
+    };
+    setState((prev) => {
+      const current = prev.qualityTier ?? 'auto';
+      const idx = order.indexOf(current);
+      const next = order[(idx + 1) % order.length];
+      flashNotice(labels[next]);
+      return { ...prev, qualityTier: next };
     });
   }, [flashNotice]);
 
@@ -910,8 +936,27 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={handleCycleQualityTier}
+                className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/22 bg-[#0d121c]/94 px-3.5 text-xs sm:text-sm font-bold text-[#ffe7a4] hover:bg-[#192133] transition-colors whitespace-nowrap"
+                aria-label="Cycle graphics quality"
+                title="Switch Graphics Quality (Auto / High / Balanced / Fast)"
+              >
+                <Gauge className="h-4 w-4 text-[#ffd97a]" />
+                <span>
+                  {(state.qualityTier ?? 'auto') === 'performance'
+                    ? 'Fast'
+                    : (state.qualityTier ?? 'auto') === 'balanced'
+                      ? 'Balanced'
+                      : (state.qualityTier ?? 'auto') === 'high'
+                        ? 'High'
+                        : 'Auto GFX'}
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleNextTrack}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-[#ffe7a4] hover:bg-[#192133] transition-colors"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-[#ffe7a4] hover:bg-[#192133] transition-colors"
                 aria-label="Next song"
                 title={`Skip song (${currentTrack.title})`}
               >
@@ -921,7 +966,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-white hover:bg-[#192133] transition-colors"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-white hover:bg-[#192133] transition-colors"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
               >
                 {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
@@ -1035,9 +1080,9 @@ export default function App() {
       {phase !== 'title' && (
         <>
           {/* Top Bar */}
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 safe-top safe-x">
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-2 safe-top safe-x">
             {/* Top-left Brand & Event */}
-            <div className="pointer-events-auto flex flex-col gap-0.5 rounded-xl border border-[#f5d27a]/35 bg-[#12161f]/90 px-3 py-2 shadow-lg">
+            <div className="pointer-events-auto flex flex-col gap-0.5 rounded-xl border border-[#f5d27a]/35 bg-[#12161f]/94 px-3 py-2 shadow-lg max-w-[54vw] sm:max-w-none">
               <button
                 type="button"
                 onClick={() => {
@@ -1045,13 +1090,13 @@ export default function App() {
                   setPhase('title');
                   engineRef.current?.setPhase('title');
                 }}
-                className="text-left"
+                className="min-h-[36px] text-left"
                 title="Back to title"
               >
                 <BrandMark size="compact" />
               </button>
-              <div className="text-[11px] font-medium text-[#ffe3a3]/90 whitespace-nowrap">
-                {currentEvent.name} · {activeRacerCount} racers
+              <div className="truncate text-[11px] font-medium text-[#ffe3a3]/90 whitespace-nowrap">
+                {currentEvent.shortName} · {activeRacerCount} racers
               </div>
             </div>
 
@@ -1211,28 +1256,28 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setDockCollapsed((c) => !c)}
-                className="pointer-events-auto mb-1 flex h-8 items-center gap-1 rounded-t-lg border border-b-0 border-white/12 bg-[#12161e]/92 px-3 text-[11px] font-medium text-slate-200 hover:bg-[#1e2634] transition-colors"
+                className="pointer-events-auto mb-1 flex min-h-[44px] items-center gap-1.5 rounded-t-xl border border-b-0 border-white/14 bg-[#12161e]/94 px-4 text-xs font-semibold text-slate-100 hover:bg-[#1e2634] transition-colors"
                 aria-label={dockCollapsed ? 'Show race controls' : 'Hide race controls'}
               >
-                {dockCollapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                {dockCollapsed ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                 <span>{dockCollapsed ? 'Show Controls' : 'Hide Controls'}</span>
               </button>
 
               {!dockCollapsed && (
-                <div className="pointer-events-auto w-full max-w-[980px] rounded-2xl border border-[#f5d27a]/30 bg-[#12161e]/95 p-3.5 sm:p-4 shadow-[0_20px_56px_rgba(0,0,0,0.62)]">
-                  {/* Optional inline custom duration bar */}
+                <div className="pointer-events-auto w-full max-w-[980px] rounded-2xl border border-[#f5d27a]/30 bg-[#12161e]/96 p-3.5 sm:p-4 shadow-[0_20px_56px_rgba(0,0,0,0.62)]">
+                  {/* Optional inline custom duration & graphics bar */}
                   {showCustomDuration && (
-                    <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2 border-b border-white/10 pb-2.5">
-                      <span className="text-xs text-slate-300">Duration:</span>
+                    <div className="mb-3 flex flex-wrap items-center justify-center gap-2 border-b border-white/10 pb-3">
+                      <span className="text-xs font-medium text-slate-300">Duration:</span>
                       {DURATION_PRESETS.map((sec) => (
                         <button
                           key={sec}
                           type="button"
                           onClick={() => handleDurationSelect(sec)}
-                          className={`min-h-[38px] rounded-lg px-3 text-xs font-semibold font-mono-tabular transition-colors ${
+                          className={`min-h-[44px] min-w-[44px] rounded-lg px-3 text-xs font-semibold font-mono-tabular transition-colors ${
                             state.durationSec === sec
                               ? 'bg-[#f5d27a] text-[#14171f]'
-                              : 'border border-white/12 bg-white/6 text-white hover:bg-white/15'
+                              : 'border border-white/14 bg-white/8 text-white hover:bg-white/15'
                           }`}
                         >
                           {sec}s
@@ -1255,12 +1300,12 @@ export default function App() {
                           max={300}
                           value={customDurInput}
                           onChange={(e) => setCustomDurInput(e.target.value)}
-                          className="h-[38px] w-16 rounded-lg border border-white/15 bg-[#0c0f15] px-2 text-center font-mono-tabular text-xs text-white focus:border-[#f5d27a] focus:outline-none"
+                          className="h-[44px] w-16 rounded-lg border border-white/18 bg-[#0c0f15] px-2 text-center font-mono-tabular text-xs text-white focus:border-[#f5d27a] focus:outline-none"
                           aria-label="Custom race duration in seconds"
                         />
                         <button
                           type="submit"
-                          className="min-h-[38px] rounded-lg bg-white/12 px-2.5 text-xs font-semibold text-white hover:bg-white/20"
+                          className="min-h-[44px] min-w-[44px] rounded-lg bg-white/14 px-3 text-xs font-semibold text-white hover:bg-white/22"
                         >
                           Set
                         </button>
@@ -1274,10 +1319,27 @@ export default function App() {
                           step={0.05}
                           value={state.audio.volume}
                           onChange={(e) => handleChangeVolume(Number(e.target.value))}
-                          className="h-2 w-20 accent-[#f5d27a] cursor-pointer"
+                          className="h-3 w-20 accent-[#f5d27a] cursor-pointer"
                           aria-label="Master volume"
                         />
                       </div>
+                      <button
+                        type="button"
+                        onClick={handleCycleQualityTier}
+                        className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#f5d27a]/35 bg-[#0c101a] px-3 text-xs font-semibold text-[#ffe08a] hover:bg-white/10"
+                        title="Switch graphics quality"
+                      >
+                        <Gauge className="h-3.5 w-3.5" />
+                        <span>
+                          {(state.qualityTier ?? 'auto') === 'performance'
+                            ? 'Fast'
+                            : (state.qualityTier ?? 'auto') === 'balanced'
+                              ? 'Balanced'
+                              : (state.qualityTier ?? 'auto') === 'high'
+                                ? 'High'
+                                : 'Auto GFX'}
+                        </span>
+                      </button>
                     </div>
                   )}
 
