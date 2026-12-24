@@ -148,10 +148,10 @@ export class RaceEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.06;
     const deviceMemory = Number((navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4);
     const mobileBudget = deviceMemory <= 4 || (navigator.hardwareConcurrency || 4) <= 4;
-    const pixelRatioCap = mobileBudget ? 2.0 : 2.5;
+    const pixelRatioCap = mobileBudget ? 1.75 : 2.25;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, pixelRatioCap));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -178,7 +178,7 @@ export class RaceEngine {
       Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 
     this.scene = new THREE.Scene();
-    this.scene.environmentIntensity = 0.62;
+    this.scene.environmentIntensity = 0.82;
     if (!this.contextLost) {
       this.setupEnvironment();
     }
