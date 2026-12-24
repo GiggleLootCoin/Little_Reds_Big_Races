@@ -449,6 +449,11 @@ class RaceAudioEngine {
       } else if (profile === 'engine') {
         filter.type = 'lowpass';
         filter.frequency.value = 340;
+      } else if (profile === 'polarbear') {
+        // Wide, low arctic wind bed; transient paw-crunches remain clear above it.
+        filter.type = 'lowpass';
+        filter.frequency.value = 285;
+        filter.Q.value = 0.32;
       } else if (profile === 'sleigh' || profile === 'bells') {
         filter.type = 'bandpass';
         filter.frequency.value = 520;
@@ -459,7 +464,7 @@ class RaceAudioEngine {
       }
       const bedGain = ctx.createGain();
       bedGain.gain.setValueAtTime(0.001, ctx.currentTime);
-      bedGain.gain.linearRampToValueAtTime(profile === 'splash' ? 0.24 : profile === 'engine' ? 0.22 : 0.14, ctx.currentTime + 0.45);
+      bedGain.gain.linearRampToValueAtTime(profile === 'splash' ? 0.24 : profile === 'engine' ? 0.22 : profile === 'polarbear' ? 0.105 : 0.14, ctx.currentTime + 0.45);
       src.connect(filter);
       filter.connect(bedGain);
       bedGain.connect(this.masterGain);
