@@ -2821,12 +2821,8 @@ export function buildRaceWorld(
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
   const isNight = ['reindeer', 'penguin', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market', 'nutcracker'].includes(event.id);
 
-  // Subtle horizon-matched atmospheric fog for deep storybook perspective without obscuring racers!
-  const fogDensity =
-    event.id === 'nutcracker' ? 0.0042
-    : ['penguin', 'reindeer', 'santa', 'caroler', 'market', 'train', 'elf'].includes(event.id) ? 0.0038
-    : 0.0028;
-  scene.fog = new THREE.FogExp2(event.fogHex, fogDensity);
+  // Keep the full race scene crisp: atmospheric fog/haze is intentionally disabled.
+  scene.fog = null;
   scene.background = new THREE.Color(event.skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(event.skyTopHex, event.skyHorizonHex, isNight);
