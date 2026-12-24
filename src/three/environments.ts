@@ -876,27 +876,43 @@ function addTracksideSpectators(
   disposables: Array<{ dispose: () => void }>,
   anim: WorldAnimators
 ): void {
+  // Rich, individually varied spectator silhouettes. Instancing keeps the upgrade
+  // lightweight enough for phones while replacing the old two-block body/head look.
   const count = theme === 'car' ? 140 : 90;
-  const bodyGeo = new THREE.CapsuleGeometry(0.28, 0.56, 4, 8);
-  const headGeo = new THREE.SphereGeometry(0.22, 10, 8);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
-  const headMat = new THREE.MeshStandardMaterial({ color: '#f3cfb4', roughness: 0.65 });
-  disposables.push(bodyGeo, headGeo, bodyMat, headMat);
+  const torsoGeo = new THREE.CapsuleGeometry(0.31, 0.58, 6, 12);
+  const headGeo = new THREE.SphereGeometry(0.235, 16, 12);
+  const neckGeo = new THREE.CylinderGeometry(0.095, 0.12, 0.16, 10);
+  const armGeo = new THREE.CapsuleGeometry(0.105, 0.42, 5, 9);
+  const hairGeo = new THREE.SphereGeometry(0.245, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  const scarfGeo = new THREE.TorusGeometry(0.19, 0.055, 6, 12);
+  const torsoMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.62, metalness: 0.02 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
+  const neckMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
+  const armMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.66 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82 });
+  const scarfMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
+  disposables.push(torsoGeo, headGeo, neckGeo, armGeo, hairGeo, scarfGeo, torsoMat, skinMat, neckMat, armMat, hairMat, scarfMat);
 
-  const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
-  const heads = new THREE.InstancedMesh(headGeo, headMat, count);
+  const torsos = new THREE.InstancedMesh(torsoGeo, torsoMat, count);
+  const heads = new THREE.InstancedMesh(headGeo, skinMat, count);
+  const necks = new THREE.InstancedMesh(neckGeo, neckMat, count);
+  const arms = new THREE.InstancedMesh(armGeo, armMat, count * 2);
+  const hair = new THREE.InstancedMesh(hairGeo, hairMat, count);
+  const scarves = new THREE.InstancedMesh(scarfGeo, scarfMat, count);
 
   const jacketPalette =
     theme === 'candy' || theme === 'cake' || theme === 'unicorn'
-      ? ['#ff5d8f', '#4ecdc4', '#ffd166', '#9b5de5', '#ff9f1c', '#f15bb5']
+      ? ['#ff5d8f', '#4ecdc4', '#ffd166', '#9b5de5', '#ff9f1c', '#f15bb5', '#38a3a5', '#e84855']
       : theme === 'car'
-      ? ['#d9232f', '#1d6fa5', '#f5c542', '#22a362', '#e86f24', '#f4f6fa']
+      ? ['#d9232f', '#1d6fa5', '#f5c542', '#22a362', '#e86f24', '#f4f6fa', '#743c8d', '#2e9b9b']
       : theme === 'polarbear' || theme === 'penguin' || theme === 'reindeer'
-      ? ['#00b4d8', '#ff6b6b', '#ffd166', '#2ec4b6', '#ff9f1c', '#e0fbfc']
+      ? ['#00b4d8', '#ff6b6b', '#ffd166', '#2ec4b6', '#ff9f1c', '#e0fbfc', '#456990', '#b56576']
       : theme === 'duck' || theme === 'donkey'
-      ? ['#d97724', '#2e7d32', '#1976d2', '#e6b83a', '#8d4e2a', '#f4f0e6']
-      : ['#c82330', '#1d6f44', '#265c9c', '#e6a630', '#8c3b64', '#faf4ea'];
-
+      ? ['#d97724', '#2e7d32', '#1976d2', '#e6b83a', '#8d4e2a', '#f4f0e6', '#b23a48', '#52796f']
+      : ['#c82330', '#1d6f44', '#265c9c', '#e6a630', '#8c3b64', '#faf4ea', '#176b87', '#6c4f9b'];
+  const skinPalette = ['#f4c9a8', '#d99b72', '#a96845', '#f0d0b4', '#8e573e', '#c88762', '#e5b18b', '#70432f'];
+  const hairPalette = ['#30221c', '#5b3828', '#171820', '#8b5a2b', '#c6a16b', '#7c3342', '#e5d4b8', '#273a51'];
+  const scarfPalette = ['#fff0c2', '#ffcf45', '#8de2dc', '#f3a6d4', '#e7eef9', '#d83b48'];
   const basePos = new Float32Array(count * 3);
   const phases = new Float32Array(count);
   const col = new THREE.Color();
@@ -909,31 +925,36 @@ function addTracksideSpectators(
     const rowDepth = theme === 'car' ? (i % 3) * 1.15 : (i % 2) * 0.9;
     const z = prof.z + side * (halfWidth + (theme === 'car' ? 5.4 : 2.5) + rowDepth + rng(i * 2.3) * 0.7);
     const yBase = prof.y + (theme === 'car' ? 1.35 + (i % 3) * 0.85 : 0.56);
-
-    basePos[i * 3] = x;
-    basePos[i * 3 + 1] = yBase;
-    basePos[i * 3 + 2] = z;
+    const scale = 0.88 + rng(i * 5.9) * 0.24;
+    const facing = side > 0 ? Math.PI : 0;
+    basePos[i * 3] = x; basePos[i * 3 + 1] = yBase; basePos[i * 3 + 2] = z;
     phases[i] = rng(i * 9.1) * Math.PI * 2;
 
-    col.set(jacketPalette[i % jacketPalette.length]);
-    bodies.setColorAt(i, col);
+    col.set(jacketPalette[i % jacketPalette.length]); torsos.setColorAt(i, col);
+    col.set(skinPalette[(i * 3 + Math.floor(rng(i * 13.7) * 5)) % skinPalette.length]); heads.setColorAt(i, col); necks.setColorAt(i, col); arms.setColorAt(i * 2, col); arms.setColorAt(i * 2 + 1, col);
+    col.set(hairPalette[(i * 7 + Math.floor(rng(i * 17.2) * 4)) % hairPalette.length]); hair.setColorAt(i, col);
+    col.set(scarfPalette[i % scarfPalette.length]); scarves.setColorAt(i, col);
 
-    _specDummy.position.set(x, yBase, z);
-    _specDummy.rotation.set(0, side > 0 ? Math.PI : 0, 0);
-    _specDummy.scale.setScalar(0.88 + rng(i * 5.9) * 0.24);
-    _specDummy.updateMatrix();
-    bodies.setMatrixAt(i, _specDummy.matrix);
-
-    _specDummy.position.y = yBase + 0.62;
-    _specDummy.updateMatrix();
-    heads.setMatrixAt(i, _specDummy.matrix);
+    _specDummy.position.set(x, yBase + 0.22, z); _specDummy.rotation.set(0, facing, 0); _specDummy.scale.set(scale * (0.9 + rng(i * 21) * 0.18), scale, scale); _specDummy.updateMatrix(); torsos.setMatrixAt(i, _specDummy.matrix);
+    _specDummy.position.set(x, yBase + 0.78, z); _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); heads.setMatrixAt(i, _specDummy.matrix);
+    _specDummy.position.set(x, yBase + 0.57, z); _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); necks.setMatrixAt(i, _specDummy.matrix);
+    // Arms angled outward as if waving and cheering, rather than rigid rectangular stumps.
+    for (let arm = 0; arm < 2; arm++) {
+      _specDummy.position.set(x, yBase + 0.36, z);
+      _specDummy.rotation.set(0, facing, (arm === 0 ? -1 : 1) * (0.48 + rng(i * 31 + arm) * 0.28));
+      _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); arms.setMatrixAt(i * 2 + arm, _specDummy.matrix);
+    }
+    _specDummy.position.set(x, yBase + 0.91, z); _specDummy.rotation.set(0, facing, rng(i * 41) * 0.12); _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); hair.setMatrixAt(i, _specDummy.matrix);
+    _specDummy.position.set(x, yBase + 0.51, z); _specDummy.rotation.set(Math.PI / 2, facing, 0); _specDummy.scale.setScalar(scale * 0.92); _specDummy.updateMatrix(); scarves.setMatrixAt(i, _specDummy.matrix);
   }
 
-  bodies.instanceColor!.needsUpdate = true;
-  bodies.computeBoundingSphere();
-  heads.computeBoundingSphere();
-  parent.add(bodies, heads);
-  anim.spectators = { bodies, heads, basePos, phases, count };
+  for (const mesh of [torsos, heads, necks, arms, hair, scarves]) {
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }
+  parent.add(torsos, heads, necks, arms, hair, scarves);
+  // Keep animation compatible with existing spectator bob/wave timing.
+  anim.spectators = { bodies: torsos, heads, basePos, phases, count };
 }
 
 function addTracksideFences(
