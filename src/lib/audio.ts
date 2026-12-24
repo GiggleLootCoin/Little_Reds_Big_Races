@@ -77,6 +77,7 @@ class RaceAudioEngine {
       snow: 'audio/snow/footstep-snow.wav',
       crowd: 'audio/crowd/applause.wav',
       bells: 'audio/bells/bell_01.ogg',
+      animal: 'audio/animals/animal-voice.wav',
       engine0: 'audio/engine/loop_0.wav',
       engine1: 'audio/engine/loop_1.wav',
       engine2: 'audio/engine/loop_2.wav',
@@ -422,7 +423,8 @@ class RaceAudioEngine {
     } else if (profile === 'penguin') {
 
     } else if (profile === 'hoof') {
-      this.playDonkeyBray(now + 0.04, 0.09);
+      this.playRecorded('animal', 0.48);
+      this.playDonkeyBray(now + 0.04, 0.045);
     } else if (profile === 'engine') {
       this.playEngineRev(now, 0.16, 0.55);
     } else if (profile === 'sleigh' || profile === 'bells') {
@@ -517,6 +519,9 @@ class RaceAudioEngine {
         if (tick % 7 === 0) this.playEngineRev(now, 0.025, 0.28);
       } else if (profile === 'penguin' || profile === 'ice') {
         if (tick % 3 === 0) this.playRecorded('snow', 0.28, 0.92 + Math.random() * 0.18);
+      } else if (profile === 'hoof' || profile === 'reindeer' || profile === 'forest') {
+        if (tick % 6 === 0) this.playRecorded('animal', 0.25, 0.92 + Math.random() * 0.16);
+        if (tick % 3 === 0) this.playRecorded('bells', 0.12, 0.95 + Math.random() * 0.1);
       } else if (profile === 'sleigh' || profile === 'bells') {
         if (tick % 4 === 0) this.playRecorded('bells', 0.20, 0.9 + Math.random() * 0.2);
       } else if (profile === 'splash') {
