@@ -937,7 +937,7 @@ export default function App() {
                 className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-white hover:bg-[#192133] transition-colors"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
               >
-                {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
+                {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}<span className="text-[10px] font-bold">{isFullscreen ? "Exit Fullscreen" : "Fullscreen"}</span>
               </button>
             </div>
           </div>
@@ -1113,7 +1113,7 @@ export default function App() {
                 title="Open Music & Preview menu"
               >
                 <Music className="h-4 w-4" />
-                <span className="hidden lg:inline">Songs</span>
+                <span >Songs</span>
               </button>
               <button
                 type="button"
@@ -1127,7 +1127,7 @@ export default function App() {
                 title={christmasMusicOn ? `Music On (${currentTrack.title})` : 'Turn music on'}
               >
                 {christmasMusicOn ? <Volume2 className="h-4 w-4 text-emerald-200" /> : <VolumeX className="h-4 w-4 text-slate-300" />}
-                <span className="hidden sm:inline">{christmasMusicOn ? 'Music On' : 'Music Off'}</span>
+                <span >{christmasMusicOn ? 'Music On' : 'Music Off'}</span>
               </button>
               <button
                 type="button"
@@ -1141,7 +1141,7 @@ export default function App() {
                 title={sfxMuted ? 'Turn race sounds on (M)' : 'Turn race sounds off (M)'}
               >
                 {!sfxMuted ? <Bell className="h-4 w-4 text-sky-200" /> : <BellOff className="h-4 w-4 text-slate-300" />}
-                <span className="hidden sm:inline">{!sfxMuted ? 'SFX On' : 'SFX Off'}</span>
+                <span >{!sfxMuted ? 'SFX On' : 'SFX Off'}</span>
               </button>
               <button
                 type="button"
@@ -1175,7 +1175,7 @@ export default function App() {
                 title="Switch camera (C)"
               >
                 <Camera className="h-4 w-4 text-[#ffe08a]" />
-                <span className="hidden md:inline">{activeCameraLabel}</span>
+                <span >{activeCameraLabel} View</span>
               </button>
               <button
                 type="button"
@@ -1294,7 +1294,7 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Spacious Main Controls Row */}
+                  {/* Main race controls */}\n                  <p className="mb-1 w-full text-center text-[11px] leading-relaxed text-slate-300">Choose a race world, manage racer names, set race length and soundtrack, then press Start Race. During a race you can pause, restart with a fresh draw, or reset to the starting line.</p>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <button
@@ -1322,7 +1322,7 @@ export default function App() {
                         className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
                       >
                         <SlidersHorizontal className="h-4 w-4 text-[#f5d27a]" />
-                        <span className="font-mono-tabular">{state.durationSec}s</span>
+                        <span>Race Length</span><span className="font-mono-tabular">{state.durationSec}s</span>
                       </button>
 
                       <button
