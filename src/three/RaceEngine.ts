@@ -200,7 +200,7 @@ export class RaceEngine {
     this.pmremGenerator.compileEquirectangularShader();
     this.envRenderTarget = this.pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRenderTarget.texture;
-    this.scene.environmentIntensity = 1.2;
+    this.scene.environmentIntensity = 1.0;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 650);
     this.camera.position.set(-14, 9.5, 16);
@@ -252,26 +252,18 @@ export class RaceEngine {
       composer.setSize(width, height);
 
       const renderPass = new RenderPass(this.scene, this.camera);
-      const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(width, height),
-        this.world?.isNight ? 0.28 : 0.16,
-        0.44,
-        0.92
-      );
+      // Clean, direct image pipeline: no bloom veil or cinematic overlay.
+      // SMAA keeps edges smooth without washing out distant scenery.
       const smaaPass = new SMAAPass();
-      const vignettePass = new ShaderPass(CinemaVignetteShader);
-      vignettePass.uniforms.uDarkness.value = this.world?.isNight ? 0.22 : 0.14;
       const outputPass = new OutputPass();
 
       composer.addPass(renderPass);
-      composer.addPass(bloomPass);
       composer.addPass(smaaPass);
-      composer.addPass(vignettePass);
       composer.addPass(outputPass);
 
       this.composer = composer;
-      this.bloomPass = bloomPass;
-      this.vignettePass = vignettePass;
+      this.bloomPass = null;
+      this.vignettePass = null;
       this.renderer.compile(this.scene, this.camera);
     }
 
@@ -327,8 +319,8 @@ export class RaceEngine {
     const prev = this.envRenderTarget;
     this.envRenderTarget = this.pmremGenerator.fromEquirectangular(this.world.skyTexture);
     this.scene.environment = this.envRenderTarget.texture;
-    this.scene.environmentIntensity = this.world.isNight ? 1.24 : 1.32;
-    this.renderer.toneMappingExposure = this.world.isNight ? 1.2 : 1.06;
+    this.scene.environmentIntensity = this.world.isNight ? 1.08 : 1.12;
+    this.renderer.toneMappingExposure = this.world.isNight ? 1.08 : 1.0;
     if (this.bloomPass) {
       this.bloomPass.strength = this.world.isNight ? 0.28 : 0.16;
     }
