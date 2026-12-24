@@ -3202,14 +3202,37 @@ export function animateRacerRig(
     if (rig.rightLeg) rig.rightLeg.rotation.z = -Math.sin(phase * 1.1) * 0.66 * amp;
     if (rig.leftArm) rig.leftArm.rotation.z = Math.sin(phase * 1.6) * 0.48 * amp;
     if (rig.rightArm) rig.rightArm.rotation.z = -Math.sin(phase * 1.6) * 0.48 * amp;
-  } else if (theme === 'donkey' || theme === 'reindeer' || theme === 'unicorn' || theme === 'polarbear') {
+  } else if (theme === 'polarbear') {
+    // Heavy polar-bear lope: diagonal fore/hind pairs, a rolling shoulder,
+    // a counter-stabilised head and a delayed tail follow-through.
+    const stride = phase * 0.88;
+    const drive = Math.sin(stride);
+    const recovery = Math.sin(stride + Math.PI);
+    const lift = Math.max(0, Math.cos(stride * 2));
+    const squash = (lift - 0.45) * 0.045 * amp;
+    rig.body.position.y = lift * 0.17 * amp;
+    rig.body.scale.set(bs * (1 + squash * 0.24), bs * (1 - squash * 0.42), bs * (1 - squash * 0.24));
+    rig.body.rotation.z = drive * 0.075 * amp;
+    rig.body.rotation.x = Math.cos(stride) * 0.035 * amp;
+    rig.body.rotation.y = Math.sin(stride * 0.5) * 0.035;
+    if (rig.head) {
+      rig.head.rotation.z = -drive * 0.105 * amp;
+      rig.head.rotation.x = -Math.abs(drive) * 0.035;
+      rig.head.rotation.y = -Math.sin(stride * 0.5) * 0.055;
+    }
+    if (rig.leftLeg) rig.leftLeg.rotation.z = drive * 0.48 * amp + lift * 0.12;
+    if (rig.rightLeg) rig.rightLeg.rotation.z = recovery * 0.48 * amp + lift * 0.12;
+    if (rig.rearLeftLeg) rig.rearLeftLeg.rotation.z = recovery * 0.42 * amp - lift * 0.08;
+    if (rig.rearRightLeg) rig.rearRightLeg.rotation.z = drive * 0.42 * amp - lift * 0.08;
+    if (rig.tail) rig.tail.rotation.z = Math.sin(stride - 0.55) * 0.16 * amp;
+  } else if (theme === 'donkey' || theme === 'reindeer' || theme === 'unicorn') {
     // Organic 4-beat gallop arc with subtle spine squash-stretch and counter-stabilized head
-    const g = phase * (theme === 'polarbear' ? 1.14 : 1.32);
+    const g = phase * 1.32;
     const gallopArc = Math.abs(Math.sin(g));
     const sq = (gallopArc - 0.42) * 0.055 * amp;
-    rig.body.position.y = gallopArc * (theme === 'unicorn' ? 0.31 : theme === 'polarbear' ? 0.24 : 0.22) * amp;
+    rig.body.position.y = gallopArc * (theme === 'unicorn' ? 0.31 : 0.22) * amp;
     rig.body.scale.set(bs * (1 + sq * 0.3), bs * (1 - sq * 0.45), bs * (1 - sq * 0.35));
-    rig.body.rotation.z = Math.sin(g) * (theme === 'polarbear' ? 0.14 : 0.13) * amp;
+    rig.body.rotation.z = Math.sin(g) * 0.13 * amp;
     rig.body.rotation.x = Math.cos(g * 0.5) * 0.03 * amp;
     rig.body.rotation.y = 0;
     if (rig.head) {
