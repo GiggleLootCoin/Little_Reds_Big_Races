@@ -8,6 +8,7 @@ import {
   Flag,
   Maximize,
   Minimize,
+  Moon,
   Music,
   Pause,
   Play,
@@ -16,6 +17,7 @@ import {
   SkipForward,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Users,
   Volume2,
   VolumeX,
@@ -33,6 +35,7 @@ import { loadPersistedState, savePersistedState } from './lib/storage';
 import { RaceEngine } from './three/RaceEngine';
 import type {
   CameraMode,
+  LightingMode,
   PersistedState,
   RaceEventDef,
   RaceHistoryItem,
@@ -93,6 +96,7 @@ function formatTimer(seconds: number): string {
 export default function App() {
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
+  const [loadingExiting, setLoadingExiting] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [christmasMusicOn, setChristmasMusicOn] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<MusicTrackInfo>(() => christmasMusic.getCurrentTrack());
@@ -137,24 +141,41 @@ export default function App() {
     window.setTimeout(() => setNotice((prev) => (prev === msg ? null : prev)), 2600);
   }, []);
 
-  // Reliable visible loading animation: begin at 0%, progress smoothly, then reveal the landing screen at 100%.
+  const dismissOpeningScreen = useCallback(() => {
+    setLoadingExiting(true);
+    window.setTimeout(() => {
+      setShowOpeningScreen(false);
+    }, 440);
+  }, []);
+
+  // Buttery-smooth 60fps requestAnimationFrame loading progression with eased velocity and crossfade reveal
   useEffect(() => {
     if (!showOpeningScreen) return;
     setLoadingProgress(0);
-    const totalMs = 5200;
+    setLoadingExiting(false);
+    const totalMs = 2250;
     const startedAt = performance.now();
-    const interval = window.setInterval(() => {
-      const elapsed = performance.now() - startedAt;
-      const pct = Math.min(100, Math.floor((elapsed / totalMs) * 100));
+    let rafId = 0;
+    let finishTimer = 0;
+
+    const step = (now: number) => {
+      const linear = Math.min(1, (now - startedAt) / totalMs);
+      const eased = 1 - Math.pow(1 - linear, 2.2);
+      const pct = Math.min(100, Math.round(eased * 100));
       setLoadingProgress(pct);
-      if (elapsed >= totalMs) {
-        window.clearInterval(interval);
+      if (linear < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
         setLoadingProgress(100);
-        window.setTimeout(() => setShowOpeningScreen(false), 250);
+        finishTimer = window.setTimeout(() => dismissOpeningScreen(), 220);
       }
-    }, 50);
-    return () => window.clearInterval(interval);
-  }, [showOpeningScreen]);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(finishTimer);
+    };
+  }, [showOpeningScreen, dismissOpeningScreen]);
 
   // Persist settings/lists/history to localStorage
   useEffect(() => {
@@ -250,7 +271,7 @@ export default function App() {
           history: [item, ...prev.history].slice(0, 20),
         }));
       },
-    });
+    }, stateRef.current.lightingMode);
 
     engine.setCameraMode(stateRef.current.cameraMode);
     engine.setDuration(stateRef.current.durationSec);
@@ -270,6 +291,11 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setCameraMode(state.cameraMode);
   }, [state.cameraMode]);
+
+  // Update engine Day/Night lighting immediately without resetting racers
+  useEffect(() => {
+    engineRef.current?.setLightingMode(state.lightingMode);
+  }, [state.lightingMode]);
 
   const rebuildLineup = useCallback(
     (
@@ -436,6 +462,23 @@ export default function App() {
     });
   }, [flashNotice]);
 
+  const handleCycleLightingMode = useCallback(() => {
+    raceAudio.unlock();
+    raceAudio.playClick();
+    const order: LightingMode[] = ['auto', 'day', 'night'];
+    const labels: Record<LightingMode, string> = {
+      auto: 'Lighting: Auto Theme',
+      day: 'Lighting: Bright Day',
+      night: 'Lighting: Starry Night',
+    };
+    setState((prev) => {
+      const idx = order.indexOf(prev.lightingMode);
+      const next = order[(idx + 1) % order.length];
+      flashNotice(labels[next]);
+      return { ...prev, lightingMode: next };
+    });
+  }, [flashNotice]);
+
   const handleToggleSfx = useCallback(() => {
     raceAudio.unlock();
     setState((prev) => {
@@ -563,6 +606,8 @@ export default function App() {
         setDockCollapsed((c) => !c);
       } else if (e.key === 'c' || e.key === 'C') {
         handleCycleCamera();
+      } else if (e.key === 'l' || e.key === 'L') {
+        handleCycleLightingMode();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -570,6 +615,7 @@ export default function App() {
   }, [
     eventsOpen,
     handleCycleCamera,
+    handleCycleLightingMode,
     handleEnterReady,
     handlePauseToggle,
     handleReset,
@@ -582,14 +628,21 @@ export default function App() {
 
   const activeCameraLabel =
     CAMERA_MODES.find((m) => m.id === state.cameraMode)?.label ?? 'Broadcast';
-  const featuredEvents = useMemo(() => RACE_EVENTS.filter((e) => e.isFeatured), []);
+  const featuredEvents = useMemo(() => {
+    const featured = RACE_EVENTS.filter((e) => e.isFeatured);
+    return featured.sort((a, b) => {
+      if (a.id === 'polarbear') return -1;
+      if (b.id === 'polarbear') return 1;
+      return 0;
+    });
+  }, []);
   const isFinalWarning = phase === 'racing' && remainingSec <= 5;
   const activeRacerCount = Math.min(state.activeNames.length, state.maxParticipants);
   const loadingStageLabel =
     loadingProgress < 25
-      ? 'Lighting the village windows & arenas…'
+      ? 'Carving curved tracks & alpine scenery…'
       : loadingProgress < 50
-        ? 'Polishing glacier ice & cocoa mugs…'
+        ? 'Sculpting racers, polar bears & fjords…'
         : loadingProgress < 76
           ? 'Tuning holiday & everyday orchestras…'
           : loadingProgress < 96
@@ -666,10 +719,12 @@ export default function App() {
       ref={appRootRef}
       className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#14171f] text-[#f8f5ef] select-none"
     >
-      {/* Branded Opening Loading Screen */}
+      {/* Refined Opening Loading Screen with Smooth Eased Transition */}
       {showOpeningScreen && (
         <div
-          className="fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#080b12] px-4 py-5 text-center safe-top safe-bottom"
+          className={`fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#070a11] px-4 py-6 text-center transition-all duration-500 ease-out safe-top safe-bottom ${
+            loadingExiting ? 'pointer-events-none scale-[1.02] opacity-0' : 'opacity-100'
+          }`}
           role="status"
           aria-label="Loading Little Red's Big Races"
         >
@@ -677,46 +732,69 @@ export default function App() {
             src={`${import.meta.env.BASE_URL}images/banner-sleds.jpg`}
             alt=""
             aria-hidden="true"
-            className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-85"
+            className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
           />
-          <div className="pointer-events-none absolute inset-0 bg-[#080b12]/38" />
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 38%, rgba(196, 30, 44, 0.28) 0%, rgba(7, 10, 17, 0.86) 52%, rgba(5, 7, 13, 0.98) 100%)',
+            }}
+          />
 
-          <div className="relative z-10 my-auto flex w-full max-w-md flex-col items-center gap-1 py-4">
-            <div className="relative h-[clamp(7rem,24dvh,12rem)] w-[clamp(7rem,24dvh,12rem)] shrink-0 overflow-hidden rounded-2xl border-[3px] border-[#ffe08a] bg-[#141923] shadow-[0_18px_50px_rgba(0,0,0,0.85),0_0_32px_rgba(245,210,122,0.3)]">
+          {/* Subtle ambient falling snow */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            {Array.from({ length: 10 }, (_, i) => (
+              <span
+                key={i}
+                className="snow-flake absolute top-[-14px] rounded-full"
+                style={{
+                  left: `${(i * 39 + 9) % 100}%`,
+                  width: `${3 + (i % 3) * 1.4}px`,
+                  height: `${3 + (i % 3) * 1.4}px`,
+                  animationDelay: `${(i % 7) * -0.8}s`,
+                  animationDuration: `${5.8 + (i % 4) * 1.1}s`,
+                }}
+              />
+            ))}
+          </div>
+
+          <div className="hero-entrance relative z-10 my-auto flex w-full max-w-md flex-col items-center rounded-3xl border border-[#ffe08a]/35 bg-[#090d16]/94 px-6 py-8 shadow-[0_32px_90px_rgba(0,0,0,0.9)]">
+            <div className="relative h-[clamp(7.75rem,21dvh,10.5rem)] w-[clamp(7.75rem,21dvh,10.5rem)] shrink-0 overflow-hidden rounded-3xl border-[1.5px] border-[#ffe08a] bg-[#0e131e] shadow-[0_22px_58px_rgba(0,0,0,0.92),0_0_32px_rgba(245,210,122,0.24)]">
               <img
-                src={`${import.meta.env.BASE_URL}images/loading-logo.gif`}
-                alt="Little Red's Big Races animated logo"
+                src={`${import.meta.env.BASE_URL}images/crest-trophy.jpg`}
+                alt="Little Red's Big Races crest"
                 className="h-full w-full object-cover"
               />
             </div>
 
-            <div className="font-crest mt-5 text-[11px] font-bold tracking-[0.26em] uppercase text-[#ffd97a]">
+            <div className="font-eyebrow mt-5 text-[11px] text-[#ffe08a] text-hud-crisp">
               Preparing the Starting Gate
             </div>
-            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-black tracking-tight text-[#fff7e2] drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)]">
+            <h1 className="mt-1.5 font-display text-gold-gradient text-3xl sm:text-4xl font-black tracking-[-0.025em]">
               Little Red&apos;s Big Races
             </h1>
-            <p className="mt-1 text-xs sm:text-sm font-medium text-[#ffe3a3]/90">
-              {RACE_EVENTS.length} Vivid 3D Worlds · Up to 100 Racers Free
+            <p className="mt-2 text-xs sm:text-sm font-semibold text-[#f3e6c8]">
+              {RACE_EVENTS.length} Sculpted 3D Worlds · Up to 100 Racers · {CHRISTMAS_TRACKS.length} Orchestral Songs
             </p>
 
-            <div className="mt-5 w-full max-w-[22rem]">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-[#ffe8b5]/90 mb-1.5">
-                <span className="truncate">{loadingStageLabel}</span>
-                <span className="font-mono-tabular">{loadingProgress}%</span>
+            <div className="mt-6 w-full max-w-[23rem]">
+              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#fff2d4]">
+                <span className="truncate pr-3 text-left">{loadingStageLabel}</span>
+                <span className="font-mono-tabular font-bold text-[#ffe08a]">{loadingProgress}%</span>
               </div>
-              <div className="relative h-5 w-full overflow-hidden rounded-full border-2 border-[#ffe08a] bg-[#171923] shadow-[0_3px_18px_rgba(0,0,0,0.75),0_0_14px_rgba(245,210,122,0.2)]">
+              <div className="relative h-3 w-full overflow-hidden rounded-lg border border-[#ffe08a]/40 bg-[#121723] shadow-[inset_0_1px_4px_rgba(0,0,0,0.75)]">
                 <div
-                  className="relative h-full rounded-full transition-[width] duration-100"
-                  style={{ width: `${loadingProgress}%`, backgroundColor: "#c51f30", backgroundImage: "repeating-linear-gradient(135deg, #fff9e9 0 9px, #c51f30 9px 18px)", backgroundSize: "36px 36px", boxShadow: "inset 0 1px 2px rgba(255,255,255,.4), 0 0 10px rgba(255,220,130,.25)", animation: "candyStripeTravel .65s linear infinite" }}
+                  className="loading-gold-rail h-full rounded-lg transition-[width] duration-75"
+                  style={{ width: `${loadingProgress}%` }}
                 />
               </div>
             </div>
 
             <button
               type="button"
-              onClick={() => setShowOpeningScreen(false)}
-              className="btn-obsidian mt-5 min-h-[42px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#fff8ed]"
+              onClick={dismissOpeningScreen}
+              className="btn-obsidian mt-6 min-h-[44px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#faf6ee]"
             >
               Skip Intro
             </button>
@@ -746,22 +824,31 @@ export default function App() {
         </div>
       )}
 
-      {/* CRYSTAL-CLEAR CINEMATIC TITLE SCREEN OVERLAY (NO foggy wash over the 3D world!) */}
+      {/* CRYSTAL-CLEAR CINEMATIC TITLE SCREEN OVERLAY */}
       {phase === 'title' && (
         <div className="pointer-events-none absolute inset-0 z-20 flex min-h-0 flex-col justify-start gap-4 overflow-y-auto p-3 sm:p-5 lg:p-8 safe-top safe-bottom">
+          {/* Bottom-only subtle edge legibility gradient — keeps 3D center 100% sharp & bright */}
+          <div
+            className="pointer-events-none fixed inset-x-0 bottom-0 h-[44vh] -z-10"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(8,11,18,0) 0%, rgba(8,11,18,0.46) 45%, rgba(8,11,18,0.82) 100%)',
+            }}
+          />
+
           {/* Top bar — compact crisp controls hugging the corners */}
           <div className="flex min-w-0 flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 rounded-xl border border-[#ffe08a]/50 bg-[#0d111b]/82 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#ffe8b5] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#ffe08a]/40 bg-[#0b0f18]/92 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-[#ffe8b5] shadow-[0_10px_28px_rgba(0,0,0,0.5)]">
               <Sparkles className="h-4 w-4 text-[#ffd97a]" />
               <span>{currentEvent.name}</span>
-              <span className="text-white/45">·</span>
+              <span className="text-white/35">·</span>
               <span className="font-mono-tabular text-white">{activeRacerCount} racers</span>
             </div>
-            <div className="pointer-events-auto grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
+            <div className="pointer-events-auto grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
-                className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#f5d27a]/65 bg-[#141923]/94 px-4 text-xs sm:text-sm font-bold text-[#ffe7a4] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#f5d27a]/55 bg-[#0d121c]/94 px-4 text-xs sm:text-sm font-bold text-[#ffe7a4] hover:bg-[#192133] transition-colors whitespace-nowrap"
                 title="Preview holiday & everyday songs and choose your soundtrack"
               >
                 <Music className="h-4 w-4 text-[#ffd97a]" />
@@ -771,10 +858,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleMusic}
-                className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                   christmasMusicOn
-                    ? 'border-emerald-300/75 bg-emerald-700/90 text-white hover:bg-emerald-600/90'
-                    : 'border-white/25 bg-[#141923]/94 text-slate-200 hover:bg-[#1e2634]'
+                    ? 'border-emerald-300/75 bg-emerald-800/94 text-white hover:bg-emerald-700/94'
+                    : 'border-white/22 bg-[#0d121c]/94 text-slate-200 hover:bg-[#192133]'
                 }`}
                 aria-label={christmasMusicOn ? 'Turn music off' : 'Turn music on'}
               >
@@ -785,10 +872,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleSfx}
-                className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                   !sfxMuted
-                    ? 'border-sky-300/75 bg-sky-700/90 text-white hover:bg-sky-600/90'
-                    : 'border-white/25 bg-[#141923]/94 text-slate-200 hover:bg-[#1e2634]'
+                    ? 'border-sky-300/75 bg-sky-800/94 text-white hover:bg-sky-700/94'
+                    : 'border-white/22 bg-[#0d121c]/94 text-slate-200 hover:bg-[#192133]'
                 }`}
                 aria-label={sfxMuted ? 'Turn race sounds on' : 'Turn race sounds off'}
               >
@@ -798,8 +885,33 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={handleCycleLightingMode}
+                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3.5 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                  state.lightingMode === 'day'
+                    ? 'border-amber-300/80 bg-amber-600/90 text-white hover:bg-amber-500/90'
+                    : state.lightingMode === 'night'
+                      ? 'border-indigo-300/80 bg-indigo-900/94 text-indigo-100 hover:bg-indigo-800/94'
+                      : 'border-white/22 bg-[#0d121c]/94 text-[#ffe7a4] hover:bg-[#192133]'
+                }`}
+                aria-label="Cycle Day or Night lighting"
+                title="Switch Day / Night lighting (L)"
+              >
+                {state.lightingMode === 'day' ? (
+                  <Sun className="h-4 w-4 text-amber-100" />
+                ) : state.lightingMode === 'night' ? (
+                  <Moon className="h-4 w-4 text-indigo-200" />
+                ) : (
+                  <Sparkles className="h-4 w-4 text-[#ffd97a]" />
+                )}
+                <span>
+                  {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto Sky'}
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleNextTrack}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/18 bg-[#141923]/92 text-[#ffe7a4] hover:bg-[#1e2634] transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-[#ffe7a4] hover:bg-[#192133] transition-colors"
                 aria-label="Next song"
                 title={`Skip song (${currentTrack.title})`}
               >
@@ -809,7 +921,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/18 bg-[#141923]/92 text-white hover:bg-[#1e2634] transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-white hover:bg-[#192133] transition-colors"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
               >
                 {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
@@ -817,23 +929,22 @@ export default function App() {
             </div>
           </div>
 
-          {/* Unobstructed Bottom Hero Showcase: crisp left lockup + Ultra-HD World Cards along bottom edge */}
-          <div className="mt-4 flex min-w-0 flex-col gap-3 pt-2 sm:mt-auto sm:gap-4 sm:pt-3">
+          {/* Unobstructed Bottom Hero Showcase: crisp unboxed editorial lockup + World Strip */}
+          <div className="mt-4 flex min-w-0 flex-col gap-3.5 pt-2 sm:mt-auto sm:gap-4 sm:pt-3">
             <div className="pointer-events-auto flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-              <div className="min-w-0 max-w-xl space-y-2 sm:space-y-3">
+              <div className="min-w-0 max-w-xl space-y-2.5 sm:space-y-3.5">
                 <BrandMark size="hero" className="hero-entrance" />
                 <p
-                  className="max-w-lg text-sm sm:text-base font-medium leading-snug text-[#fff9ee]"
-                  style={{ textShadow: '0 2px 10px rgba(0,0,0,0.92), 0 0 22px rgba(0,0,0,0.72)' }}
+                  className="max-w-lg text-sm sm:text-base font-semibold leading-snug text-[#fffaf2] text-hud-crisp"
                 >
-                  {RACE_EVENTS.length} crystal-clear 3D worlds · Up to 100 racers free · {CHRISTMAS_TRACKS.length} holiday &amp; everyday songs with live preview.
+                  {RACE_EVENTS.length} sculpted 3D worlds · Up to 100 racers free · {CHRISTMAS_TRACKS.length} holiday &amp; everyday songs with live preview.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={handleEnterReady}
-                    className="btn-championship flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-3 text-sm font-extrabold text-[#fff9ee] sm:min-h-[54px] sm:w-auto sm:px-7 sm:text-base"
+                    className="btn-championship flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold text-[#fffaf0] sm:min-h-[54px] sm:w-auto sm:px-7 sm:text-base"
                   >
                     <Flag className="h-5 w-5" />
                     Open Starting Gate
@@ -841,7 +952,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setNamesOpen(true)}
-                    className="btn-obsidian flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-3 text-xs font-bold text-[#fff8ed] sm:min-h-[54px] sm:w-auto sm:px-5 sm:text-sm"
+                    className="btn-obsidian flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold text-[#faf6ee] sm:min-h-[54px] sm:w-auto sm:px-5 sm:text-sm"
                   >
                     <Users className="h-4 w-4 text-[#ffe08a]" />
                     Names ({state.activeNames.length})
@@ -849,7 +960,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setEventsOpen(true)}
-                    className="btn-gold flex min-h-[54px] items-center gap-2 rounded-xl px-5 text-sm font-extrabold whitespace-nowrap"
+                    className="btn-gold flex min-h-[50px] sm:min-h-[54px] items-center gap-2 rounded-xl px-5 text-sm font-extrabold whitespace-nowrap"
                   >
                     <Sparkles className="h-4 w-4" />
                     All {RACE_EVENTS.length} Events
@@ -861,41 +972,35 @@ export default function App() {
                 href="https://www.youtube.com/channel/UCESaIz5i9XJ1pGk7OV_l28g"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] self-start lg:self-end items-center justify-center gap-2 rounded-xl border border-[#f5d27a]/65 bg-[#120e16]/90 px-4 py-2 text-center text-xs sm:text-sm font-semibold leading-snug text-[#ffe7a4] shadow-[0_8px_24px_rgba(0,0,0,0.6)] transition-all hover:-translate-y-0.5 hover:border-[#ffe08a] hover:bg-[#2a1925]"
+                className="inline-flex min-h-[44px] self-start lg:self-end items-center justify-center gap-2 rounded-xl border border-[#f5d27a]/60 bg-[#090d16]/94 px-4 py-2 text-center text-xs sm:text-sm font-bold leading-snug text-[#ffe7a4] shadow-[0_10px_28px_rgba(0,0,0,0.72)] transition-all hover:-translate-y-0.5 hover:border-[#ffe08a] hover:bg-[#1e1726]"
               >
                 <span aria-hidden="true">♥</span>
                 <span>Show The Dev A Little Love And Check Out Her Original Music Right Here</span>
               </a>
             </div>
 
-            {/* Ultra-HD Quick-Switch World Image Strip */}
+            {/* Quick-Switch Live 3D World Strip */}
             <div className="pointer-events-auto space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <div
-                  className="font-crest text-[11px] font-bold tracking-[0.2em] uppercase text-[#ffe08a]"
-                  style={{ textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}
-                >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-eyebrow text-[11px] text-[#ffe08a] text-hud-crisp">
                   Quick-Switch Live 3D World
                 </div>
-                <div
-                  className="hidden sm:block text-[11px] font-semibold text-white/90"
-                  style={{ textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}
-                >
+                <div className="hidden sm:block text-[11px] font-bold text-[#fffaf2]/90 font-mono-tabular text-hud-crisp">
                   Space Start · R Reset · C Camera · F Fullscreen
                 </div>
               </div>
-              <div className="scroll-clean flex max-w-full items-stretch gap-2 overflow-x-auto pb-2">
-                {featuredEvents.slice(0, 7).map((ev) => {
+              <div className="scroll-clean flex max-w-full items-stretch gap-2.5 overflow-x-auto pb-2">
+                {featuredEvents.slice(0, 8).map((ev) => {
                   const active = ev.id === state.selectedEventId;
                   return (
                     <button
                       key={ev.id}
                       type="button"
                       onClick={() => handleSelectEvent(ev)}
-                      className={`group relative h-[68px] w-[132px] sm:h-[78px] sm:w-[152px] shrink-0 overflow-hidden rounded-xl border-2 text-left transition-all duration-200 hover:-translate-y-1 ${
+                      className={`group relative h-[74px] w-[140px] sm:h-[82px] sm:w-[158px] shrink-0 overflow-hidden rounded-xl border-2 text-left transition-all duration-200 hover:-translate-y-1 ${
                         active
-                          ? 'border-[#ffe08a] shadow-[0_0_0_2px_rgba(255,224,138,0.45),0_12px_28px_rgba(0,0,0,0.72)]'
-                          : 'border-white/30 shadow-[0_8px_22px_rgba(0,0,0,0.58)] hover:border-[#ffe08a]/85'
+                          ? 'border-[#ffe08a] shadow-[0_0_0_2px_rgba(255,224,138,0.45),0_12px_28px_rgba(0,0,0,0.78)]'
+                          : 'border-white/32 shadow-[0_8px_22px_rgba(0,0,0,0.65)] hover:border-[#ffe08a]/85'
                       }`}
                     >
                       <img
@@ -903,13 +1008,18 @@ export default function App() {
                         alt={ev.name}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-transparent" />
-                      <div className="absolute inset-x-2 bottom-1.5 flex items-center justify-between gap-1">
-                        <span className="truncate text-[11px] font-extrabold text-[#fffaf0] drop-shadow">
+                      <div
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-12"
+                        style={{ background: 'linear-gradient(180deg, transparent 0%, rgba(8, 11, 18, 0.96) 100%)' }}
+                      />
+                      <div className="absolute inset-x-2.5 bottom-1.5 flex items-center justify-between gap-1.5">
+                        <span className="truncate font-display text-[11.5px] font-extrabold text-[#fffaf2] text-hud-crisp">
                           {ev.shortName}
                         </span>
                         {active && (
-                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#ffe08a] shadow-[0_0_6px_#ffe08a]" />
+                          <span className="text-[9px] font-extrabold uppercase tracking-[0.1em] text-[#ffe08a]">
+                            Live
+                          </span>
                         )}
                       </div>
                     </button>
@@ -1022,6 +1132,30 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={handleCycleLightingMode}
+                className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                  state.lightingMode === 'day'
+                    ? 'border-amber-300/80 bg-amber-600/90 text-white hover:bg-amber-500/90'
+                    : state.lightingMode === 'night'
+                      ? 'border-indigo-300/80 bg-indigo-900/92 text-indigo-100 hover:bg-indigo-800/92'
+                      : 'border-white/14 bg-[#12161f]/90 text-[#ffe08a] hover:bg-[#1e2634]'
+                }`}
+                aria-label="Switch Day or Night lighting"
+                title="Switch Day / Night lighting (L)"
+              >
+                {state.lightingMode === 'day' ? (
+                  <Sun className="h-4 w-4 text-amber-100" />
+                ) : state.lightingMode === 'night' ? (
+                  <Moon className="h-4 w-4 text-indigo-200" />
+                ) : (
+                  <Sparkles className="h-4 w-4 text-[#ffe08a]" />
+                )}
+                <span className="hidden md:inline">
+                  {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto'}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={handleCycleCamera}
                 className="flex h-11 items-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Switch camera view"
@@ -1047,12 +1181,12 @@ export default function App() {
             <div className="pointer-events-none fixed inset-0 z-30 flex flex-col items-center justify-center">
               <div
                 key={countdownNum}
-                className="animate-countdown-beat font-display text-[7rem] sm:text-[10rem] font-bold leading-none text-[#fff8ed] drop-shadow-[0_10px_35px_rgba(0,0,0,0.72)]"
+                className="animate-countdown-beat font-display text-hero-title text-[7.5rem] sm:text-[10.5rem] font-black leading-none text-[#fff8ed]"
               >
                 {countdownNum === 0 ? 'GO!' : countdownNum}
               </div>
               {countdownNum === 0 && (
-                <div className="mt-2 font-display text-xl sm:text-2xl font-semibold text-[#f5d27a] drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
+                <div className="mt-3 rounded-xl border border-[#ffe08a]/55 bg-[#080c16]/90 px-5 py-2 font-display text-xl sm:text-2xl font-extrabold text-[#ffe08a] text-hud-crisp shadow-2xl">
                   {currentEvent.startCallout}
                 </div>
               )}

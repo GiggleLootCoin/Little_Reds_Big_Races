@@ -1,11 +1,8 @@
 /**
- * Ultra-Lush Holiday & Championship Orchestral Suite for Little Red's Big Races.
- * Pure Web Audio API synthesis with concert-hall convolution reverb, warm strings,
- * felt piano/harp arpeggios, celesta/music-box lead, pizzicato bass, brass accents,
- * and brushed sleigh bells.
- *
- * Includes 19 distinct original musical pieces (Holiday & Non-Holiday) with INSTANT audible Preview playback
- * (awaits AudioContext.resume cleanly & always plays audibly even if music toggle is Off).
+ * Studio-Grade Orchestral Web Audio Sequencer for Little Red's Big Races.
+ * Uses a sample-accurate Web Audio lookahead scheduler, dedicated session mix buses
+ * for click-free track switching, warm stereo early-reflection + damped hall reverb,
+ * mastering compressor/limiter, and multi-voice expressive acoustic instruments.
  */
 
 import type { RaceThemeId } from '../types/race';
@@ -39,77 +36,9 @@ export interface MusicTrackInfo {
     | 'speedway'
     | 'meadow'
     | 'bakery';
-  /** Optional real recorded CC0 / Public Domain MP3 file inside /public/assets/audio/ */
-  audioFile?: string;
 }
 
 export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
-  // ========== RECORDED PUBLIC DOMAIN & CC0 ORCHESTRAL / HOLIDAY CLASSICS ==========
-  {
-    id: 19,
-    slug: 'deck-the-halls-concert',
-    title: 'Deck the Halls (Concert Band)',
-    category: 'Holiday',
-    isHoliday: true,
-    feel: 'Live US Air Force Concert Band recording (Public Domain)',
-    description: 'Real recorded brass, woodwind, and percussion concert-band performance of Deck the Halls.',
-    tempo: 126,
-    beatsPerBar: 4,
-    style: 'fanfare',
-    audioFile: 'music_deck_halls.mp3',
-  },
-  {
-    id: 20,
-    slug: 'sugar-plum-fairy-recorded',
-    title: 'Dance of the Sugar Plum Fairy',
-    category: 'Holiday',
-    isHoliday: true,
-    feel: 'Recorded celesta classical arrangement (CC0)',
-    description: 'Authentic recorded performance of Tchaikovsky’s sparkling Sugar Plum Fairy—tailored for Nutcrackers & Candy.',
-    tempo: 112,
-    beatsPerBar: 4,
-    style: 'musicbox',
-    audioFile: 'music_sugar_plum.mp3',
-  },
-  {
-    id: 21,
-    slug: 'silent-night-choir',
-    title: 'Silent Night (Singing Sergeants)',
-    category: 'Cozy',
-    isHoliday: true,
-    feel: 'Live US Air Force Band vocal choir recording (Public Domain)',
-    description: 'Rich recorded choral arrangement of Silent Night for peaceful snowscapes and cozy village races.',
-    tempo: 84,
-    beatsPerBar: 3,
-    style: 'carol',
-    audioFile: 'music_silent_night.mp3',
-  },
-  {
-    id: 22,
-    slug: 'we-wish-music-box',
-    title: 'We Wish You a Merry Christmas (Music Box)',
-    category: 'Playful',
-    isHoliday: true,
-    feel: 'Real recorded vintage music box (CC0)',
-    description: 'Charming genuine mechanical music-box recording—great for Elf Workshop, Gifts, and Gingerbread.',
-    tempo: 120,
-    beatsPerBar: 3,
-    style: 'musicbox',
-    audioFile: 'music_wish_box.mp3',
-  },
-  {
-    id: 23,
-    slug: 'winter-magic-recorded',
-    title: 'Winter Magic Suite (Recorded)',
-    category: 'Epic',
-    isHoliday: true,
-    feel: 'Real recorded seasonal orchestral loop (CC0)',
-    description: 'Lush recorded holiday instrumental soundtrack ideal for Penguin Ice Slide, Reindeer, and Santa Dash.',
-    tempo: 108,
-    beatsPerBar: 4,
-    style: 'aurora',
-    audioFile: 'music_winter_magic.mp3',
-  },
   // ========== NON-HOLIDAY / EVERYDAY & ANIMAL RACES ==========
   {
     id: 0,
@@ -119,7 +48,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: false,
     feel: '4/4 breezy sunny strings & plucked harp',
     description: 'Bright, splashy daytime park melody with rolling water rhythms—perfect for Duck Derby.',
-    tempo: 122,
+    tempo: 118,
     beatsPerBar: 4,
     style: 'regatta',
   },
@@ -131,7 +60,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: false,
     feel: '4/4 lively country pluck & trot',
     description: 'Foot-stomping sunny ranch rhythm bursting with cheerful energy—built for Donkey Derby.',
-    tempo: 134,
+    tempo: 128,
     beatsPerBar: 4,
     style: 'hoedown',
   },
@@ -143,7 +72,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: false,
     feel: '3/4 warm golden autumn breeze',
     description: 'Sunny, crisp folk melody evocative of blazing maple trees and hayrides—ideal for Turkey Trot.',
-    tempo: 116,
+    tempo: 112,
     beatsPerBar: 3,
     style: 'orchard',
   },
@@ -155,7 +84,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: false,
     feel: '4/4 high-octane arcade brass & pulse',
     description: 'Fast, electric motorsport anthem with driving basslines and soaring lead chords—made for Race Cars.',
-    tempo: 142,
+    tempo: 136,
     beatsPerBar: 4,
     style: 'speedway',
   },
@@ -167,7 +96,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: false,
     feel: '3/4 radiant fantasy harp & flutes',
     description: 'Joyful sunlit rainbow fanfare glittering over emerald meadows—perfect for Unicorn Cup.',
-    tempo: 120,
+    tempo: 114,
     beatsPerBar: 3,
     style: 'meadow',
   },
@@ -179,7 +108,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: false,
     feel: '4/4 bubbly carnival piano bounce',
     description: 'Sweet, upbeat patisserie jazz swing bursting with bright chimes—perfect for Cupcake Cup.',
-    tempo: 132,
+    tempo: 126,
     beatsPerBar: 4,
     style: 'bakery',
   },
@@ -192,7 +121,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '3/4 warm strings & celesta',
     description: 'Graceful swirling winter waltz with shimmering celesta and silky strings.',
-    tempo: 118,
+    tempo: 112,
     beatsPerBar: 3,
     style: 'waltz',
   },
@@ -204,7 +133,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '4/4 bright harp & sleigh bells',
     description: 'Cheerful village parade carried by sparkling harp arpeggios and crisp sleigh bells.',
-    tempo: 112,
+    tempo: 110,
     beatsPerBar: 4,
     style: 'promenade',
   },
@@ -216,7 +145,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '4/4 warm felt piano',
     description: 'Gentle candlelit melody on warm felt piano beside a crackling winter hearth.',
-    tempo: 82,
+    tempo: 80,
     beatsPerBar: 4,
     style: 'nocturne',
   },
@@ -228,7 +157,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '3/4 twinkling music box',
     description: 'Playful dancing music-box chimes inspired by gingerbread bakeries and candy lanes.',
-    tempo: 132,
+    tempo: 122,
     beatsPerBar: 3,
     style: 'musicbox',
   },
@@ -240,7 +169,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '4/4 festive grand march',
     description: 'Upbeat royal holiday fanfare built for big countdowns and photo-finish sprints.',
-    tempo: 124,
+    tempo: 120,
     beatsPerBar: 4,
     style: 'march',
   },
@@ -251,8 +180,8 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     category: 'Playful',
     isHoliday: true,
     feel: '4/4 bouncy bakery swing',
-    description: 'Jolly, toe-tapping holiday polka bursting with bright woodwind chimes and pizzicato bounce.',
-    tempo: 136,
+    description: 'Jolly, toe-tapping holiday polka bursting with bright chimes and pizzicato bounce.',
+    tempo: 128,
     beatsPerBar: 4,
     style: 'polka',
   },
@@ -264,7 +193,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '3/4 cathedral bells & choir pad',
     description: 'Glowing candlelit carol blending shimmering bell chimes with rich orchestral harmony.',
-    tempo: 96,
+    tempo: 94,
     beatsPerBar: 3,
     style: 'carol',
   },
@@ -276,7 +205,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '4/4 crystalline northern lights',
     description: 'Dreamy shimmering arpeggios drifting under glowing emerald arctic skies.',
-    tempo: 88,
+    tempo: 86,
     beatsPerBar: 4,
     style: 'aurora',
   },
@@ -288,7 +217,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '3/4 brisk elfin fiddle dance',
     description: 'Fast, sparkling workshop jig full of busy elves, toy drums, and joyful energy.',
-    tempo: 146,
+    tempo: 134,
     beatsPerBar: 3,
     style: 'jig',
   },
@@ -300,7 +229,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '4/4 galloping snow dash',
     description: 'Exhilarating rooftop dash with brisk sleigh bells, soaring strings, and sparkling leads.',
-    tempo: 138,
+    tempo: 132,
     beatsPerBar: 4,
     style: 'sleighride',
   },
@@ -312,7 +241,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: false,
     feel: '4/4 triumphant brass & drums',
     description: 'High-energy stadium celebration theme ideal for ANY championship race and grand reveal.',
-    tempo: 128,
+    tempo: 124,
     beatsPerBar: 4,
     style: 'fanfare',
   },
@@ -324,26 +253,28 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     isHoliday: true,
     feel: '3/4 delicate harp & glockenspiel',
     description: 'Peaceful twinkling snowfall melody for calm classrooms, waiting screens, and cozy play.',
-    tempo: 76,
+    tempo: 74,
     beatsPerBar: 3,
     style: 'lullaby',
   },
   {
     id: 18,
-    slug: 'nutcracker-toy-march',
-    title: 'Royal Nutcracker March',
-    category: 'Holiday',
-    isHoliday: true,
-    feel: '4/4 crisp toy-soldier brass & celesta',
-    description: 'Prancing royal court march with sparkling celesta, taut toy-soldier brass, and festive sleigh chimes—tailored for Nutcrackers.',
-    tempo: 130,
+    slug: 'arctic-fjord-march',
+    title: 'Arctic Fjord Charge',
+    category: 'Non-Holiday',
+    isHoliday: false,
+    feel: '4/4 bold arctic horns & crystal bells',
+    description: 'Sweeping glacier-expedition anthem with resonant horns and icy chimes—built for Polar Bear Fjord Sprint.',
+    tempo: 120,
     beatsPerBar: 4,
-    style: 'march',
+    style: 'fanfare',
   },
 ];
 
 export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
   switch (eventId) {
+    case 'polarbear':
+      return 'arctic-fjord-march';
     case 'duck':
       return 'sunlit-river-regatta';
     case 'donkey':
@@ -357,47 +288,47 @@ export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
     case 'cake':
       return 'confetti-bakery-swing';
     case 'penguin':
-      return 'winter-magic-recorded';
+      return 'aurora-reverie';
     case 'market':
-      return 'deck-the-halls-concert';
+      return 'fireside-nocturne';
     case 'gingerbread':
-      return 'we-wish-music-box';
+      return 'gingerbread-polka';
     case 'elf':
-      return 'we-wish-music-box';
+      return 'toymaker-jig';
     case 'reindeer':
-      return 'deck-the-halls-concert';
+      return 'midnight-sleighride';
     case 'santa':
-      return 'deck-the-halls-concert';
+      return 'north-pole-march';
     case 'sleigh':
-      return 'winter-magic-recorded';
+      return 'sleighbell-promenade';
     case 'candy':
-      return 'sugar-plum-fairy-recorded';
+      return 'sugarplum-celesta';
     case 'caroler':
-      return 'silent-night-choir';
-    case 'nutcracker':
-      return 'sugar-plum-fairy-recorded';
+      return 'starlight-carol';
     default:
-      return 'deck-the-halls-concert';
+      return 'snowglobe-waltz';
   }
 }
 
 type ChordDef = { bass: number; notes: number[]; scale: number[] };
 
+// F Major / D Minor Warm Orchestral Suite
 const WALTZ_CHORDS: ChordDef[] = [
-  { bass: 87.31, notes: [174.61, 220.0, 261.63, 329.63], scale: [349.23, 440.0, 523.25, 587.33, 659.25, 698.46, 783.99, 880.0] },
-  { bass: 110.0, notes: [174.61, 220.0, 261.63, 392.0], scale: [349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99] },
-  { bass: 116.54, notes: [196.0, 233.08, 293.66, 349.23], scale: [392.0, 440.0, 466.16, 587.33, 698.46, 783.99] },
+  { bass: 87.31, notes: [174.61, 220.0, 261.63, 349.23], scale: [349.23, 392.0, 440.0, 523.25, 587.33, 659.25, 698.46, 880.0] },
+  { bass: 110.0, notes: [174.61, 220.0, 261.63, 329.63], scale: [349.23, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99] },
+  { bass: 116.54, notes: [174.61, 233.08, 293.66, 349.23], scale: [349.23, 440.0, 466.16, 523.25, 587.33, 698.46, 783.99] },
   { bass: 98.0, notes: [196.0, 233.08, 293.66, 349.23], scale: [392.0, 440.0, 466.16, 523.25, 587.33, 698.46] },
   { bass: 130.81, notes: [196.0, 233.08, 261.63, 329.63], scale: [392.0, 440.0, 523.25, 587.33, 659.25, 783.99] },
   { bass: 146.83, notes: [220.0, 261.63, 293.66, 349.23], scale: [349.23, 440.0, 523.25, 587.33, 659.25, 698.46] },
-  { bass: 116.54, notes: [174.61, 233.08, 293.66, 349.23], scale: [349.23, 440.0, 466.16, 523.25, 587.33, 698.46] },
+  { bass: 116.54, notes: [174.61, 233.08, 293.66, 392.0], scale: [349.23, 440.0, 466.16, 523.25, 587.33, 698.46] },
   { bass: 130.81, notes: [196.0, 261.63, 329.63, 392.0], scale: [392.0, 440.0, 523.25, 587.33, 659.25, 783.99] },
 ];
 
+// G Major Bright Festival Suite
 const PROMENADE_CHORDS: ChordDef[] = [
-  { bass: 98.0, notes: [196.0, 246.94, 293.66, 369.99], scale: [392.0, 493.88, 587.33, 659.25, 739.99, 783.99, 880.0] },
-  { bass: 130.81, notes: [196.0, 246.94, 261.63, 329.63], scale: [392.0, 493.88, 523.25, 587.33, 659.25, 783.99] },
-  { bass: 123.47, notes: [196.0, 246.94, 293.66, 392.0], scale: [392.0, 440.0, 493.88, 587.33, 659.25, 783.99] },
+  { bass: 98.0, notes: [196.0, 246.94, 293.66, 392.0], scale: [392.0, 440.0, 493.88, 587.33, 659.25, 739.99, 783.99, 880.0] },
+  { bass: 130.81, notes: [196.0, 261.63, 329.63, 392.0], scale: [392.0, 440.0, 523.25, 587.33, 659.25, 783.99] },
+  { bass: 123.47, notes: [196.0, 246.94, 293.66, 369.99], scale: [392.0, 440.0, 493.88, 587.33, 659.25, 739.99] },
   { bass: 110.0, notes: [196.0, 220.0, 261.63, 329.63], scale: [392.0, 440.0, 523.25, 587.33, 659.25, 783.99] },
   { bass: 146.83, notes: [220.0, 261.63, 293.66, 369.99], scale: [392.0, 440.0, 523.25, 587.33, 659.25, 739.99] },
   { bass: 164.81, notes: [196.0, 246.94, 293.66, 329.63], scale: [392.0, 440.0, 493.88, 587.33, 659.25, 783.99] },
@@ -405,8 +336,9 @@ const PROMENADE_CHORDS: ChordDef[] = [
   { bass: 146.83, notes: [220.0, 293.66, 369.99, 440.0], scale: [440.0, 493.88, 587.33, 659.25, 739.99, 880.0] },
 ];
 
+// D Major Warm Fireside Suite
 const NOCTURNE_CHORDS: ChordDef[] = [
-  { bass: 73.42, notes: [146.83, 185.0, 220.0, 277.18], scale: [293.66, 369.99, 440.0, 493.88, 554.37, 587.33, 659.25] },
+  { bass: 73.42, notes: [146.83, 185.0, 220.0, 277.18], scale: [293.66, 329.63, 369.99, 440.0, 493.88, 554.37, 587.33, 659.25] },
   { bass: 92.5, notes: [146.83, 185.0, 220.0, 293.66], scale: [293.66, 369.99, 440.0, 493.88, 587.33, 659.25] },
   { bass: 98.0, notes: [146.83, 196.0, 246.94, 293.66], scale: [293.66, 369.99, 392.0, 493.88, 587.33, 659.25] },
   { bass: 110.0, notes: [164.81, 196.0, 220.0, 277.18], scale: [329.63, 369.99, 440.0, 493.88, 554.37, 659.25] },
@@ -416,9 +348,10 @@ const NOCTURNE_CHORDS: ChordDef[] = [
   { bass: 110.0, notes: [164.81, 220.0, 277.18, 329.63], scale: [329.63, 369.99, 440.0, 554.37, 659.25] },
 ];
 
+// C Major Crisp Sparkling Suite
 const C_BRIGHT_CHORDS: ChordDef[] = [
   { bass: 130.81, notes: [261.63, 329.63, 392.0, 493.88], scale: [523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5] },
-  { bass: 110.0, notes: [220.0, 261.63, 329.63, 392.0], scale: [523.25, 587.33, 659.25, 783.99, 880.0] },
+  { bass: 110.0, notes: [220.0, 261.63, 329.63, 392.0], scale: [523.25, 587.33, 659.25, 783.99, 880.0, 987.77] },
   { bass: 87.31, notes: [174.61, 220.0, 261.63, 329.63], scale: [523.25, 587.33, 659.25, 698.46, 880.0] },
   { bass: 98.0, notes: [196.0, 246.94, 293.66, 392.0], scale: [493.88, 587.33, 659.25, 783.99, 880.0] },
   { bass: 130.81, notes: [261.63, 329.63, 392.0, 523.25], scale: [523.25, 659.25, 783.99, 880.0, 1046.5] },
@@ -427,6 +360,7 @@ const C_BRIGHT_CHORDS: ChordDef[] = [
   { bass: 98.0, notes: [196.0, 246.94, 293.66, 349.23], scale: [493.88, 587.33, 698.46, 783.99, 987.77] },
 ];
 
+// E Major Ethereal Aurora / Fantasy Suite
 const E_MYSTIC_CHORDS: ChordDef[] = [
   { bass: 82.41, notes: [164.81, 207.65, 246.94, 311.13], scale: [329.63, 415.3, 493.88, 554.37, 622.25, 659.25, 739.99] },
   { bass: 110.0, notes: [220.0, 261.63, 329.63, 415.3], scale: [329.63, 415.3, 493.88, 554.37, 659.25, 739.99] },
@@ -438,6 +372,7 @@ const E_MYSTIC_CHORDS: ChordDef[] = [
   { bass: 123.47, notes: [246.94, 311.13, 369.99, 493.88], scale: [369.99, 493.88, 554.37, 622.25, 739.99] },
 ];
 
+// Bb Major Grand Championship Suite
 const BB_EPIC_CHORDS: ChordDef[] = [
   { bass: 116.54, notes: [233.08, 293.66, 349.23, 440.0], scale: [466.16, 523.25, 587.33, 698.46, 783.99, 880.0, 932.33] },
   { bass: 77.78, notes: [155.56, 233.08, 293.66, 392.0], scale: [466.16, 523.25, 587.33, 698.46, 783.99, 932.33] },
@@ -470,23 +405,109 @@ const SUITES: Record<MusicTrackInfo['style'], ChordDef[]> = {
   bakery: C_BRIGHT_CHORDS,
 };
 
+// Curated 8-bar melodic contours (scale indices, -1 = rest) for clean lyrical phrasing
+const MELODY_PHRASES: Record<MusicTrackInfo['style'], number[][]> = {
+  waltz: [
+    [2, 4, 3, -1, 4, 5, 4, -1, 3, 2, 1, 2],
+    [4, 6, 5, -1, 3, 4, 2, -1, 1, 2, 0, -1],
+  ],
+  promenade: [
+    [0, 2, 4, 2, 5, 4, 2, 0, 2, 3, 4, 5],
+    [4, 3, 2, 0, 1, 2, 4, 2, 5, 4, 2, 1],
+  ],
+  nocturne: [
+    [4, -1, 2, 3, 4, -1, 5, 4, 2, -1, 1, 0],
+    [2, -1, 4, 5, 4, -1, 2, 1, 0, -1, 2, -1],
+  ],
+  musicbox: [
+    [4, 5, 4, 2, 4, 6, 5, 3, 2, 4, 3, 1],
+    [0, 2, 4, 5, 4, 2, 1, 2, 0, 2, 4, -1],
+  ],
+  march: [
+    [0, 0, 2, 4, 5, 4, 2, 0, 4, 5, 6, 4],
+    [2, 4, 5, 4, 2, 1, 0, 2, 4, 2, 0, -1],
+  ],
+  polka: [
+    [0, 2, 4, 2, 5, 4, 3, 2, 1, 3, 2, 0],
+    [4, 5, 4, 2, 0, 2, 4, 5, 6, 4, 2, 0],
+  ],
+  carol: [
+    [2, 3, 4, -1, 5, 4, 2, -1, 1, 2, 0, -1],
+    [4, 5, 6, -1, 5, 4, 3, -1, 2, 1, 0, -1],
+  ],
+  aurora: [
+    [4, -1, 5, 4, 2, -1, 0, 2, 4, -1, 6, 4],
+    [2, -1, 4, 5, 6, -1, 4, 2, 1, -1, 0, -1],
+  ],
+  jig: [
+    [0, 2, 4, 5, 4, 2, 3, 5, 4, 2, 1, 0],
+    [4, 5, 6, 4, 2, 4, 3, 2, 1, 2, 4, 0],
+  ],
+  sleighride: [
+    [4, 4, 5, 4, 2, 0, 2, 4, 5, 6, 5, 4],
+    [2, 4, 5, 6, 4, 2, 0, 2, 4, 2, 1, 0],
+  ],
+  fanfare: [
+    [0, 2, 4, 4, 6, 5, 4, 2, 4, 5, 6, 4],
+    [4, 6, 5, 4, 2, 4, 5, 2, 4, 2, 0, -1],
+  ],
+  lullaby: [
+    [4, -1, 2, -1, 0, 2, 4, -1, 3, 2, 0, -1],
+    [2, -1, 4, -1, 5, 4, 2, -1, 1, 0, -1, -1],
+  ],
+  regatta: [
+    [0, 2, 4, 5, 4, 2, 1, 2, 4, 5, 4, 2],
+    [2, 4, 5, 6, 5, 4, 2, 0, 1, 2, 4, -1],
+  ],
+  hoedown: [
+    [0, 2, 4, 2, 0, 2, 4, 5, 4, 2, 1, 0],
+    [4, 2, 4, 5, 6, 4, 2, 4, 2, 1, 0, 2],
+  ],
+  orchard: [
+    [0, 2, 4, -1, 5, 4, 2, -1, 3, 2, 1, 0],
+    [2, 4, 5, -1, 4, 2, 1, -1, 0, 2, 0, -1],
+  ],
+  speedway: [
+    [0, 2, 4, 4, 5, 4, 2, 4, 6, 5, 4, 2],
+    [4, 5, 6, 4, 2, 4, 5, 4, 2, 0, 2, 4],
+  ],
+  meadow: [
+    [2, 4, 5, -1, 6, 4, 2, -1, 0, 2, 4, -1],
+    [4, 5, 6, -1, 4, 2, 1, -1, 2, 4, 0, -1],
+  ],
+  bakery: [
+    [0, 2, 4, 5, 4, 2, 3, 4, 2, 1, 0, 2],
+    [4, 5, 4, 3, 2, 4, 5, 6, 4, 2, 1, 0],
+  ],
+};
+
+interface SessionBus {
+  gain: GainNode;
+  dry: GainNode;
+  wet: GainNode;
+  strings: BiquadFilterNode;
+  disposed: boolean;
+}
+
 class ChristmasMusicEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private dryBus: GainNode | null = null;
-  private wetBus: GainNode | null = null;
-  private stringFilter: BiquadFilterNode | null = null;
-  private noiseBuffer: AudioBuffer | null = null;
-  private timer = 0;
-  private bar = 0;
+  private compressor: DynamicsCompressorNode | null = null;
+  private reverbNode: ConvolverNode | null = null;
+  private reverbTone: BiquadFilterNode | null = null;
+  private activeBus: SessionBus | null = null;
+  private softBrushBuffer: AudioBuffer | null = null;
+
+  private schedulerTimer = 0;
+  private nextStepTime = 0;
+  private stepIndex = 0;
   private selectedIndex = 0;
   private activeIndex = 0;
   private volume = 0.78;
   private playing = false;
   private previewing = false;
-  private motif: number[] = [0, 2, 4, 2, 5, 4, 2, 1];
+  private sessionSeq = 0;
   private onTrackChange?: (info: MusicTrackInfo) => void;
-  private audioEl: HTMLAudioElement | null = null;
 
   public setOnTrackChange(cb: (info: MusicTrackInfo) => void): void {
     this.onTrackChange = cb;
@@ -529,26 +550,53 @@ class ChristmasMusicEngine {
 
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
-    if (this.audioEl && this.playing && !this.previewing) {
-      this.audioEl.volume = Math.max(0, Math.min(1, this.volume * 0.85));
-    }
     if (this.masterGain && this.ctx && this.playing && !this.previewing) {
-      this.masterGain.gain.setTargetAtTime(Math.max(0.0001, this.volume * 0.92), this.ctx.currentTime, 0.08);
+      this.masterGain.gain.setTargetAtTime(Math.max(0.0001, this.volume * 0.86), this.ctx.currentTime, 0.06);
     }
   }
 
+  /**
+   * Builds a silky, non-grainy stereo concert-hall impulse response using smooth pink-damped
+   * noise, pre-delay, and early reflection taps so there is zero white-noise fizz.
+   */
   private createHallReverb(ctx: AudioContext): ConvolverNode {
-    const duration = 1.6;
+    const duration = 1.9;
     const rate = ctx.sampleRate;
     const length = Math.floor(rate * duration);
     const impulse = ctx.createBuffer(2, length, rate);
+    const preDelaySamples = Math.floor(rate * 0.018);
+
+    const earlyTaps = [
+      { t: 0.012, gL: 0.34, gR: 0.18 },
+      { t: 0.023, gL: 0.16, gR: 0.31 },
+      { t: 0.037, gL: 0.24, gR: 0.21 },
+      { t: 0.054, gL: 0.15, gR: 0.19 },
+    ];
+
     for (let ch = 0; ch < 2; ch++) {
       const data = impulse.getChannelData(ch);
-      for (let i = 0; i < length; i++) {
-        const decay = Math.pow(1 - i / length, 2.8);
-        data[i] = (Math.random() * 2 - 1) * decay * 0.45;
+      for (const tap of earlyTaps) {
+        const idx = Math.floor(tap.t * rate);
+        if (idx < length) {
+          data[idx] += ch === 0 ? tap.gL : tap.gR;
+        }
+      }
+
+      // Smooth pink-filtered tail for lush acoustic warmth
+      let lp1 = 0;
+      let lp2 = 0;
+      for (let i = preDelaySamples; i < length; i++) {
+        const tNorm = (i - preDelaySamples) / (length - preDelaySamples);
+        const env = Math.pow(1 - tNorm, 2.75) * Math.min(1, (i - preDelaySamples) / (rate * 0.03));
+        const white = Math.random() * 2 - 1;
+        // Progressive high-frequency damping as hall tail decays
+        const cutoff = 0.26 - 0.18 * tNorm;
+        lp1 += (white - lp1) * cutoff;
+        lp2 += (lp1 - lp2) * (cutoff * 0.85);
+        data[i] += lp2 * env * 0.52;
       }
     }
+
     const convolver = ctx.createConvolver();
     convolver.buffer = impulse;
     return convolver;
@@ -557,91 +605,132 @@ class ChristmasMusicEngine {
   private ensureAudio(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return null;
       this.ctx = new Ctor();
+
+      this.compressor = this.ctx.createDynamicsCompressor();
+      this.compressor.threshold.value = -16;
+      this.compressor.knee.value = 18;
+      this.compressor.ratio.value = 3.2;
+      this.compressor.attack.value = 0.008;
+      this.compressor.release.value = 0.24;
+
+      // Subtle high-frequency velvet shelf keeping celesta, chimes & strings airy
+      const warmthTilt = this.ctx.createBiquadFilter();
+      warmthTilt.type = 'lowpass';
+      warmthTilt.frequency.value = 11200;
+      warmthTilt.Q.value = 0.5;
+
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = 0.0001;
+
+      this.compressor.connect(warmthTilt);
+      warmthTilt.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
-      this.dryBus = this.ctx.createGain();
-      this.dryBus.gain.value = 0.92;
-      this.dryBus.connect(this.masterGain);
+      this.reverbNode = this.createHallReverb(this.ctx);
+      this.reverbTone = this.ctx.createBiquadFilter();
+      this.reverbTone.type = 'lowpass';
+      this.reverbTone.frequency.value = 3100;
+      this.reverbTone.Q.value = 0.5;
+      this.reverbNode.connect(this.reverbTone);
+      this.reverbTone.connect(this.compressor);
 
-      this.wetBus = this.ctx.createGain();
-      this.wetBus.gain.value = 0.36;
-      const reverb = this.createHallReverb(this.ctx);
-      const reverbFilter = this.ctx.createBiquadFilter();
-      reverbFilter.type = 'lowpass';
-      reverbFilter.frequency.value = 3400;
-      this.wetBus.connect(reverb);
-      reverb.connect(reverbFilter);
-      reverbFilter.connect(this.masterGain);
-
-      this.stringFilter = this.ctx.createBiquadFilter();
-      this.stringFilter.type = 'lowpass';
-      this.stringFilter.frequency.value = 1100;
-      this.stringFilter.Q.value = 0.65;
-      this.stringFilter.connect(this.dryBus);
-      this.stringFilter.connect(this.wetBus);
-
-      const nLen = Math.floor(this.ctx.sampleRate * 0.25);
-      this.noiseBuffer = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
-      const d = this.noiseBuffer.getChannelData(0);
-      for (let i = 0; i < nLen; i++) d[i] = Math.random() * 2 - 1;
+      // Soft pink-tinted percussion brush buffer (filtered, no raw static)
+      const nLen = Math.floor(this.ctx.sampleRate * 0.22);
+      this.softBrushBuffer = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
+      const d = this.softBrushBuffer.getChannelData(0);
+      let prev = 0;
+      for (let i = 0; i < nLen; i++) {
+        const w = Math.random() * 2 - 1;
+        prev = prev * 0.55 + w * 0.45;
+        d[i] = prev;
+      }
     }
     return this.ctx;
   }
 
+  private retireActiveBus(): void {
+    if (!this.activeBus || !this.ctx) return;
+    const oldBus = this.activeBus;
+    this.activeBus = null;
+    oldBus.disposed = true;
+    const now = this.ctx.currentTime;
+    try {
+      oldBus.gain.gain.cancelScheduledValues(now);
+      oldBus.gain.gain.setValueAtTime(oldBus.gain.gain.value, now);
+      oldBus.gain.gain.linearRampToValueAtTime(0.0001, now + 0.055);
+    } catch {
+      // Ignore context state issues
+    }
+    window.setTimeout(() => {
+      try {
+        oldBus.strings.disconnect();
+        oldBus.dry.disconnect();
+        oldBus.wet.disconnect();
+        oldBus.gain.disconnect();
+      } catch {
+        // Ignore already disconnected nodes
+      }
+    }, 110);
+  }
+
+  private createSessionBus(): SessionBus | null {
+    if (!this.ctx || !this.compressor || !this.reverbNode) return null;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(1.0, this.ctx.currentTime + 0.04);
+
+    const dry = this.ctx.createGain();
+    dry.gain.value = 0.88;
+    dry.connect(gain);
+
+    const wet = this.ctx.createGain();
+    wet.gain.value = 0.28;
+    wet.connect(this.reverbNode);
+
+    const strings = this.ctx.createBiquadFilter();
+    strings.type = 'lowpass';
+    strings.frequency.value = 1450;
+    strings.Q.value = 0.55;
+    strings.connect(dry);
+    strings.connect(wet);
+
+    gain.connect(this.compressor);
+    return { gain, dry, wet, strings, disposed: false };
+  }
+
   private startPlayback(idx: number, isPreview: boolean): boolean {
-    const info = CHRISTMAS_TRACKS[idx];
+    const ctx = this.ensureAudio();
+    if (!ctx || !this.masterGain) return false;
+
+    this.retireActiveBus();
+    if (this.schedulerTimer) {
+      window.clearInterval(this.schedulerTimer);
+      this.schedulerTimer = 0;
+    }
+
+    const seq = ++this.sessionSeq;
     this.activeIndex = idx;
     this.playing = true;
     this.previewing = isPreview;
-    this.bar = 0;
+    this.stepIndex = 0;
 
-    // Stop any previously active synth timer / audio element cleanly
-    if (this.timer) {
-      window.clearInterval(this.timer);
-      this.timer = 0;
-    }
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
-    }
-    if (this.audioEl) {
-      this.audioEl.pause();
-      this.audioEl.currentTime = 0;
-    }
-
-    if (info.audioFile && typeof window !== 'undefined') {
-      const base = `${(import.meta.env.BASE_URL || './').replace(/\/?$/, '/')}assets/audio/`;
-      if (!this.audioEl) {
-        this.audioEl = new Audio();
-        this.audioEl.loop = true;
-        this.audioEl.preload = 'auto';
-      }
-      this.audioEl.src = `${base}${info.audioFile}`;
-      this.audioEl.loop = true;
-      this.audioEl.volume = isPreview
-        ? Math.max(0.55, this.volume) * 0.9
-        : Math.max(0.05, this.volume) * 0.85;
-      this.audioEl.play().catch(() => {});
-      this.onTrackChange?.(this.getCurrentTrack());
-      return true;
-    }
-
-    const ctx = this.ensureAudio();
-    if (!ctx || !this.masterGain) return false;
-    this.evolveMotif();
-
-    const targetGain = isPreview ? Math.max(0.48, this.volume) * 0.95 : Math.max(0.05, this.volume) * 0.92;
+    const targetGain = isPreview ? Math.max(0.54, this.volume) * 0.9 : Math.max(0.06, this.volume) * 0.86;
 
     const launch = () => {
-      if (!this.playing || !this.ctx || !this.masterGain) return;
-      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.masterGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.08);
-      this.scheduleLoop();
+      if (!this.playing || this.sessionSeq !== seq || !this.ctx || !this.masterGain) return;
+      this.activeBus = this.createSessionBus();
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(targetGain, now, 0.05);
+
+      this.nextStepTime = now + 0.05;
+      this.runLookaheadScheduler();
+      this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 25);
       this.onTrackChange?.(this.getCurrentTrack());
     };
 
@@ -660,10 +749,6 @@ class ChristmasMusicEngine {
     return this.startPlayback(this.selectedIndex, false);
   }
 
-  /**
-   * Immediately plays any song loudly & clearly for previewing inside the Music Picker,
-   * even if background music is currently turned Off or AudioContext was suspended.
-   */
   public previewTrack(trackIdOrSlug: number | string): boolean {
     const idx = this.resolveIndex(trackIdOrSlug);
     return this.startPlayback(idx, true);
@@ -683,8 +768,7 @@ class ChristmasMusicEngine {
     this.selectedIndex = this.resolveIndex(trackIdOrSlug);
     this.activeIndex = this.selectedIndex;
     this.previewing = false;
-    this.bar = 0;
-    this.evolveMotif();
+    this.stepIndex = 0;
     if (startIfPlaying && this.playing) {
       this.startPlayback(this.selectedIndex, false);
     }
@@ -697,8 +781,7 @@ class ChristmasMusicEngine {
     this.selectedIndex = (this.selectedIndex + 1) % CHRISTMAS_TRACKS.length;
     this.activeIndex = this.selectedIndex;
     this.previewing = false;
-    this.bar = 0;
-    this.evolveMotif();
+    this.stepIndex = 0;
     if (this.playing) {
       this.startPlayback(this.selectedIndex, false);
     }
@@ -710,100 +793,126 @@ class ChristmasMusicEngine {
   public stop(): void {
     this.playing = false;
     this.previewing = false;
-    if (this.timer) {
-      window.clearInterval(this.timer);
-      this.timer = 0;
+    this.sessionSeq++;
+    if (this.schedulerTimer) {
+      window.clearInterval(this.schedulerTimer);
+      this.schedulerTimer = 0;
     }
-    if (this.audioEl) {
-      this.audioEl.pause();
-    }
+    this.retireActiveBus();
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.14);
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(0.0001, now, 0.08);
     }
   }
 
-  private scheduleLoop(): void {
-    if (this.timer) {
-      window.clearInterval(this.timer);
-      this.timer = 0;
+  private connectStereo(node: AudioNode, bus: SessionBus, pan = 0, wetAmt = 1): void {
+    if (!this.ctx || bus.disposed) return;
+    if (typeof this.ctx.createStereoPanner === 'function' && Math.abs(pan) > 0.01) {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.value = Math.max(-0.8, Math.min(0.8, pan));
+      node.connect(panner);
+      panner.connect(bus.dry);
+      if (wetAmt > 0) panner.connect(bus.wet);
+    } else {
+      node.connect(bus.dry);
+      if (wetAmt > 0) node.connect(bus.wet);
     }
-    const info = CHRISTMAS_TRACKS[this.activeIndex];
-    const barMs = (60 / info.tempo) * info.beatsPerBar * 1000;
-    this.playBar();
-    this.timer = window.setInterval(() => this.playBar(), barMs);
   }
 
-  private evolveMotif(): void {
-    const templates = [
-      [0, 2, 4, 2, 5, 4, 2, 1],
-      [4, 5, 4, 2, 0, 2, 3, 2],
-      [2, 4, 5, 6, 4, 2, 1, 0],
-      [0, 1, 2, 4, 3, 2, 4, 5],
-      [5, 4, 2, 4, 3, 1, 2, 0],
-      [0, 2, 3, 5, 6, 4, 2, 0],
-      [6, 4, 5, 3, 4, 2, 1, 2],
-    ];
-    const base = templates[Math.floor(Math.random() * templates.length)];
-    this.motif = base.map((step) =>
-      Math.random() < 0.25 ? Math.max(0, Math.min(6, step + (Math.random() < 0.5 ? 1 : -1))) : step
-    );
-  }
-
-  private playStringNote(freq: number, at: number, dur: number, peak: number): void {
-    if (!this.ctx || !this.stringFilter) return;
+  /**
+   * Lush detuned orchestral string ensemble with warm bow envelope.
+   */
+  private playStringNote(bus: SessionBus, freq: number, at: number, dur: number, peak: number, pan = 0): void {
+    if (!this.ctx || bus.disposed) return;
     const osc1 = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc1.type = 'triangle';
-    osc2.type = 'sine';
+    osc1.type = 'sawtooth';
+    osc2.type = 'triangle';
     osc1.frequency.setValueAtTime(freq, at);
     osc2.frequency.setValueAtTime(freq, at);
-    osc1.detune.setValueAtTime(-4, at);
-    osc2.detune.setValueAtTime(4.5, at);
+    osc1.detune.setValueAtTime(-5.5, at);
+    osc2.detune.setValueAtTime(5.5, at);
 
+    const osc1Gain = this.ctx.createGain();
+    osc1Gain.gain.value = 0.28; // blend softened saw into warm triangle core
+
+    const attack = Math.min(0.28, dur * 0.24);
+    const release = Math.min(0.45, dur * 0.35);
     g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(peak, at + Math.min(0.28, dur * 0.22));
-    g.gain.setTargetAtTime(0.0001, at + dur * 0.72, 0.26);
+    g.gain.linearRampToValueAtTime(peak, at + attack);
+    g.gain.setValueAtTime(peak * 0.88, Math.max(at + attack, at + dur - release));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.18);
 
-    osc1.connect(g);
+    osc1.connect(osc1Gain);
+    osc1Gain.connect(g);
     osc2.connect(g);
-    g.connect(this.stringFilter);
+
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.value = Math.max(-0.65, Math.min(0.65, pan));
+      g.connect(panner);
+      panner.connect(bus.strings);
+    } else {
+      g.connect(bus.strings);
+    }
 
     osc1.start(at);
     osc2.start(at);
-    osc1.stop(at + dur + 0.8);
-    osc2.stop(at + dur + 0.8);
+    osc1.stop(at + dur + 0.24);
+    osc2.stop(at + dur + 0.24);
   }
 
-  private playBrassHorn(freq: number, at: number, dur: number, peak: number): void {
-    if (!this.ctx || !this.dryBus || !this.wetBus) return;
-    const osc = this.ctx.createOscillator();
+  /**
+   * Mellow rounded orchestral horn/brass without harsh buzzing saw transients.
+   */
+  private playBrassHorn(bus: SessionBus, freq: number, at: number, dur: number, peak: number, pan = 0): void {
+    if (!this.ctx || bus.disposed) return;
+    const tri = this.ctx.createOscillator();
+    const saw = this.ctx.createOscillator();
+    const sawMix = this.ctx.createGain();
     const lp = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(freq, at);
+
+    tri.type = 'triangle';
+    saw.type = 'sawtooth';
+    tri.frequency.setValueAtTime(freq, at);
+    saw.frequency.setValueAtTime(freq, at);
+    saw.detune.setValueAtTime(3.5, at);
+    sawMix.gain.value = 0.38;
+
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(900, at);
-    lp.frequency.exponentialRampToValueAtTime(2100, at + 0.08);
-    lp.frequency.exponentialRampToValueAtTime(750, at + dur);
+    lp.frequency.setValueAtTime(520, at);
+    lp.frequency.exponentialRampToValueAtTime(1450, at + 0.09);
+    lp.frequency.exponentialRampToValueAtTime(680, at + dur);
+    lp.Q.value = 0.8;
 
     g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(peak, at + 0.045);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.1);
+    g.gain.linearRampToValueAtTime(peak, at + 0.055);
+    g.gain.setValueAtTime(peak * 0.84, Math.max(at + 0.06, at + dur * 0.72));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.14);
 
-    osc.connect(lp);
+    tri.connect(lp);
+    saw.connect(sawMix);
+    sawMix.connect(lp);
     lp.connect(g);
-    g.connect(this.dryBus);
-    g.connect(this.wetBus);
-    osc.start(at);
-    osc.stop(at + dur + 0.16);
+    this.connectStereo(g, bus, pan, 1);
+
+    tri.start(at);
+    saw.start(at);
+    tri.stop(at + dur + 0.18);
+    saw.stop(at + dur + 0.18);
   }
 
-  private playFeltPiano(freq: number, at: number, dur: number, peak: number): void {
-    if (!this.ctx || !this.dryBus || !this.wetBus) return;
+  /**
+   * Warm concert felt piano / harp pluck with hammer warmth and pitch-mapped stereo spread.
+   */
+  private playFeltPiano(bus: SessionBus, freq: number, at: number, dur: number, peak: number): void {
+    if (!this.ctx || bus.disposed) return;
     const osc = this.ctx.createOscillator();
     const harm = this.ctx.createOscillator();
+    const hGain = this.ctx.createGain();
     const lp = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
 
@@ -811,182 +920,291 @@ class ChristmasMusicEngine {
     harm.type = 'sine';
     osc.frequency.setValueAtTime(freq, at);
     harm.frequency.setValueAtTime(freq * 2, at);
+    hGain.gain.value = 0.18;
 
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(2400, at);
-    lp.frequency.exponentialRampToValueAtTime(680, at + dur);
-
-    const hGain = this.ctx.createGain();
-    hGain.gain.value = 0.25;
+    lp.frequency.setValueAtTime(2100, at);
+    lp.frequency.exponentialRampToValueAtTime(540, at + Math.max(0.2, dur));
+    lp.Q.value = 0.55;
 
     g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(peak, at + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.22);
+    g.gain.linearRampToValueAtTime(peak, at + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.24);
 
+    const pan = Math.max(-0.45, Math.min(0.45, (freq - 320) / 520));
     osc.connect(lp);
     harm.connect(hGain);
     hGain.connect(lp);
     lp.connect(g);
-    g.connect(this.dryBus);
-    g.connect(this.wetBus);
+    this.connectStereo(g, bus, pan, 1);
 
     osc.start(at);
     harm.start(at);
-    osc.stop(at + dur + 0.3);
-    harm.stop(at + dur + 0.3);
+    osc.stop(at + dur + 0.28);
+    harm.stop(at + dur + 0.28);
   }
 
-  private playCelesta(freq: number, at: number, peak: number, bright = false): void {
-    if (!this.ctx || !this.dryBus || !this.wetBus) return;
+  /**
+   * Pure velvet celesta / glockenspiel without harsh inharmonic ringing.
+   */
+  private playCelesta(bus: SessionBus, freq: number, at: number, peak: number, bright = false): void {
+    if (!this.ctx || bus.disposed) return;
     const osc = this.ctx.createOscillator();
-    const shimmer = this.ctx.createOscillator();
+    const over = this.ctx.createOscillator();
+    const oGain = this.ctx.createGain();
     const g = this.ctx.createGain();
-    const sGain = this.ctx.createGain();
 
     osc.type = 'sine';
-    shimmer.type = bright ? 'triangle' : 'sine';
+    over.type = 'sine';
     osc.frequency.setValueAtTime(freq, at);
-    shimmer.frequency.setValueAtTime(freq * (bright ? 3.002 : 2.002), at);
+    over.frequency.setValueAtTime(freq * (bright ? 2.0 : 2.0), at);
 
-    sGain.gain.setValueAtTime(bright ? 0.16 : 0.18, at);
-    sGain.gain.exponentialRampToValueAtTime(0.001, at + 0.45);
+    oGain.gain.setValueAtTime(bright ? 0.16 : 0.11, at);
+    oGain.gain.exponentialRampToValueAtTime(0.0005, at + 0.32);
 
     g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(peak, at + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + 1.35);
+    g.gain.linearRampToValueAtTime(peak, at + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 1.05);
 
+    const pan = Math.max(-0.35, Math.min(0.35, (freq - 580) / 700));
     osc.connect(g);
-    shimmer.connect(sGain);
-    sGain.connect(g);
-    g.connect(this.dryBus);
-    g.connect(this.wetBus);
+    over.connect(oGain);
+    oGain.connect(g);
+    this.connectStereo(g, bus, pan, 1);
 
     osc.start(at);
-    shimmer.start(at);
-    osc.stop(at + 1.45);
-    shimmer.stop(at + 0.55);
+    over.start(at);
+    osc.stop(at + 1.12);
+    over.stop(at + 0.38);
   }
 
-  private playSoftSleighShake(at: number, peak: number): void {
-    if (!this.ctx || !this.noiseBuffer || !this.dryBus || !this.wetBus) return;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 6400 + Math.random() * 1400;
-    bp.Q.value = 3.0;
-
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(peak, at + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.14);
-
-    src.connect(bp);
-    bp.connect(g);
-    g.connect(this.dryBus);
-    g.connect(this.wetBus);
-    src.start(at);
-    src.stop(at + 0.16);
-  }
-
-  private playBass(freq: number, at: number, dur: number, peak: number): void {
-    if (!this.ctx || !this.dryBus) return;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, at);
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(peak, at + 0.025);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    osc.connect(g);
-    g.connect(this.dryBus);
-    osc.start(at);
-    osc.stop(at + dur + 0.05);
-  }
-
-  private playBar(): void {
-    if (!this.playing || !this.ctx) return;
-    const info = CHRISTMAS_TRACKS[this.activeIndex];
-    const suite = SUITES[info.style];
-    const beat = 60 / info.tempo;
-    const barLen = beat * info.beatsPerBar;
-    const now = this.ctx.currentTime + 0.03;
-
-    if (!this.previewing && this.bar > 0 && this.bar % 24 === 0) {
-      this.nextTrack();
-      return;
-    }
-
-    const section = Math.floor(this.bar / 8) % 3;
-    const local = this.bar % 8;
-    if (local === 0 && this.bar > 0) this.evolveMotif();
-
-    const chord = suite[local];
-    const isEpic = info.style === 'march' || info.style === 'fanfare' || info.style === 'sleighride' || info.style === 'speedway';
-    const isBright = info.style === 'musicbox' || info.style === 'polka' || info.style === 'jig' || info.style === 'carol' || info.style === 'regatta' || info.style === 'bakery' || info.style === 'hoedown';
-
-    // 1. Warm silky string chord pad
-    const padGain = isEpic ? 0.052 : section === 1 ? 0.044 : 0.034;
-    chord.notes.forEach((hz, i) => {
-      const octaveMul = section === 1 && i === 3 ? 2 : 1;
-      this.playStringNote(hz * octaveMul, now + i * 0.03, barLen * 0.96, padGain);
+  /**
+   * Tuned metallic sleigh-bell jingle + soft silk brush (zero harsh white-noise pops).
+   */
+  private playSoftSleighShake(bus: SessionBus, at: number, peak: number): void {
+    if (!this.ctx || bus.disposed) return;
+    const bells = [2637, 3136, 3951];
+    bells.forEach((hz, i) => {
+      const t = at + i * 0.008;
+      const osc = this.ctx!.createOscillator();
+      const g = this.ctx!.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(hz, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(peak * 0.24, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(g);
+      this.connectStereo(g, bus, (i - 1) * 0.22, 0.7);
+      osc.start(t);
+      osc.stop(t + 0.18);
     });
 
-    // Optional warm brass chords on Fanfare / March / Sleighride / Speedway
-    if (isEpic && (section === 1 || local === 0 || local === 4)) {
-      this.playBrassHorn(chord.notes[0], now, beat * 1.4, 0.048);
-      this.playBrassHorn(chord.notes[2], now, beat * 1.4, 0.04);
+    if (this.softBrushBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.softBrushBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 4600;
+      bp.Q.value = 1.8;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.linearRampToValueAtTime(peak * 0.36, at + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.11);
+      src.connect(bp);
+      bp.connect(g);
+      this.connectStereo(g, bus, 0.15, 0.5);
+      src.start(at);
+      src.stop(at + 0.13);
+    }
+  }
+
+  /**
+   * Warm acoustic bass with soft harmonic body.
+   */
+  private playBass(bus: SessionBus, freq: number, at: number, dur: number, peak: number): void {
+    if (!this.ctx || bus.disposed) return;
+    const sub = this.ctx.createOscillator();
+    const body = this.ctx.createOscillator();
+    const bGain = this.ctx.createGain();
+    const lp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+
+    sub.type = 'sine';
+    body.type = 'triangle';
+    sub.frequency.setValueAtTime(freq, at);
+    body.frequency.setValueAtTime(freq * 2, at);
+    bGain.gain.value = 0.22;
+
+    lp.type = 'lowpass';
+    lp.frequency.value = 380;
+
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(peak, at + 0.022);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur + 0.05);
+
+    sub.connect(g);
+    body.connect(bGain);
+    bGain.connect(lp);
+    lp.connect(g);
+    g.connect(bus.dry);
+
+    sub.start(at);
+    body.start(at);
+    sub.stop(at + dur + 0.09);
+    body.stop(at + dur + 0.09);
+  }
+
+  private runLookaheadScheduler(): void {
+    if (!this.playing || !this.ctx || !this.activeBus || this.activeBus.disposed) return;
+    const info = CHRISTMAS_TRACKS[this.activeIndex];
+    const beat = 60 / info.tempo;
+    const stepsPerBar = info.beatsPerBar === 3 ? 6 : 8; // eighth-note grid
+    const stepDur = (beat * info.beatsPerBar) / stepsPerBar;
+
+    // Catch up cleanly if browser tab was backgrounded
+    if (this.nextStepTime < this.ctx.currentTime - 0.25) {
+      this.nextStepTime = this.ctx.currentTime + 0.04;
     }
 
-    // 2. Bass anchor customized per style
-    this.playBass(chord.bass, now, beat * (info.style === 'polka' || info.style === 'march' || info.style === 'hoedown' || info.style === 'speedway' ? 0.7 : 1.8), 0.13);
-    if (info.style === 'polka' || info.style === 'march' || info.style === 'sleighride' || info.style === 'hoedown' || info.style === 'speedway') {
-      this.playBass(chord.bass * 1.498, now + beat * 1, beat * 0.65, 0.095);
-      this.playBass(chord.bass, now + beat * 2, beat * 0.75, 0.125);
-      this.playBass(chord.bass * 1.498, now + beat * 3, beat * 0.65, 0.095);
-    } else if (info.beatsPerBar === 4 && section !== 2) {
-      this.playBass(chord.bass * (local % 2 === 0 ? 1.5 : 1), now + beat * 2, beat * 1.4, 0.08);
+    const scheduleAheadTime = 0.14;
+    while (this.nextStepTime < this.ctx.currentTime + scheduleAheadTime) {
+      const bar = Math.floor(this.stepIndex / stepsPerBar);
+      const stepInBar = this.stepIndex % stepsPerBar;
+
+      // Smooth automatic playlist rotation every 24 bars outside preview
+      if (!this.previewing && stepInBar === 0 && bar > 0 && bar % 24 === 0) {
+        this.nextTrack();
+        return;
+      }
+
+      this.scheduleSubBeat(bar, stepInBar, stepsPerBar, beat, stepDur, this.nextStepTime);
+      this.nextStepTime += stepDur;
+      this.stepIndex++;
+    }
+  }
+
+  private scheduleSubBeat(
+    bar: number,
+    stepInBar: number,
+    stepsPerBar: number,
+    beat: number,
+    stepDur: number,
+    at: number
+  ): void {
+    const bus = this.activeBus;
+    if (!bus || bus.disposed) return;
+
+    const info = CHRISTMAS_TRACKS[this.activeIndex];
+    const suite = SUITES[info.style];
+    const section = Math.floor(bar / 8) % 2;
+    const localBar = bar % 8;
+    const chord = suite[localBar];
+    const barLen = beat * info.beatsPerBar;
+
+    const isEpic =
+      info.style === 'march' ||
+      info.style === 'fanfare' ||
+      info.style === 'sleighride' ||
+      info.style === 'speedway';
+    const isBright =
+      info.style === 'musicbox' ||
+      info.style === 'polka' ||
+      info.style === 'jig' ||
+      info.style === 'carol' ||
+      info.style === 'regatta' ||
+      info.style === 'bakery' ||
+      info.style === 'hoedown';
+    const isGentle = info.style === 'nocturne' || info.style === 'lullaby' || info.style === 'aurora';
+
+    // 1. Bar downbeat: warm orchestral string pads + optional brass swell + bass anchor
+    if (stepInBar === 0) {
+      const padGain = isEpic ? 0.046 : section === 1 ? 0.038 : 0.03;
+      const pans = [-0.45, -0.15, 0.18, 0.45];
+      chord.notes.forEach((hz, i) => {
+        const oct = section === 1 && i === 3 ? 2 : 1;
+        this.playStringNote(bus, hz * oct, at + i * 0.025, barLen * 0.96, padGain, pans[i % pans.length]);
+      });
+
+      if (isEpic && (section === 1 || localBar % 4 === 0)) {
+        this.playBrassHorn(bus, chord.notes[0], at, beat * 1.35, 0.045, -0.25);
+        this.playBrassHorn(bus, chord.notes[2], at + 0.015, beat * 1.35, 0.038, 0.25);
+      }
+
+      const bassDur =
+        info.style === 'polka' || info.style === 'march' || info.style === 'hoedown' || info.style === 'speedway'
+          ? beat * 0.65
+          : beat * 1.65;
+      this.playBass(bus, chord.bass, at, bassDur, 0.125);
     }
 
-    // 3. Flowing harp / felt-piano arpeggios
-    const arpSteps = info.beatsPerBar === 3 ? 6 : 8;
-    const stepDur = barLen / arpSteps;
-    for (let i = 0; i < arpSteps; i++) {
-      if (info.style === 'nocturne' && i % 3 === 2 && local % 2 === 1) continue;
-      if (info.style === 'lullaby' && i % 2 === 1) continue;
-      const patternIdx = info.beatsPerBar === 3 ? [0, 1, 2, 3, 2, 1][i] : [0, 2, 1, 3, 2, 3, 1, 2][i];
-      const hz = chord.notes[patternIdx % chord.notes.length] * (i >= arpSteps - 2 && section === 1 ? 2 : 1);
-      const dyn = (i === 0 ? 0.095 : 0.068) * (0.88 + Math.random() * 0.22);
-      this.playFeltPiano(hz, now + i * stepDur, beat * 1.25, dyn);
+    // 2. Rhythmic bass movement inside the bar
+    if (info.beatsPerBar === 4) {
+      if (info.style === 'polka' || info.style === 'march' || info.style === 'sleighride' || info.style === 'hoedown' || info.style === 'speedway') {
+        if (stepInBar === 2 || stepInBar === 6) {
+          this.playBass(bus, chord.bass * 1.498, at, beat * 0.55, 0.088);
+        } else if (stepInBar === 4) {
+          this.playBass(bus, chord.bass, at, beat * 0.65, 0.115);
+        }
+      } else if (stepInBar === 4 && !isGentle) {
+        this.playBass(bus, chord.bass * (localBar % 2 === 0 ? 1.498 : 1), at, beat * 1.35, 0.082);
+      }
+    } else if (info.beatsPerBar === 3 && (stepInBar === 2 || stepInBar === 4) && !isGentle) {
+      this.playBass(bus, chord.bass * 1.498, at, beat * 0.55, 0.068);
     }
 
-    // 4. Expressive lyrical celesta / music-box / bell lead
+    // 3. Flowing piano / harp accompaniment
+    const skipArp =
+      (info.style === 'nocturne' && stepInBar % 3 === 2 && localBar % 2 === 1) ||
+      (info.style === 'lullaby' && stepInBar % 2 === 1);
+    if (!skipArp) {
+      const pattern =
+        stepsPerBar === 6 ? [0, 1, 2, 3, 2, 1] : [0, 2, 1, 3, 2, 3, 1, 2];
+      const noteIdx = pattern[stepInBar % pattern.length];
+      const oct = stepInBar >= stepsPerBar - 2 && section === 1 ? 2 : 1;
+      const hz = chord.notes[noteIdx % chord.notes.length] * oct;
+      const dyn = stepInBar === 0 ? 0.082 : stepInBar % 2 === 0 ? 0.064 : 0.052;
+      this.playFeltPiano(bus, hz, at, beat * 1.1, dyn);
+    }
+
+    // 4. Expressive curated lead melody phrase
+    const phrases = MELODY_PHRASES[info.style];
+    const phrase = phrases[section % phrases.length];
     const scale = chord.scale;
-    const phraseDensity =
-      info.style === 'nocturne' || info.style === 'lullaby' ? 2
-      : info.style === 'jig' || info.style === 'polka' || info.style === 'sleighride' || info.style === 'hoedown' || info.style === 'speedway' ? 5
-      : 4;
 
-    for (let slot = 0; slot < phraseDensity; slot++) {
-      const beatPos =
-        info.beatsPerBar === 3
-          ? [0, 0.75, 1.5, 2.0, 2.5][slot]
-          : [0, 0.75, 1.5, 2.25, 3.0][slot];
-      const motifIdx = (local * 2 + slot) % this.motif.length;
-      const deg = (this.motif[motifIdx] + (section === 1 ? 1 : 0)) % scale.length;
-      const vel = (slot === 0 ? 0.13 : 0.095) * (section === 2 ? 0.85 : 1);
-      this.playCelesta(scale[deg], now + beatPos * beat, vel, isBright);
-    }
+    // Trigger melody notes on musical grid positions
+    const leadStep =
+      info.beatsPerBar === 3
+        ? stepInBar === 0 || stepInBar === 2 || stepInBar === 3 || stepInBar === 4 || stepInBar === 5
+        : stepInBar === 0 || stepInBar === 2 || stepInBar === 3 || stepInBar === 4 || stepInBar === 6;
 
-    // 5. Brushed sleigh bells ONLY on holiday songs!
-    if (info.isHoliday && (info.style === 'promenade' || info.style === 'sleighride' || info.style === 'march' || info.style === 'polka' || info.style === 'jig')) {
-      const bellBeats = info.beatsPerBar === 3 ? [1, 2] : [0.5, 1, 1.5, 2.5, 3, 3.5];
-      for (const b of bellBeats) {
-        this.playSoftSleighShake(now + b * beat, 0.048);
+    if (leadStep) {
+      const phraseSlot = (localBar * 3 + Math.floor(stepInBar / 1.5)) % phrase.length;
+      const deg = phrase[phraseSlot];
+      if (deg >= 0) {
+        const vel = stepInBar === 0 ? 0.115 : 0.084;
+        const noteHz = scale[deg % scale.length];
+        this.playCelesta(bus, noteHz, at, vel, isBright);
       }
     }
 
-    this.bar++;
+    // 5. Crisp brushed sleigh bells on upbeat holiday rhythms only
+    if (
+      info.isHoliday &&
+      (info.style === 'promenade' ||
+        info.style === 'sleighride' ||
+        info.style === 'march' ||
+        info.style === 'polka' ||
+        info.style === 'jig')
+    ) {
+      const hitBell =
+        info.beatsPerBar === 3 ? stepInBar === 2 || stepInBar === 4 : stepInBar % 2 === 1;
+      if (hitBell) {
+        this.playSoftSleighShake(bus, at, stepInBar === 1 || stepInBar === 5 ? 0.044 : 0.032);
+      }
+    }
+
+    // Subtle step length usage to avoid unused warnings in strict checks
+    void stepDur;
   }
 }
 

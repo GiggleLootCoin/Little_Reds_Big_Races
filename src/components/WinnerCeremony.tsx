@@ -24,25 +24,28 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center p-4 sm:items-center sm:p-6 safe-bottom">
-      <div className="animate-winner-pop pointer-events-auto w-full max-w-lg overflow-hidden rounded-2xl border-2 border-[#f5d27a]/75 bg-[#121620] text-[#fff8ed] shadow-[0_32px_90px_rgba(0,0,0,0.8)]">
+      <div className="animate-winner-pop pointer-events-auto w-full max-w-lg overflow-hidden rounded-2xl border-[1.5px] border-[#f5d27a]/80 bg-[#0e121b] text-[#fff8ed] shadow-[0_32px_96px_rgba(0,0,0,0.85)]">
         {/* Champion Banner */}
         <div
-          className="relative border-b border-[#f5d27a]/35 px-6 pt-6 pb-5 text-center sm:px-8"
+          className="relative border-b border-[#f5d27a]/30 px-6 pt-6 pb-5 text-center sm:px-8"
           style={{
-            background: `linear-gradient(135deg, ${winner.colorHex}e8 0%, #171b27 92%)`,
+            background: `linear-gradient(135deg, ${winner.colorHex}e8 0%, #151926 94%)`,
           }}
         >
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#ffe08a] bg-[#121620]/85 text-[#ffe08a] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
-            <Award className="h-8 w-8" />
-          </div>
-          <div className="font-crest mt-3 text-xs font-bold uppercase tracking-[0.24em] text-[#ffe08a]">
-            Race Winner
-          </div>
-          <h2 className="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold leading-tight text-white drop-shadow-[0_3px_12px_rgba(0,0,0,0.5)] break-words">
-            {winner.name}
-          </h2>
-          <div className="mt-2.5 text-sm text-white/90 font-mono-tabular">
-            Lane {winner.displayNumber} · {result.eventName} · {result.durationSec}s
+          <div className="pointer-events-none absolute inset-0 bg-black/28" />
+          <div className="relative z-10">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-[1.5px] border-[#ffe08a] bg-[#0c101a]/95 text-[#ffe08a] shadow-[0_12px_30px_rgba(0,0,0,0.58)]">
+              <Award className="h-8 w-8" />
+            </div>
+            <div className="font-eyebrow mt-3.5 text-[11px] text-[#ffe08a] text-hud-crisp">
+              Race Champion
+            </div>
+            <h2 className="mt-1 font-display text-gold-gradient text-3xl sm:text-4xl font-black tracking-[-0.025em] leading-tight break-words">
+              {winner.name}
+            </h2>
+            <div className="mt-2.5 text-sm font-semibold text-white/95 font-mono-tabular text-hud-crisp">
+              Lane {winner.displayNumber} · {result.eventName} · {result.durationSec}s
+            </div>
           </div>
         </div>
 

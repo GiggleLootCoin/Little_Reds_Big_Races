@@ -81,20 +81,20 @@ export const MusicModal: React.FC<MusicModalProps> = ({
       onClick={handleClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#f5d27a]/50 bg-[#121620] text-[#fbf7ee] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#f5d27a]/45 bg-[#0e131d] text-[#faf6ee] shadow-[0_32px_90px_rgba(0,0,0,0.88)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Spacious Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#241319] via-[#1a1c28] to-[#121620] px-6 py-5 sm:px-8 sm:py-6">
+        <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#231218] via-[#171b27] to-[#0e131d] px-6 py-5 sm:px-8 sm:py-6">
           <div className="min-w-0">
-            <div className="font-crest text-xs font-bold uppercase tracking-[0.2em] text-[#ffe08a]">
+            <div className="font-eyebrow text-[11px] text-[#ffe08a]">
               {CHRISTMAS_TRACKS.length} Original Orchestral Tracks
             </div>
-            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[#fffaf0]">
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-black tracking-[-0.02em] text-[#fffaf2]">
               Music &amp; Live Preview
             </h2>
             <p className="mt-1.5 text-sm text-slate-300">
-              Tap Preview on any song to hear it immediately—even if background music is currently off.
+              Tap Preview on any song to audition it immediately—even if background music is currently off.
             </p>
           </div>
           <button

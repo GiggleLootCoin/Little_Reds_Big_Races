@@ -19,6 +19,7 @@ export function getDefaultState(): PersistedState {
     randomSampleFromPool: true,
     avoidDuplicates: true,
     cameraMode: 'broadcast',
+    lightingMode: 'auto',
     audio: {
       muted: false,
       sfxMuted: false,
@@ -62,6 +63,10 @@ export function loadPersistedState(): PersistedState {
         ? parsed.avoidDuplicates
         : fallback.avoidDuplicates,
       cameraMode: parsed.cameraMode || fallback.cameraMode,
+      lightingMode:
+        parsed.lightingMode === 'day' || parsed.lightingMode === 'night' || parsed.lightingMode === 'auto'
+          ? parsed.lightingMode
+          : fallback.lightingMode,
       audio: {
         muted: Boolean(parsed.audio?.muted),
         sfxMuted: typeof parsed.audio?.sfxMuted === 'boolean'

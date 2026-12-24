@@ -1,8 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Fraunces", Georgia, serif;
-  --font-crest: "Cinzel", Georgia, serif;
+  --font-display: "Outfit", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
@@ -12,16 +11,18 @@
   body,
   #root {
     width: 100%;
-    height: 100%;
+    min-height: 100dvh;
+    height: auto;
     margin: 0;
     padding: 0;
     overflow-x: hidden;
-    overflow-y: auto;
-    background-color: #0b0f18;
-    color: #fbf7ee;
+    overflow-y: visible;
+    background-color: #090c14;
+    color: #faf6ee;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
     overscroll-behavior: none;
     touch-action: manipulation;
   }
@@ -38,10 +39,35 @@
 
 .font-display {
   font-family: var(--font-display);
+  letter-spacing: -0.025em;
 }
 
-.font-crest {
-  font-family: var(--font-crest);
+.font-eyebrow {
+  font-family: var(--font-display);
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+.text-hero-title {
+  text-shadow:
+    0 2px 0 rgba(7, 10, 18, 0.98),
+    0 4px 12px rgba(0, 0, 0, 0.94),
+    0 12px 30px rgba(0, 0, 0, 0.82);
+}
+
+.text-gold-gradient {
+  background: linear-gradient(180deg, #fffdf8 0%, #ffe89e 46%, #f4b73f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 2px rgba(6, 9, 16, 0.96)) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.78));
+}
+
+.text-hud-crisp {
+  text-shadow:
+    0 1px 2px rgba(4, 7, 14, 0.98),
+    0 3px 12px rgba(0, 0, 0, 0.94);
 }
 
 .font-mono-tabular {
@@ -67,55 +93,55 @@
   -webkit-overflow-scrolling: touch;
 }
 
-
 .scroll-clean::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 .scroll-clean::-webkit-scrollbar-track {
-  background: rgba(8, 11, 18, 0.45);
-  border-radius: 9999px;
+  background: rgba(8, 11, 18, 0.55);
+  border-radius: 6px;
 }
 
 .scroll-clean::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(255, 224, 138, 0.55), rgba(184, 32, 44, 0.55));
-  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 224, 138, 0.5), rgba(214, 40, 57, 0.55));
+  border-radius: 6px;
 }
 
-/* Professional championship button system */
+/* Championship editorial button system */
 .btn-championship {
   position: relative;
   overflow: visible;
   isolation: isolate;
-  background: linear-gradient(180deg, #df2d3b 0%, #b31926 52%, #86101b 100%);
+  background: linear-gradient(180deg, #e02b3c 0%, #b51827 56%, #880f1c 100%);
   border: 1.5px solid #ffd97a;
   color: #fffaf0;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 210, 0.42),
+    inset 0 1px 0 rgba(255, 245, 220, 0.42),
     inset 0 -2px 0 rgba(70, 5, 12, 0.55),
-    0 10px 28px rgba(158, 22, 34, 0.5),
+    0 12px 30px rgba(176, 20, 36, 0.48),
     0 2px 6px rgba(0, 0, 0, 0.45);
-  transition: transform 0.14s ease, box-shadow 0.18s ease, filter 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, filter 0.18s ease, border-color 0.18s ease;
 }
 
 .btn-championship::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, transparent 48%);
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, transparent 46%);
   pointer-events: none;
 }
 
 .btn-championship:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.07);
   border-color: #fff0b8;
   box-shadow:
-    inset 0 1px 0 rgba(255, 245, 220, 0.55),
+    inset 0 1px 0 rgba(255, 248, 228, 0.55),
     inset 0 -2px 0 rgba(70, 5, 12, 0.55),
-    0 12px 32px rgba(196, 30, 44, 0.6),
-    0 0 16px rgba(255, 214, 110, 0.28);
+    0 14px 34px rgba(196, 30, 44, 0.58),
+    0 0 18px rgba(255, 214, 110, 0.24);
 }
 
 .btn-championship:active {
@@ -126,24 +152,24 @@
   position: relative;
   overflow: visible;
   isolation: isolate;
-  background: linear-gradient(180deg, #ffea9e 0%, #f0bd42 52%, #c98f1e 100%);
+  background: linear-gradient(180deg, #ffea9e 0%, #f0be46 54%, #c98f1e 100%);
   border: 1.5px solid #fff6d1;
-  color: #1a1510;
+  color: #16120d;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    inset 0 -2px 0 rgba(120, 76, 12, 0.45),
-    0 8px 24px rgba(212, 152, 32, 0.38),
-    0 2px 6px rgba(0, 0, 0, 0.38);
-  transition: transform 0.14s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    inset 0 -2px 0 rgba(120, 76, 12, 0.42),
+    0 8px 24px rgba(212, 152, 32, 0.34),
+    0 2px 6px rgba(0, 0, 0, 0.36);
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, filter 0.18s ease;
 }
 
 .btn-gold:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.05);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -2px 0 rgba(120, 76, 12, 0.45),
-    0 10px 28px rgba(235, 178, 52, 0.52);
+    inset 0 -2px 0 rgba(120, 76, 12, 0.42),
+    0 10px 28px rgba(235, 178, 52, 0.48);
 }
 
 .btn-gold:active {
@@ -153,17 +179,17 @@
 .btn-obsidian {
   position: relative;
   isolation: isolate;
-  background: linear-gradient(180deg, #252d3f 0%, #161b26 100%);
+  background: linear-gradient(180deg, #1b2232 0%, #101520 100%);
   border: 1px solid rgba(255, 224, 138, 0.28);
-  color: #f8f4ea;
+  color: #faf6ee;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 4px 14px rgba(0, 0, 0, 0.4);
-  transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 6px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.18s ease, background 0.18s ease;
 }
 
 .btn-obsidian:hover {
-  background: linear-gradient(180deg, #2e384f 0%, #1c2331 100%);
+  background: linear-gradient(180deg, #242d42 0%, #161c2b 100%);
   border-color: rgba(255, 224, 138, 0.65);
 }
 
@@ -171,7 +197,6 @@
   transform: translateY(1px) scale(0.985);
 }
 
-/* Clear, generous interaction feedback; focus rings sit outside the artwork. */
 .btn-championship:focus-visible,
 .btn-gold:focus-visible,
 .btn-obsidian:focus-visible,
@@ -193,40 +218,29 @@ a:focus-visible {
   touch-action: manipulation;
 }
 
-.btn-championship::before {
-  border-radius: inherit;
-}
-
-/* Ornate event card frame */
+/* Editorial card hover */
 .event-card-frame {
   position: relative;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
     inset 0 0 0 1px rgba(255, 232, 168, 0.12),
     0 12px 28px rgba(0, 0, 0, 0.45);
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease, border-color 0.2s ease;
 }
 
 .event-card-frame:hover {
   transform: translateY(-3px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
     inset 0 0 0 1px rgba(255, 224, 138, 0.38),
     0 18px 36px rgba(0, 0, 0, 0.58),
-    0 0 22px rgba(255, 214, 110, 0.16);
-}
-
-.event-card-active {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 225, 0.48),
-    0 0 0 2px #ffe08a,
-    0 16px 38px rgba(245, 200, 92, 0.34);
+    0 0 22px rgba(255, 214, 110, 0.14);
 }
 
 @keyframes winnerPop {
   0% {
     opacity: 0;
-    transform: translateY(18px) scale(0.94);
+    transform: translateY(18px) scale(0.95);
   }
   100% {
     opacity: 1;
@@ -241,7 +255,7 @@ a:focus-visible {
 @keyframes countdownBeat {
   0% {
     opacity: 0;
-    transform: scale(1.38);
+    transform: scale(1.36);
   }
   25% {
     opacity: 1;
@@ -267,47 +281,52 @@ a:focus-visible {
     opacity: 0;
   }
   15% {
-    opacity: 0.78;
+    opacity: 0.72;
   }
   85% {
-    opacity: 0.65;
+    opacity: 0.6;
   }
   100% {
-    transform: translate3d(-34px, 108vh, 0) rotate(160deg);
+    transform: translate3d(-28px, 108vh, 0);
     opacity: 0;
   }
 }
 
 .snow-flake {
   animation: snowFall linear infinite;
-  background: radial-gradient(circle at 32% 28%, #ffffff 0 18%, #eaf6ff 42%, #b9d5e9 76%, rgba(170,205,230,.35) 100%);
-  box-shadow: 0 0 3px rgba(255,255,255,.95), 0 0 9px rgba(205,235,255,.68), 0 1px 2px rgba(20,35,55,.32);
+  background: radial-gradient(circle at 35% 30%, #ffffff 0 25%, #e5f3ff 65%, rgba(195, 225, 250, 0.25) 100%);
   will-change: transform, opacity;
-  transform-origin: center;
 }
 
 @keyframes shimmerSweep {
   0% {
-    transform: translateX(-100%);
+    transform: translateX(-120%);
   }
   100% {
-    transform: translateX(220%);
+    transform: translateX(260%);
   }
 }
 
-.loading-shimmer::after {
+.loading-gold-rail {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, #b51f2b 0%, #e4842c 48%, #ffd97a 100%);
+  box-shadow: 0 0 18px rgba(255, 217, 122, 0.45);
+}
+
+.loading-gold-rail::after {
   content: "";
   position: absolute;
   inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  animation: shimmerSweep 1.6s ease-in-out infinite;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: shimmerSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes heroEntrance {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.98);
+    transform: translateY(14px) scale(0.985);
   }
   100% {
     opacity: 1;
@@ -324,108 +343,27 @@ a:focus-visible {
     transform: scale(1);
   }
   100% {
-    transform: scale(1.08);
+    transform: scale(1.07);
   }
 }
 
 .ken-burns {
-  animation: kenBurns 8.5s ease-out forwards;
+  animation: kenBurns 7.5s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-winner-pop,
   .animate-countdown-beat,
   .snow-flake,
-  .loading-shimmer::after,
+  .loading-gold-rail::after,
   .hero-entrance,
   .ken-burns {
     animation: none;
   }
 }
 
-/* Responsive safe-area layout: prevent controls and hero content clipping on all screens. */
-#root { min-height: 100dvh; height: auto; }
 @media (max-width: 640px) {
   .safe-top { padding-top: max(0.5rem, env(safe-area-inset-top)); }
   .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
   button, a { max-width: 100%; }
-}
-
-
-/* High-contrast animated candy-cane loading bar */
-@keyframes candyStripeTravel {
-  from { background-position: 0 0; }
-  to { background-position: 42px 0; }
-}
-.loading-candy-stripes {
-  min-width: 0;
-  background-color: #b51f2b;
-  background-image: repeating-linear-gradient(
-    135deg,
-    #fff9e9 0 10px,
-    #fff9e9 10px 15px,
-    #c51f30 15px 25px,
-    #c51f30 25px 30px
-  );
-  background-size: 42px 42px;
-  animation: candyStripeTravel 0.65s linear infinite;
-  box-shadow: inset 0 1px 2px rgba(255,255,255,.45), 0 0 12px rgba(255,220,130,.22);
-}
-.loading-candy-stripes::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,.22), transparent 55%, rgba(0,0,0,.12));
-}
-
-/* Keep app content scrollable instead of cropping tall screens or small landscape viewports. */
-#root { width: 100%; min-height: 100dvh; height: auto; overflow-x: hidden; overflow-y: visible; }
-@media (max-height: 520px) {
-  .loading-candy-stripes { animation-duration: 0.8s; }
-}
-
-
-/* Premium finish pass: crisp artwork, controlled highlights, and tactile surfaces. */
-:root {
-  color-scheme: dark;
-  --race-ink: #090d16;
-  --race-panel: #141b29;
-  --race-gold: #f4d17a;
-  --race-ivory: #fff9ec;
-}
-img {
-  image-rendering: auto;
-  -webkit-user-drag: none;
-}
-.event-card-frame,
-.event-card-frame img {
-  backface-visibility: hidden;
-}
-.event-card-frame img {
-  display: block;
-  transform: translateZ(0);
-  filter: saturate(1.08) contrast(1.035);
-}
-.event-card-frame:focus-visible {
-  outline: 3px solid #fff0ad;
-  outline-offset: 4px;
-}
-.btn-championship,
-.btn-gold,
-.btn-obsidian {
-  border-radius: 12px;
-  letter-spacing: .015em;
-}
-button:disabled {
-  cursor: not-allowed;
-  filter: saturate(.65);
-}
-::selection {
-  color: #17110a;
-  background: #f4d17a;
-}
-@media (max-width: 640px) {
-  .event-card-frame img {
-    object-position: center 44%;
-  }
 }

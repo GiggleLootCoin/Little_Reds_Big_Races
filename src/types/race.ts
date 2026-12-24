@@ -11,14 +11,14 @@ export type RaceThemeId =
   | 'candy'
   | 'reindeer'
   | 'penguin'
+  | 'polarbear'
   | 'tree'
   | 'cake'
   | 'train'
   | 'market'
   | 'unicorn'
   | 'duck'
-  | 'car'
-  | 'nutcracker';
+  | 'car';
 
 export type RacePhase =
   | 'title'
@@ -60,7 +60,7 @@ export interface RaceEventDef {
   cardGradient: string;
   isFeatured?: boolean;
   startCallout: string;
-  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin' | 'ice' | 'santa' | 'caroler' | 'market' | 'gift' | 'candy' | 'workshop' | 'reindeer' | 'forest' | 'steam' | 'cupcake' | 'unicorn' | 'nutcracker';
+  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin' | 'polarbear' | 'ice' | 'santa' | 'caroler' | 'market' | 'gift' | 'candy' | 'workshop' | 'reindeer' | 'forest' | 'steam' | 'cupcake' | 'unicorn';
 }
 
 export interface SavedNameList {
@@ -112,6 +112,8 @@ export interface AudioSettings {
   selectedTrackId?: string;
 }
 
+export type LightingMode = 'auto' | 'day' | 'night';
+
 export interface PersistedState {
   activeNames: string[];
   savedLists: SavedNameList[];
@@ -121,6 +123,7 @@ export interface PersistedState {
   randomSampleFromPool: boolean;
   avoidDuplicates: boolean;
   cameraMode: CameraMode;
+  lightingMode: LightingMode;
   audio: AudioSettings;
   history: RaceHistoryItem[];
 }
