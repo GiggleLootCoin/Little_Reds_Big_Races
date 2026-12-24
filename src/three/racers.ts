@@ -3147,59 +3147,74 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
   skull.position.set(0, 0.24, 0);
   head.add(skull);
 
-  // Carved hinged jaw & painted white tooth grille facing +X
-  const teethBlock = new THREE.Mesh(makeRoundedBoxGeo(0.11, 0.11, 0.24, 0.025, 3), beardMat);
-  teethBlock.position.set(0.24, 0.08, 0);
-  const teethGroove = new THREE.Mesh(makeRoundedBoxGeo(0.115, 0.02, 0.22, 0.008, 2), blackBootMat);
-  teethGroove.position.set(0.245, 0.08, 0);
-  const chinBeard = new THREE.Mesh(new THREE.ConeGeometry(0.145, 0.28, 12), beardMat);
+  // Carved hinged jaw & painted white tooth grille facing +X (protruding cleanly past carved wooden cheeks)
+  const jawPlate = new THREE.Mesh(makeRoundedBoxGeo(0.14, 0.19, 0.26, 0.04, 3), skinMat);
+  jawPlate.position.set(0.245, 0.06, 0);
+  const teethBlock = new THREE.Mesh(makeRoundedBoxGeo(0.11, 0.09, 0.21, 0.02, 3), beardMat);
+  teethBlock.position.set(0.278, 0.095, 0);
+  const teethGroove = new THREE.Mesh(makeRoundedBoxGeo(0.116, 0.018, 0.19, 0.006, 2), blackBootMat);
+  teethGroove.position.set(0.282, 0.095, 0);
+  const chinBeard = new THREE.Mesh(new THREE.ConeGeometry(0.135, 0.27, 14), beardMat);
   chinBeard.rotation.x = Math.PI;
-  chinBeard.scale.set(0.65, 1.0, 1.1);
-  chinBeard.position.set(0.22, -0.05, 0);
-  head.add(teethBlock, teethGroove, chinBeard);
+  chinBeard.scale.set(0.7, 1.0, 1.08);
+  chinBeard.position.set(0.25, -0.06, 0);
+  head.add(jawPlate, teethBlock, teethGroove, chinBeard);
 
   // Sculpted wooden nose pointing +X
   const nose = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.09, 6, 10), skinMat);
   nose.rotation.z = -1.25;
-  nose.position.set(0.305, 0.21, 0);
+  nose.position.set(0.315, 0.21, 0);
   head.add(nose);
 
-  // Waxed handlebar mustache curls (+X front flaring smoothly along +-Z)
+  // Waxed handlebar mustache curls, rosy wooden cheeks & sculpted fluffy white sideburn puffs
   for (const side of [-1, 1]) {
     const stacheCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.28, 0.15, 0),
-      new THREE.Vector3(0.29, 0.145, side * 0.11),
-      new THREE.Vector3(0.25, 0.175, side * 0.21),
-      new THREE.Vector3(0.21, 0.22, side * 0.24),
+      new THREE.Vector3(0.285, 0.155, 0),
+      new THREE.Vector3(0.298, 0.148, side * 0.11),
+      new THREE.Vector3(0.255, 0.18, side * 0.21),
+      new THREE.Vector3(0.21, 0.23, side * 0.24),
     ]);
     const stache = new THREE.Mesh(new THREE.TubeGeometry(stacheCurve, 12, 0.036, 8, false), beardMat);
     head.add(stache);
 
+    // Classic Nutcracker white wig hair puffs framing the temples & jawline
+    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 10), beardMat);
+    hairTop.scale.set(1.15, 1.25, 0.85);
+    hairTop.position.set(-0.04, 0.3, side * 0.295);
+    const hairCurl = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 10), beardMat);
+    hairCurl.scale.set(1.05, 1.35, 0.88);
+    hairCurl.position.set(-0.05, 0.12, side * 0.31);
+    head.add(hairTop, hairCurl);
+
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), blackBootMat);
-    eye.position.set(0.255, 0.29, side * 0.115);
+    eye.position.set(0.262, 0.292, side * 0.115);
     const glint = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), beardMat);
-    glint.position.set(0.292, 0.305, side * 0.11);
+    glint.position.set(0.298, 0.307, side * 0.11);
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), makeMat('#eb6b7b', 0.52, 0));
     cheek.scale.set(0.42, 0.72, 1.0);
-    cheek.position.set(0.23, 0.19, side * 0.195);
+    cheek.position.set(0.235, 0.19, side * 0.195);
     const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.08, 6, 8), beardMat);
     brow.rotation.x = Math.PI / 2 + side * -0.22;
-    brow.position.set(0.25, 0.355, side * 0.115);
+    brow.position.set(0.255, 0.358, side * 0.115);
     head.add(eye, glint, cheek, brow);
   }
+  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), beardMat);
+  backHair.scale.set(0.75, 1.12, 1.08);
+  backHair.position.set(-0.16, 0.2, 0);
+  head.add(backHair);
 
-  // Ornate Royal Shako Crown with forward-facing (+X) visor peak, gold braid & plume!
-  const shakoBand = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.29, 0.11, 24), goldMat);
+  // Ornate Royal Shako Crown with forward (+X) visor, braided gold swag cord, jeweled crest & sculpted feather plume!
+  const shakoBand = new THREE.Mesh(new THREE.CylinderGeometry(0.318, 0.292, 0.11, 24), goldMat);
   shakoBand.position.set(0, 0.48, 0);
   const shakoCrown = new THREE.Mesh(
     new THREE.LatheGeometry(
       [
         new THREE.Vector2(0.0, 0.52),
-        new THREE.Vector2(0.29, 0.52),
-        new THREE.Vector2(0.265, 0.78),
-        new THREE.Vector2(0.315, 1.02),
-        new THREE.Vector2(0.30, 1.04),
-        new THREE.Vector2(0.0, 1.04),
+        new THREE.Vector2(0.292, 0.52),
+        new THREE.Vector2(0.268, 0.78),
+        new THREE.Vector2(0.318, 1.03),
+        new THREE.Vector2(0.295, 1.06),
+        new THREE.Vector2(0.0, 1.06),
       ],
       26
     ),
@@ -3210,20 +3225,35 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
     new THREE.CylinderGeometry(0.335, 0.34, 0.038, 18, 1, false, Math.PI * 0.16, Math.PI * 0.68),
     blackBootMat
   );
-  visor.position.set(0.09, 0.44, 0);
+  visor.position.set(0.095, 0.44, 0);
   visor.rotation.z = -0.18;
+  // Draped gold chin/crown cord swag across the front face of the shako
+  const cordCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.05, 0.88, -0.28),
+    new THREE.Vector3(0.27, 0.64, -0.16),
+    new THREE.Vector3(0.305, 0.56, 0),
+    new THREE.Vector3(0.27, 0.64, 0.16),
+    new THREE.Vector3(0.05, 0.88, 0.28),
+  ]);
+  const goldCord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 18, 0.018, 8, false), goldMat);
   const frontCrest = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.04, 18), goldMat);
   frontCrest.rotation.z = Math.PI / 2;
-  frontCrest.position.set(0.28, 0.78, 0);
+  frontCrest.position.set(0.282, 0.8, 0);
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 1), accentMat);
-  gem.position.set(0.305, 0.78, 0);
-  const topTrim = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.03, 10, 24), goldMat);
+  gem.position.set(0.308, 0.8, 0);
+  const topTrim = new THREE.Mesh(new THREE.TorusGeometry(0.308, 0.03, 10, 24), goldMat);
   topTrim.rotation.x = Math.PI / 2;
-  topTrim.position.set(0, 1.02, 0);
-  const plume = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.18, 8, 12), plumeMat);
-  plume.position.set(0.05, 1.17, 0);
-  plume.rotation.z = -0.14;
-  head.add(shakoBand, shakoCrown, visor, frontCrest, gem, topTrim, plume);
+  topTrim.position.set(0, 1.03, 0);
+  // Layered sculpted ostrich plume rising from a golden cockade socket
+  const plumeSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.09, 12), goldMat);
+  plumeSocket.position.set(0.08, 1.07, 0);
+  const plumeMain = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.22, 8, 14), plumeMat);
+  plumeMain.position.set(0.05, 1.24, 0);
+  plumeMain.rotation.z = 0.18;
+  const plumeTip = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.18, 12), plumeMat);
+  plumeTip.position.set(-0.02, 1.38, 0);
+  plumeTip.rotation.z = 0.42;
+  head.add(shakoBand, shakoCrown, visor, goldCord, frontCrest, gem, topTrim, plumeSocket, plumeMain, plumeTip);
 
   // Articulated Shoulders + Elbows aligned along Z (left = -Z, right = +Z), bending around Z cleanly!
   const buildSoldierArm = (side: -1 | 1) => {
@@ -3246,13 +3276,21 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
     elbow.add(forearm, cuff, glove);
 
     if (side === 1) {
-      // Ornate gold drum-major baton held angled forward (+X) from right hand
-      const baton = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.72, 12), goldMat);
-      baton.rotation.z = -Math.PI * 0.36;
-      baton.position.set(0.24, -0.36, 0.06);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), goldMat);
-      knob.position.set(0.54, -0.5, 0.06);
-      elbow.add(baton, knob);
+      // Ornate gold drum-major baton parented inside its own aligned grip group in the right glove
+      const batonGroup = new THREE.Group();
+      batonGroup.position.set(0.03, -0.34, 0.04);
+      batonGroup.rotation.z = -Math.PI * 0.34;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.02, 0.78, 12), goldMat);
+      shaft.position.set(0, 0.16, 0);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 10), goldMat);
+      knob.position.set(0, 0.56, 0);
+      const ferrule = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), goldDarkMat);
+      ferrule.position.set(0, -0.24, 0);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.012, 8, 14), accentMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0, 0.44, 0);
+      batonGroup.add(shaft, knob, ferrule, ring);
+      elbow.add(batonGroup);
     }
 
     shoulder.add(elbow);
@@ -3500,48 +3538,48 @@ export function animateRacerRig(
 
   if (theme === 'nutcracker') {
     // True +X forward parade march: hips & shoulders swing cleanly in the X-Y sagittal plane around Z.
-    // Zero sideways (.x/.y) hip splay; alternating high knees with natural negative knee flex.
-    const march = phase * 1.08;
+    // Zero sideways (.x/.y) hip splay; alternating high knees with natural backward knee flex.
+    const march = phase * 1.12;
     const stepL = Math.sin(march);
     const stepR = Math.sin(march + Math.PI);
-    const doubleSupportBounce = Math.abs(Math.cos(march));
+    const strideLift = Math.max(0, Math.abs(stepL));
 
-    rig.body.position.y = 0.025 + doubleSupportBounce * 0.052 * amp;
+    rig.body.position.y = 0.015 + strideLift * 0.06 * amp;
     rig.body.rotation.x = 0;
-    rig.body.rotation.y = Math.sin(march) * 0.024;
-    rig.body.rotation.z = -0.045 * amp + Math.sin(march * 2) * 0.015;
+    rig.body.rotation.y = Math.sin(march) * 0.026;
+    rig.body.rotation.z = -0.06 * amp + Math.sin(march * 2) * 0.016;
     rig.body.scale.set(bs, bs, bs);
 
     if (rig.leftLeg) {
-      rig.leftLeg.rotation.set(0, 0, (stepL > 0 ? stepL * 0.86 : stepL * 0.56) * amp);
+      rig.leftLeg.rotation.set(0, 0, (stepL > 0 ? stepL * 0.9 : stepL * 0.54) * amp);
     }
     if (rig.rightLeg) {
-      rig.rightLeg.rotation.set(0, 0, (stepR > 0 ? stepR * 0.86 : stepR * 0.56) * amp);
+      rig.rightLeg.rotation.set(0, 0, (stepR > 0 ? stepR * 0.9 : stepR * 0.54) * amp);
     }
     if (rig.leftKnee) {
-      const flexL = stepL > 0 ? stepL * 0.94 : -stepL * 0.24;
+      const flexL = stepL > 0 ? stepL * 0.96 : -stepL * 0.28;
       rig.leftKnee.rotation.set(0, 0, -flexL * amp);
     }
     if (rig.rightKnee) {
-      const flexR = stepR > 0 ? stepR * 0.94 : -stepR * 0.24;
+      const flexR = stepR > 0 ? stepR * 0.96 : -stepR * 0.28;
       rig.rightKnee.rotation.set(0, 0, -flexR * amp);
     }
     if (rig.leftArm) {
-      rig.leftArm.rotation.set(0, 0, -stepL * 0.68 * amp);
+      rig.leftArm.rotation.set(0, 0, -stepL * 0.72 * amp);
     }
     if (rig.rightArm) {
-      rig.rightArm.rotation.set(0, 0, -stepR * 0.68 * amp);
+      rig.rightArm.rotation.set(0, 0, -stepR * 0.72 * amp);
     }
     if (rig.leftElbow) {
-      rig.leftElbow.rotation.set(0, 0, 0.34 + Math.max(0, -stepL) * 0.44 * amp);
+      rig.leftElbow.rotation.set(0, 0, 0.36 + Math.max(0, -stepL) * 0.48 * amp);
     }
     if (rig.rightElbow) {
-      rig.rightElbow.rotation.set(0, 0, 0.42 + Math.max(0, -stepR) * 0.44 * amp);
+      rig.rightElbow.rotation.set(0, 0, 0.45 + Math.max(0, -stepR) * 0.46 * amp);
     }
     if (rig.head) {
       rig.head.rotation.x = 0;
-      rig.head.rotation.y = -Math.sin(march) * 0.02;
-      rig.head.rotation.z = 0.03 * amp;
+      rig.head.rotation.y = -Math.sin(march) * 0.022;
+      rig.head.rotation.z = 0.04 * amp;
     }
   } else if (theme === 'snowman' || theme === 'santa' || theme === 'turkey') {
     const waddle = Math.sin(phase * 1.15);

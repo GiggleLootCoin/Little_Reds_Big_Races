@@ -1156,39 +1156,39 @@ export function createTrackTexture(
     }
   } else if (theme === 'nutcracker') {
     // Royal Nutcracker Palace Grand Promenade: cream veined marble edges flanking crimson velvet & gold brocade carpet
-    ctx.fillStyle = '#ede3d1';
+    ctx.fillStyle = '#efe7d8';
     ctx.fillRect(0, 0, w, h);
 
-    // Parquet & marble edge inlays
+    // Parquet & veined marble edge inlays
     const tile = 32;
     for (let x = 0; x < w; x += tile) {
       for (const yEdge of [0, h - 32]) {
         const alt = (x / tile) % 2 === 0;
-        ctx.fillStyle = alt ? '#f5eee1' : '#dec9a6';
+        ctx.fillStyle = alt ? '#f8f2e7' : '#e1cfa9';
         ctx.fillRect(x + 1, yEdge + 1, tile - 2, 30);
-        ctx.strokeStyle = '#b98b34';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(185, 139, 52, 0.72)';
+        ctx.lineWidth = 1.4;
         ctx.strokeRect(x + 1, yEdge + 1, tile - 2, 30);
       }
     }
 
-    // Deep royal velvet runner down center
+    // Deep royal crimson velvet runner down center
     const velvetGrad = ctx.createLinearGradient(0, 26, 0, h - 26);
-    velvetGrad.addColorStop(0, '#5a0c1b');
-    velvetGrad.addColorStop(0.18, '#8d142a');
-    velvetGrad.addColorStop(0.5, '#a81b34');
-    velvetGrad.addColorStop(0.82, '#8d142a');
-    velvetGrad.addColorStop(1, '#5a0c1b');
+    velvetGrad.addColorStop(0, '#5a0919');
+    velvetGrad.addColorStop(0.16, '#93122a');
+    velvetGrad.addColorStop(0.5, '#ba1d39');
+    velvetGrad.addColorStop(0.84, '#93122a');
+    velvetGrad.addColorStop(1, '#5a0919');
     ctx.fillStyle = velvetGrad;
     ctx.fillRect(0, 26, w, h - 52);
 
-    // Woven velvet pile & gold filigree embroidery diamonds
-    for (let i = 0; i < 1600; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 224, 150, 0.06)' : 'rgba(25, 2, 8, 0.14)';
+    // Woven velvet pile & gold damask brocade medallions
+    for (let i = 0; i < 1800; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 224, 150, 0.065)' : 'rgba(22, 2, 8, 0.14)';
       ctx.fillRect(seeded(i * 3) * w, 28 + seeded(i * 7) * (h - 56), 3, 3);
     }
-    ctx.strokeStyle = 'rgba(244, 195, 79, 0.36)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(246, 204, 92, 0.34)';
+    ctx.lineWidth = 2.2;
     for (let x = 48; x < w; x += 96) {
       for (let i = 0; i < lines; i++) {
         const cy = (i + 0.5) * laneStep;
@@ -1204,14 +1204,14 @@ export function createTrackTexture(
     }
 
     // Heavy braided gold trim & brass stud borders
-    ctx.fillStyle = '#e7b848';
+    ctx.fillStyle = '#efc356';
     ctx.fillRect(0, 22, w, 7);
     ctx.fillRect(0, h - 29, w, 7);
-    ctx.fillStyle = '#8b1428';
+    ctx.fillStyle = '#7e0f22';
     for (let x = 16; x < w; x += 32) {
       ctx.beginPath();
-      ctx.arc(x, 25.5, 2.5, 0, Math.PI * 2);
-      ctx.arc(x, h - 25.5, 2.5, 0, Math.PI * 2);
+      ctx.arc(x, 25.5, 2.4, 0, Math.PI * 2);
+      ctx.arc(x, h - 25.5, 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
   } else {
@@ -1244,6 +1244,7 @@ export function createTrackTexture(
     ctx.setLineDash(theme === 'duck' ? [28, 22] : [36, 26]);
     ctx.strokeStyle =
       theme === 'snowman' || theme === 'sleigh' || theme === 'reindeer' ? 'rgba(34, 78, 126, 0.36)'
+      : theme === 'nutcracker' ? 'rgba(247, 209, 106, 0.56)'
       : theme === 'gingerbread' || theme === 'elf' || theme === 'santa' || theme === 'gifts' || theme === 'market' ? 'rgba(255, 240, 200, 0.72)'
       : theme === 'candy' || theme === 'cake' ? 'rgba(182, 42, 66, 0.46)'
       : theme === 'unicorn' ? 'rgba(145, 78, 165, 0.45)'
@@ -1718,7 +1719,7 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
   ctx.scale(2, 2);
 
   const palette: Record<RaceThemeId, [string, string, string]> = {
-    nutcracker: ['#a62b45', '#5b1d32', '#f2cb72'],
+    nutcracker: ['#cfdced', '#889ec2', '#f7faff'],
     polarbear: ['#d4f0ff', '#7ac7f0', '#ffffff'],
     penguin: ['#b8ecff', '#62c4f5', '#ffffff'],
     snowman: ['#d8f1ff', '#9bd2f8', '#ffffff'],
@@ -1744,6 +1745,20 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
   const [base, dark, light] = palette[theme];
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, 512, 512);
+
+  if (theme === 'nutcracker') {
+    // Palace marble flagstone pavers with soft snow-frosted seams so crimson carpet contrasts vividly
+    ctx.strokeStyle = 'rgba(130, 148, 178, 0.36)';
+    ctx.lineWidth = 3;
+    for (let y = 0; y < 512; y += 64) {
+      const off = ((y / 64) % 2) * 32;
+      for (let x = -32; x < 512; x += 64) {
+        ctx.fillStyle = ((x / 64 + y / 64) % 2 === 0) ? 'rgba(255,255,255,0.18)' : 'rgba(162,182,212,0.16)';
+        ctx.fillRect(x + off + 2, y + 2, 60, 60);
+        ctx.strokeRect(x + off + 1.5, y + 1.5, 61, 61);
+      }
+    }
+  }
 
   for (let i = 0; i < 620; i++) {
     const cx = seeded(i * 3) * 512;

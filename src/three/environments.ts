@@ -867,6 +867,8 @@ function addTrackCurbs(
     curbMat = new THREE.MeshStandardMaterial({ color: '#f3d296', roughness: 0.26, metalness: 0.48 });
   } else if (theme === 'santa' || theme === 'gifts' || theme === 'sleigh') {
     curbMat = new THREE.MeshStandardMaterial({ color: '#e6be58', roughness: 0.24, metalness: 0.72 });
+  } else if (theme === 'nutcracker') {
+    curbMat = new THREE.MeshPhysicalMaterial({ color: '#f2e6cf', roughness: 0.22, metalness: 0.16, clearcoat: 0.72 });
   } else if (theme === 'donkey') {
     curbMat = new THREE.MeshStandardMaterial({ color: '#70492b', roughness: 0.88 });
   } else {
@@ -970,9 +972,9 @@ function addTracksideFences(
     disposables.push(tex);
     postMat = new THREE.MeshStandardMaterial({ color: '#fff8ee', roughness: 0.35 });
     railMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.08 });
-  } else if (theme === 'santa' || theme === 'gifts' || theme === 'sleigh' || theme === 'unicorn') {
-    postMat = new THREE.MeshStandardMaterial({ color: '#f0c85c', roughness: 0.22, metalness: 0.88, envMapIntensity: 1.4 });
-    railMat = new THREE.MeshStandardMaterial({ color: theme === 'unicorn' ? '#e882b8' : '#b81d2c', roughness: 0.52, metalness: 0.15 });
+  } else if (theme === 'santa' || theme === 'gifts' || theme === 'sleigh' || theme === 'unicorn' || theme === 'nutcracker') {
+    postMat = new THREE.MeshStandardMaterial({ color: '#f2c85b', roughness: 0.2, metalness: 0.9, envMapIntensity: 1.5 });
+    railMat = new THREE.MeshStandardMaterial({ color: theme === 'unicorn' ? '#e882b8' : '#a8142b', roughness: 0.62, metalness: 0.1 });
   } else if (theme === 'penguin' || theme === 'reindeer' || theme === 'polarbear') {
     postMat = new THREE.MeshStandardMaterial({ color: '#a8e2ff', roughness: 0.22, metalness: 0.38 });
     railMat = new THREE.MeshStandardMaterial({ color: theme === 'polarbear' ? '#00b4d8' : '#2b78b8', roughness: 0.28, metalness: 0.45 });
@@ -1605,13 +1607,13 @@ function buildGantry(
     const pillarColor =
       event.id === 'donkey' ? '#c88d5c'
       : event.id === 'duck' ? '#6d4c33'
-      : event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' ? '#f0ca69'
+      : event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' || event.id === 'nutcracker' ? '#f0ca69'
       : event.id === 'car' || event.id === 'train' ? '#242934'
       : '#523426';
     pillarMat = new THREE.MeshStandardMaterial({
       color: pillarColor,
-      roughness: event.id === 'unicorn' || event.id === 'car' || event.id === 'sleigh' ? 0.2 : 0.62,
-      metalness: event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' ? 0.88 : event.id === 'car' ? 0.72 : 0.14,
+      roughness: event.id === 'unicorn' || event.id === 'car' || event.id === 'sleigh' || event.id === 'nutcracker' ? 0.2 : 0.62,
+      metalness: event.id === 'unicorn' || event.id === 'sleigh' || event.id === 'santa' || event.id === 'nutcracker' ? 0.88 : event.id === 'car' ? 0.72 : 0.14,
       envMapIntensity: 1.4,
     });
   }
@@ -2872,112 +2874,231 @@ function addWorldScenery(
     case 'nutcracker': {
       const stripe = createStripeTexture('#c51d35', '#fff1cf', maxAnisotropy, 1);
       stripe.repeat.set(1, 5);
-      const red = new THREE.MeshStandardMaterial({ color: '#9f142b', roughness: 0.34, metalness: 0.12 });
+      const red = new THREE.MeshStandardMaterial({ color: '#a5142d', roughness: 0.36, metalness: 0.14 });
       const velvet = new THREE.MeshStandardMaterial({ color: '#173d36', roughness: 0.78 });
-      const gold = new THREE.MeshPhysicalMaterial({ color: '#f3c451', roughness: 0.2, metalness: 0.88, clearcoat: 0.6 });
-      const cream = new THREE.MeshStandardMaterial({ color: '#fff0ce', roughness: 0.65 });
-      const pine = new THREE.MeshStandardMaterial({ color: '#123e32', roughness: 0.9 });
-      disposables.push(stripe, red, velvet, gold, cream, pine);
-      // Royal palace colonnade, peppermint watchtowers & glowing windows aligned along -Z backdrop
-      const presentGeo = makeRoundedBoxGeo(1.08, 1.08, 1.08, 0.12, 3);
-      const ribGeo = makeRoundedBoxGeo(1.16, 0.14, 1.16, 0.04, 2);
-      const winGeo = makeRoundedBoxGeo(0.62, 1.1, 0.12, 0.06, 2);
-      disposables.push(presentGeo, ribGeo, winGeo);
-      for (let i = 0; i < 8; i++) {
-        const x = 5 + i * 11.5;
+      const royalBlue = new THREE.MeshStandardMaterial({ color: '#1c3b6e', roughness: 0.56, metalness: 0.15 });
+      const gold = new THREE.MeshPhysicalMaterial({ color: '#f3c451', roughness: 0.18, metalness: 0.9, clearcoat: 0.65 });
+      const marble = new THREE.MeshPhysicalMaterial({ color: '#ede3d1', roughness: 0.28, metalness: 0.08, clearcoat: 0.5 });
+      const cream = new THREE.MeshStandardMaterial({ color: '#fff3da', roughness: 0.6 });
+      const winGlowMat = new THREE.MeshStandardMaterial({
+        color: '#ffe394',
+        emissive: new THREE.Color('#ffaa38'),
+        emissiveIntensity: 1.65,
+      });
+      disposables.push(stripe, red, velvet, royalBlue, gold, marble, cream, winGlowMat);
+      anim.flickerMats.push({ mat: winGlowMat, base: 1.65, amp: 0.16, phase: 0.4, speed: 2.2 });
+
+      // Helper: Extruded toothed brass clockwork gear silhouette (with inner hub hole & rim)
+      const makeClockGearGeo = (outerR: number, teeth: number, thickness: number): THREE.ExtrudeGeometry => {
+        const shape = new THREE.Shape();
+        const rootR = outerR * 0.84;
+        for (let t = 0; t < teeth; t++) {
+          const a0 = (t / teeth) * Math.PI * 2;
+          const step = (Math.PI * 2) / teeth;
+          const p0 = a0;
+          const p1 = a0 + step * 0.18;
+          const p2 = a0 + step * 0.32;
+          const p3 = a0 + step * 0.62;
+          const p4 = a0 + step * 0.76;
+          if (t === 0) shape.moveTo(Math.cos(p0) * rootR, Math.sin(p0) * rootR);
+          else shape.lineTo(Math.cos(p0) * rootR, Math.sin(p0) * rootR);
+          shape.lineTo(Math.cos(p1) * rootR, Math.sin(p1) * rootR);
+          shape.lineTo(Math.cos(p2) * outerR, Math.sin(p2) * outerR);
+          shape.lineTo(Math.cos(p3) * outerR, Math.sin(p3) * outerR);
+          shape.lineTo(Math.cos(p4) * rootR, Math.sin(p4) * rootR);
+        }
+        shape.closePath();
+        const hole = new THREE.Path();
+        hole.absarc(0, 0, outerR * 0.56, 0, Math.PI * 2, true);
+        shape.holes.push(hole);
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: thickness,
+          bevelEnabled: true,
+          bevelThickness: 0.04,
+          bevelSize: 0.04,
+          bevelSegments: 2,
+        });
+        geo.center();
+        geo.computeVertexNormals();
+        return geo;
+      };
+
+      const bigGearGeo = makeClockGearGeo(2.05, 16, 0.28);
+      const smallGearGeo = makeClockGearGeo(1.18, 12, 0.22);
+      const colGeo = new THREE.CylinderGeometry(0.46, 0.56, 6.2, 16);
+      const colCapGeo = makeRoundedBoxGeo(1.28, 0.42, 1.28, 0.08, 2);
+      const archWinGeo = makeRoundedBoxGeo(1.65, 3.3, 0.26, 0.22, 3);
+      const presentGeo = makeRoundedBoxGeo(1.12, 1.05, 1.12, 0.12, 3);
+      const ribGeo = makeRoundedBoxGeo(1.18, 0.16, 1.18, 0.04, 2);
+      disposables.push(bigGearGeo, smallGearGeo, colGeo, colCapGeo, archWinGeo, presentGeo, ribGeo);
+
+      // Grand Royal Palace Wing Colonnade along -Z backdrop: fluted marble columns, glowing arched windows & domed clockwork towers
+      const towerXs = [6, 28, 52, 76, 92];
+      for (let i = 0; i < towerXs.length; i++) {
+        const x = towerXs[i];
         sampleAt(x);
-        const z = tp.z - (halfWidth + 10.5);
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.9, 7.2, 14), red);
-        tower.position.set(x, tp.y + 3.6, z);
-        tower.castShadow = true;
-        parent.add(tower);
-        disposables.push(tower.geometry);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 3.5, 14), gold);
-        roof.position.set(x, tp.y + 8.95, z);
-        roof.castShadow = true;
-        parent.add(roof);
-        disposables.push(roof.geometry);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), cream);
-        cap.position.set(x, tp.y + 10.78, z);
-        parent.add(cap);
-        disposables.push(cap.geometry);
-        for (let w = 0; w < 3; w++) {
-          const wMat = new THREE.MeshStandardMaterial({
-            color: w % 2 ? '#ffd978' : '#fff0b0',
-            emissive: new THREE.Color('#ffae38'),
-            emissiveIntensity: 1.4,
-          });
-          const win = new THREE.Mesh(winGeo, wMat);
-          win.position.set(x, tp.y + 2.5 + w * 1.45, z + 1.58);
-          parent.add(win);
-          disposables.push(wMat);
+        const z = tp.z - (halfWidth + 11.4);
+        const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.25, 2.0, 18), marble);
+        towerBase.position.set(x, tp.y + 1.0, z);
+        const towerShaft = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.92, 6.2, 18), i % 2 === 0 ? red : royalBlue);
+        towerShaft.position.set(x, tp.y + 5.1, z);
+        towerShaft.castShadow = true;
+        const cornice = new THREE.Mesh(new THREE.TorusGeometry(1.88, 0.16, 10, 22), gold);
+        cornice.rotation.x = Math.PI / 2;
+        cornice.position.set(x, tp.y + 8.2, z);
+        const dome = new THREE.Mesh(
+          new THREE.LatheGeometry(
+            [
+              new THREE.Vector2(0.0, 3.8),
+              new THREE.Vector2(0.24, 2.7),
+              new THREE.Vector2(1.15, 1.5),
+              new THREE.Vector2(1.95, 0.45),
+              new THREE.Vector2(1.82, 0.0),
+            ],
+            22
+          ),
+          gold
+        );
+        dome.position.set(x, tp.y + 8.25, z);
+        dome.castShadow = true;
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), cream);
+        star.position.set(x, tp.y + 12.2, z);
+        parent.add(towerBase, towerShaft, cornice, dome, star);
+        disposables.push(towerBase.geometry, towerShaft.geometry, cornice.geometry, dome.geometry, star.geometry);
+
+        // Tall arched stained-glass glow pane recessed flush onto the tower facade
+        const win = new THREE.Mesh(archWinGeo, winGlowMat);
+        win.position.set(x, tp.y + 4.8, z + 1.75);
+        parent.add(win);
+      }
+
+      // Connecting Palace Colonnade Loggia spans between towers along -Z
+      for (let i = 0; i < towerXs.length - 1; i++) {
+        const xA = towerXs[i];
+        const xB = towerXs[i + 1];
+        const midX = (xA + xB) * 0.5;
+        sampleAt(midX);
+        const zWall = tp.z - (halfWidth + 11.8);
+        const spanW = xB - xA - 3.6;
+        if (spanW > 4) {
+          const loggiaWall = new THREE.Mesh(makeRoundedBoxGeo(spanW, 6.2, 1.8, 0.14, 3), marble);
+          loggiaWall.position.set(midX, tp.y + 3.1, zWall);
+          loggiaWall.receiveShadow = true;
+          const roofTrim = new THREE.Mesh(makeRoundedBoxGeo(spanW + 0.6, 0.45, 2.2, 0.1, 2), gold);
+          roofTrim.position.set(midX, tp.y + 6.35, zWall);
+          parent.add(loggiaWall, roofTrim);
+          disposables.push(loggiaWall.geometry, roofTrim.geometry);
+
+          for (const bayOffset of [-spanW * 0.28, 0, spanW * 0.28]) {
+            const bx = midX + bayOffset;
+            sampleAt(bx);
+            const col = new THREE.Mesh(colGeo, marble);
+            col.position.set(bx - 1.5, tp.y + 3.1, tp.z - (halfWidth + 10.4));
+            const cap = new THREE.Mesh(colCapGeo, gold);
+            cap.position.set(bx - 1.5, tp.y + 6.1, tp.z - (halfWidth + 10.4));
+            const pane = new THREE.Mesh(archWinGeo, winGlowMat);
+            pane.position.set(bx, tp.y + 3.55, zWall + 0.85);
+            parent.add(col, cap, pane);
+          }
         }
       }
-      // Giant clockwork gears & illuminated royal ornaments on -Z backdrop
-      for (let i = 0; i < 9; i++) {
-        const x = 7 + i * 10;
-        sampleAt(x);
-        const gear = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.22, 10, 20), gold);
-        gear.position.set(x, tp.y + 5.3, tp.z - (halfWidth + 5.4));
-        gear.rotation.y = Math.PI / 2;
-        parent.add(gear);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.38, 12), red);
-        hub.position.copy(gear.position);
-        hub.rotation.z = Math.PI / 2;
-        parent.add(hub);
-        anim.spinners.push({ obj: gear, axis: 'x', speed: (i % 2 ? 1 : -1) * 0.34 });
-        disposables.push(gear.geometry, hub.geometry);
+
+      // Meshed Twin Brass Clockwork Gears spinning in counterpoint on ornamental pedestals along -Z
+      for (const gx of [17, 40, 64, 84]) {
+        sampleAt(gx);
+        const gz = tp.z - (halfWidth + 6.8);
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 2.1, 14), marble);
+        ped.position.set(gx, tp.y + 1.05, gz);
+        const gBig = new THREE.Mesh(bigGearGeo, gold);
+        gBig.position.set(gx, tp.y + 4.3, gz);
+        const spokeL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8), gold);
+        spokeL.rotation.z = Math.PI / 4;
+        const spokeR = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8), gold);
+        spokeR.rotation.z = -Math.PI / 4;
+        gBig.add(spokeL, spokeR);
+        const gemHub = new THREE.Mesh(new THREE.OctahedronGeometry(0.44, 0), red);
+        gBig.add(gemHub);
+
+        const gSmall = new THREE.Mesh(smallGearGeo, gold);
+        gSmall.position.set(gx + 2.55, tp.y + 3.3, gz + 0.18);
+        const sHub = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.34, 12), royalBlue);
+        sHub.rotation.x = Math.PI / 2;
+        gSmall.add(sHub);
+
+        anim.spinners.push({ obj: gBig, axis: 'z', speed: 0.42 });
+        anim.spinners.push({ obj: gSmall, axis: 'z', speed: -0.68 });
+        parent.add(ped, gBig, gSmall);
+        disposables.push(ped.geometry, spokeL.geometry, spokeR.geometry, gemHub.geometry, sHub.geometry);
       }
-      // Candy-striped velvet arches anchored into track curbs & velvet pennants
-      for (let x = 10; x < TRACK_LENGTH; x += 22) {
-        sampleAt(x);
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(halfWidth + 1.1, 0.24, 10, 36, Math.PI), gold);
-        arch.rotation.y = Math.PI / 2 + tp.yaw;
-        arch.position.set(x, tp.y + 0.4, tp.z);
-        parent.add(arch);
-        disposables.push(arch.geometry);
-        const pole = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.2, 0.24, 5.2, 12),
-          new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.32 })
-        );
-        pole.position.set(x, tp.y + 2.6, tp.z - (halfWidth + 1.2));
-        parent.add(pole);
-        disposables.push(pole.geometry, pole.material as THREE.Material);
-        const flag = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.25, 4), red);
-        flag.position.set(x + 0.25, tp.y + 5.1, tp.z - (halfWidth + 1.7));
-        flag.rotation.z = Math.PI / 2;
-        parent.add(flag);
-        disposables.push(flag.geometry);
+
+      // Ceremonial Triumphal Palace Arches spanning cleanly from marble curb plinths on both sides
+      for (const ax of [22, 46, 72]) {
+        sampleAt(ax);
+        const archSpan = new THREE.Mesh(new THREE.TorusGeometry(halfWidth + 1.35, 0.32, 12, 40, Math.PI), gold);
+        archSpan.rotation.y = Math.PI / 2 + tp.yaw;
+        archSpan.position.set(ax, tp.y + 1.6, tp.z);
+        archSpan.castShadow = true;
+        parent.add(archSpan);
+        disposables.push(archSpan.geometry);
+
+        // Twin fluted marble+candy plinth pillars supporting the arch on -Z and low marble socket on +Z
+        const pBack = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 2.2, 14), marble);
+        pBack.position.set(ax, tp.y + 1.1, tp.z - (halfWidth + 1.35));
+        const pFront = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 1.75, 14), marble);
+        pFront.position.set(ax, tp.y + 0.88, tp.z + (halfWidth + 1.35));
+        parent.add(pBack, pFront);
+        disposables.push(pBack.geometry, pFront.geometry);
+
+        // Heraldic crimson & sapphire velvet pennants hanging cleanly on -Z backdrop pole
+        const bannerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.6, 12), new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.3 }));
+        bannerPole.position.set(ax, tp.y + 3.9, tp.z - (halfWidth + 2.3));
+        const pennant = new THREE.Mesh(makeRoundedBoxGeo(0.1, 1.8, 0.9, 0.04, 2), ax % 4 === 2 ? red : royalBlue);
+        pennant.position.set(ax, tp.y + 5.1, tp.z - (halfWidth + 1.75));
+        parent.add(bannerPole, pennant);
+        disposables.push(bannerPole.geometry, bannerPole.material as THREE.Material, pennant.geometry);
       }
-      // Low toy drums & wrapped presents both sides + evergreen trees strictly on -Z backdrop
-      for (let i = 0; i < 14; i++) {
+
+      // Cross-laced Toy Parade Drums, Wrapped Royal Gifts & Christmas Pines (strictly clear of GLTF horses at 14/48/82)
+      for (let i = 0; i < 12; i++) {
         const side = i % 2 === 0 ? -1 : 1;
-        const x = 4 + i * 6.5;
+        const x = 6 + i * 7.4;
         sampleAt(x);
-        const z = tp.z + side * (halfWidth + 3.1);
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.9, 16), i % 2 ? red : velvet);
+        const z = tp.z + side * (halfWidth + 2.75);
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.94, 18), i % 3 === 0 ? red : i % 3 === 1 ? royalBlue : velvet);
         drum.position.set(x, tp.y + 0.48, z);
-        parent.add(drum);
-        disposables.push(drum.geometry);
-        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.1, 16), gold);
-        top.position.set(x, tp.y + 0.98, z);
-        parent.add(top);
-        disposables.push(top.geometry);
+        const rimTop = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.06, 8, 22), gold);
+        rimTop.rotation.x = Math.PI / 2;
+        rimTop.position.set(x, tp.y + 0.95, z);
+        const rimBot = rimTop.clone();
+        rimBot.position.y = tp.y + 0.04;
+        const drumHead = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.06, 18), cream);
+        drumHead.position.set(x, tp.y + 0.96, z);
+        // Crossed wooden drumsticks resting atop the drumhead
+        const stickMat = cream;
+        const ds1 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.025, 0.92, 8), stickMat);
+        ds1.rotation.set(Math.PI / 2, 0, 0.55);
+        ds1.position.set(x, tp.y + 1.02, z);
+        const ds2 = ds1.clone();
+        ds2.rotation.z = -0.55;
+        parent.add(drum, rimTop, rimBot, drumHead, ds1, ds2);
+        disposables.push(drum.geometry, rimTop.geometry, drumHead.geometry, ds1.geometry);
+
         const present = new THREE.Mesh(presentGeo, i % 2 ? cream : red);
-        present.position.set(x + 1.8, tp.y + 0.54, z);
-        parent.add(present);
+        present.position.set(x + 1.9, tp.y + 0.52, z + side * 0.4);
         const ribbon = new THREE.Mesh(ribGeo, gold);
         ribbon.position.copy(present.position);
-        parent.add(ribbon);
+        parent.add(present, ribbon);
+
         if (side < 0) {
-          addDecoratedTree(parent, x - 1.9, z - 2.4, 0.95, disposables, anim, '#123e32', true, true, tp.y);
+          addDecoratedTree(parent, x - 2.2, z - 4.4, 1.05, disposables, anim, '#113c30', true, true, tp.y);
         }
       }
+
       const soldierSign = sampleAt(18);
       addSignpost(parent, 18, soldierSign.y, soldierSign.z - halfWidth - 2.7, soldierSign.yaw + 0.3, 'TOY SOLDIER SQUARE', '#a71932', '#fff4d8', '#f4c451', disposables);
       const palaceSign = sampleAt(66);
       addSignpost(parent, 66, palaceSign.y, palaceSign.z - halfWidth - 2.7, palaceSign.yaw + 0.25, 'ROYAL CLOCKWORK PALACE', '#173d36', '#fff4d8', '#f4c451', disposables);
-      addLanternRow(parent, theme, halfWidth, 12, '#ffd77a', '#9f142b', disposables, anim);
+      addLanternRow(parent, theme, halfWidth, 12, '#ffd77a', '#d9aa42', disposables, anim);
       break;
     }
 
@@ -3697,7 +3818,7 @@ function addWorldScenery(
 }
 
 const SKY_PALETTES: Record<RaceThemeId, { day: [string, string, string]; night: [string, string, string] }> = {
-  nutcracker: { day: ['#1b315e', '#e2c6c2', '#cda66e'], night: ['#100d28', '#3d1c3e', '#8a4c42'] },
+  nutcracker: { day: ['#143470', '#c7d9f2', '#e0d2ba'], night: ['#080f2e', '#2d1646', '#6b2c4e'] },
   polarbear: { day: ['#0c74bc', '#b6ecff', '#def5ff'], night: ['#030c1f', '#103760', '#4da4d6'] },
   penguin: { day: ['#0b82cf', '#bceeff', '#d0f1ff'], night: ['#041028', '#0e3660', '#4a93c4'] },
   snowman: { day: ['#197dd6', '#d2ecff', '#eaf7ff'], night: ['#0a1632', '#1d3c6d', '#7da8d6'] },
@@ -3816,7 +3937,7 @@ export function buildRaceWorld(
   const castWorldShadows = shadowMapSize > 0 && !isSoftwareGl;
 
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
-  const defaultNight = ['reindeer', 'penguin', 'polarbear', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market', 'turkey'].includes(event.id);
+  const defaultNight = ['nutcracker', 'reindeer', 'penguin', 'polarbear', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market', 'turkey'].includes(event.id);
   const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : defaultNight;
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
