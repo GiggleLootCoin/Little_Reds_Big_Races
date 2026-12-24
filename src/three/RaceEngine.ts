@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type {
   CameraMode,
@@ -57,33 +55,6 @@ const _camPos = new THREE.Vector3();
 const _projVec = new THREE.Vector3();
 const _trackSample: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
 
-const CinemaVignetteShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uDarkness: { value: 0.16 },
-    uOffset: { value: 1.06 },
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float uDarkness;
-    uniform float uOffset;
-    varying vec2 vUv;
-    void main() {
-      vec4 texel = texture2D(tDiffuse, vUv);
-      vec2 uv = (vUv - vec2(0.5)) * vec2(uOffset);
-      float vig = clamp(1.0 - dot(uv, uv) * uDarkness, 0.0, 1.0);
-      gl_FragColor = vec4(texel.rgb * vig, texel.a);
-    }
-  `,
-};
-
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
@@ -96,8 +67,6 @@ export class RaceEngine {
 
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
-  private bloomPass: UnrealBloomPass | null = null;
-  private vignettePass: ShaderPass | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private pmremGenerator: THREE.PMREMGenerator;
@@ -201,7 +170,7 @@ export class RaceEngine {
     this.scene = new THREE.Scene();
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.pmremGenerator.compileEquirectangularShader();
-    this.scene.environmentIntensity = 1.2;
+    this.scene.environmentIntensity = 0.58;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 650);
     this.camera.position.set(-14, 9.5, 16);
@@ -221,12 +190,13 @@ export class RaceEngine {
     this.trailMat = new THREE.PointsMaterial({
       map: this.trailSprite,
       color: '#ffffff',
-      size: 0.56,
+      size: 0.4,
       transparent: true,
-      opacity: 0.52,
+      opacity: 0,
       depthWrite: false,
     });
     this.trailPoints = new THREE.Points(trailGeo, this.trailMat);
+    this.trailPoints.visible = false;
     this.trailPoints.frustumCulled = false;
 
     this.scene.add(this.racersGroup);
@@ -270,32 +240,18 @@ export class RaceEngine {
           composer.setSize(width, height);
 
           const renderPass = new RenderPass(this.scene, this.camera);
-          const bloomPass = new UnrealBloomPass(
-            new THREE.Vector2(width, height),
-            this.world?.isNight ? 0.28 : 0.16,
-            0.44,
-            0.92
-          );
           const smaaPass = new SMAAPass();
-          const vignettePass = new ShaderPass(CinemaVignetteShader);
-          vignettePass.uniforms.uDarkness.value = this.world?.isNight ? 0.22 : 0.14;
           const outputPass = new OutputPass();
 
           composer.addPass(renderPass);
-          composer.addPass(bloomPass);
           composer.addPass(smaaPass);
-          composer.addPass(vignettePass);
           composer.addPass(outputPass);
 
           this.composer = composer;
-          this.bloomPass = bloomPass;
-          this.vignettePass = vignettePass;
         } catch (err) {
           console.warn('Post-processing disabled, falling back to direct render:', err);
           this.renderer.setRenderTarget(null);
           this.composer = null;
-          this.bloomPass = null;
-          this.vignettePass = null;
         }
       }
     }
@@ -353,9 +309,6 @@ export class RaceEngine {
       this.composer.setPixelRatio(pr);
       this.composer.setSize(width, height);
     }
-    if (this.bloomPass) {
-      this.bloomPass.setSize(width, height);
-    }
   }
 
   public setPhase(phase: RacePhase): void {
@@ -385,14 +338,8 @@ export class RaceEngine {
         this.renderer.setRenderTarget(null);
       }
     }
-    this.scene.environmentIntensity = this.world.isNight ? 1.24 : 1.32;
-    this.renderer.toneMappingExposure = this.world.isNight ? 1.2 : 1.06;
-    if (this.bloomPass) {
-      this.bloomPass.strength = this.world.isNight ? 0.28 : 0.16;
-    }
-    if (this.vignettePass) {
-      this.vignettePass.uniforms.uDarkness.value = this.world.isNight ? 0.22 : 0.14;
-    }
+    this.scene.environmentIntensity = this.world.isNight ? 0.52 : 0.68;
+    this.renderer.toneMappingExposure = this.world.isNight ? 1.12 : 1.02;
 
     const profile = getWorldAssetProfile(this.currentEvent.id);
     const activeWorld = this.world;
@@ -409,8 +356,8 @@ export class RaceEngine {
           this.envRenderTarget = null;
           this.scene.environment = rt.texture;
           this.scene.environmentIntensity = this.world.isNight
-            ? Math.max(0.75, profile.envIntensity * 1.45)
-            : Math.max(0.95, profile.envIntensity * 1.75);
+            ? Math.min(0.65, profile.envIntensity * 1.05)
+            : Math.min(0.82, profile.envIntensity * 1.15);
           if (prevOwned) prevOwned.dispose();
         }).catch(() => {});
       }
@@ -918,43 +865,9 @@ export class RaceEngine {
       }
     }
 
-    // 1b. Update pooled racer speed-trail particles (zero GC) during racing AND live title showcase
-    if (this.trailPoints) {
-      if ((this.phase === 'racing' || this.phase === 'title') && this.racers.length > 0) {
-        this.trailEmitAccum += dt;
-        if (this.trailEmitAccum >= (this.phase === 'title' ? 0.06 : 0.045)) {
-          this.trailEmitAccum = 0;
-          const emitCount = Math.min(this.racers.length, this.isSoftwareGl ? 3 : 8);
-          for (let e = 0; e < emitCount; e++) {
-            const pick = this.racers[Math.floor(Math.random() * this.racers.length)];
-            getTrackProfile(this.currentEvent.id, pick.currentX, _trackSample);
-            const idx = this.trailCursor;
-            this.trailCursor = (this.trailCursor + 1) % this.trailMax;
-            this.trailPos[idx * 3] = pick.currentX - 0.65 - Math.random() * 0.35;
-            this.trailPos[idx * 3 + 1] =
-              _trackSample.y + pick.laneZ * Math.sin(_trackSample.bank) + 0.18 + Math.random() * 0.35;
-            this.trailPos[idx * 3 + 2] =
-              _trackSample.z + pick.laneZ * Math.cos(_trackSample.bank) + (Math.random() - 0.5) * 0.55;
-            this.trailVel[idx * 3] = -1.1 - Math.random() * 0.9;
-            this.trailVel[idx * 3 + 1] = 0.65 + Math.random() * 0.85;
-            this.trailVel[idx * 3 + 2] = (Math.random() - 0.5) * 0.5;
-            this.trailLife[idx] = 0.65 + Math.random() * 0.45;
-          }
-        }
-      }
-      for (let i = 0; i < this.trailMax; i++) {
-        if (this.trailLife[i] > 0) {
-          this.trailLife[i] -= dt;
-          if (this.trailLife[i] <= 0) {
-            this.trailPos[i * 3 + 1] = -999;
-          } else {
-            this.trailPos[i * 3] += this.trailVel[i * 3] * dt;
-            this.trailPos[i * 3 + 1] += this.trailVel[i * 3 + 1] * dt;
-            this.trailPos[i * 3 + 2] += this.trailVel[i * 3 + 2] * dt;
-          }
-        }
-      }
-      (this.trailPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    // 1b. Racer mist/dust trail disabled to keep track and racers crystal clear with zero haze
+    if (this.trailPoints && this.trailPoints.visible) {
+      this.trailPoints.visible = false;
     }
 
     // 2. Update confetti celebration physics
@@ -1145,8 +1058,6 @@ export class RaceEngine {
       } catch (err) {
         console.warn('Post-processing render failed, switching to direct render:', err);
         this.composer = null;
-        this.bloomPass = null;
-        this.vignettePass = null;
         this.renderer.render(this.scene, this.camera);
       }
     } else {
@@ -1357,8 +1268,6 @@ export class RaceEngine {
     if (this.composer) {
       this.composer.dispose();
       this.composer = null;
-      this.bloomPass = null;
-      this.vignettePass = null;
     }
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

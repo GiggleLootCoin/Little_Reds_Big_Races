@@ -840,10 +840,10 @@ export default function App() {
         <div className="pointer-events-none absolute inset-0 z-20 flex min-h-0 flex-col justify-start gap-4 overflow-y-auto p-3 sm:p-5 lg:p-8 safe-top safe-bottom">
           {/* Bottom-only subtle edge legibility gradient — keeps 3D center 100% sharp & bright */}
           <div
-            className="pointer-events-none fixed inset-x-0 bottom-0 h-[44vh] -z-10"
+            className="pointer-events-none fixed inset-x-0 bottom-0 h-[28vh] -z-10"
             style={{
               background:
-                'linear-gradient(180deg, rgba(8,11,18,0) 0%, rgba(8,11,18,0.46) 45%, rgba(8,11,18,0.82) 100%)',
+                'linear-gradient(180deg, rgba(8,11,18,0) 0%, rgba(8,11,18,0.22) 55%, rgba(8,11,18,0.68) 100%)',
             }}
           />
 

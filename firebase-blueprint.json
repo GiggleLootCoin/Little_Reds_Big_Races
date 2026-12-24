@@ -1,0 +1,36 @@
+{
+  "entities": {
+    "AppStats": {
+      "title": "AppStats",
+      "description": "Shared global counters tracking total app visits, races started, and the official launch timestamp.",
+      "type": "object",
+      "properties": {
+        "visitCount": {
+          "type": "integer",
+          "description": "Total number of times the app has been opened across all visitors."
+        },
+        "raceCount": {
+          "type": "integer",
+          "description": "Total number of races started across all visitors."
+        },
+        "launchedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp marking when the counter began tracking the app's age."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent recorded visit or race."
+        }
+      },
+      "required": ["visitCount", "raceCount", "launchedAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/appStats/{statId}": {
+      "schema": { "$ref": "AppStats" },
+      "description": "Singleton global statistics document stored strictly at /appStats/global."
+    }
+  }
+}

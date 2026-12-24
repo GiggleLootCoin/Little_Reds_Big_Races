@@ -3674,8 +3674,8 @@ export function buildRaceWorld(
   skyDome.position.set(TRACK_LENGTH * 0.5, 0, 0);
   group.add(skyDome);
 
-  // Calibrated 4-point Studio Day/Night lighting rig with soft shadows and plush fill separation
-  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 1.18 : 1.48);
+  // Calibrated 4-point Studio Day/Night lighting rig with crisp contrast and zero ambient haze
+  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.62 : 0.85);
   group.add(hemi);
 
   const keyLight = new THREE.DirectionalLight(isNight ? '#f2f6ff' : '#fff8e8', isNight ? 2.25 : 2.72);
@@ -3695,8 +3695,8 @@ export function buildRaceWorld(
   group.add(keyLight);
   group.add(keyLight.target);
 
-  // Soft camera-side bounce fill light so plush fabrics & faces never have harsh dark undersides
-  const fillLight = new THREE.DirectionalLight(isNight ? '#8bb6f2' : '#e6f3ff', isNight ? 0.68 : 0.78);
+  // Crisp camera-side bounce fill light so plush fabrics & faces stay clear without washing out contrast
+  const fillLight = new THREE.DirectionalLight(isNight ? '#8bb6f2' : '#e6f3ff', isNight ? 0.45 : 0.54);
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
 
@@ -3755,8 +3755,8 @@ export function buildRaceWorld(
         metalness: event.id === 'penguin' || event.id === 'polarbear' ? 0.34 : 0.32,
         clearcoat: 1.0,
         clearcoatRoughness: 0.08,
-        reflectivity: 0.96,
-        envMapIntensity: 2.2,
+        reflectivity: 0.92,
+        envMapIntensity: 1.15,
       })
     : new THREE.MeshStandardMaterial({
         map: trackTexture,
@@ -3785,8 +3785,8 @@ export function buildRaceWorld(
   addWorldScenery(group, trackHalfWidth, event, isNight, maxAnisotropy, disposables, anim);
   flushBlinkBulbs(group, anim, disposables, 0.18);
 
-  // Atmospheric particle system using soft glowing sprite textures
-  const particleCount = isSoftwareGl ? 170 : 420;
+  // Light crisp ambient flakes/sparkles with zero hazy curtain obscuring depth
+  const particleCount = isSoftwareGl ? 60 : 120;
   const pGeo = new THREE.BufferGeometry();
   const positions = new Float32Array(particleCount * 3);
   const velocities = new Float32Array(particleCount * 3);
@@ -3836,9 +3836,9 @@ export function buildRaceWorld(
   const pMat = new THREE.PointsMaterial({
     map: pSprite,
     color: pColor,
-    size: spriteKind === 'sparkle' ? 0.72 : spriteKind === 'flake' ? 0.82 : 0.48,
+    size: spriteKind === 'sparkle' ? 0.36 : spriteKind === 'flake' ? 0.42 : 0.24,
     transparent: true,
-    opacity: spriteKind === 'soft' ? 0 : event.id === 'donkey' || event.id === 'car' ? 0.62 : 0.9,
+    opacity: spriteKind === 'soft' ? 0 : 0.48,
     depthWrite: false,
     blending: spriteKind === 'sparkle' ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
