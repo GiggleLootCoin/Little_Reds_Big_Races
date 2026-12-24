@@ -561,7 +561,8 @@ class RaceAudioEngine {
       } else if (profile === 'turkey') {
         if (tick % 4 === 0) this.playTurkeyGobble(now, 0.08);
       } else if (['ice','santa','caroler','market','gift','candy','workshop','reindeer','forest','steam','cupcake','unicorn','nutcracker'].includes(profile)) {
-        this.playTrackAccent(profile, now, tick);
+        // Character/world accents are occasional flourishes, not a constant loop of the same beep.
+        if (tick % 2 === 0) this.playTrackAccent(profile, now, tick);
       } else if (profile === 'chime' || profile === 'sparkle') {
         const notes = [659.25, 783.99, 987.77, 1174.66, 1318.51];
         const osc = this.ctx.createOscillator();
@@ -587,7 +588,7 @@ class RaceAudioEngine {
         osc.start(now);
         osc.stop(now + 0.1);
       }
-    }, 480);
+    }, 820);
   }
 
   public stopAtmosphere(): void {
