@@ -20,7 +20,6 @@ import {
   Volume2,
   VolumeX,
   Youtube,
-  Play,
 } from 'lucide-react';
 import { BrandMark } from './components/BrandMark';
 import { EVENT_ARTWORK, EventPickerModal } from './components/EventPickerModal';
