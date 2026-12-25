@@ -152,7 +152,13 @@ export class RaceEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    // Use a sharper render target on capable phones without overwhelming low-memory devices.
+    // The previous fixed 1.5x cap made the whole race look soft on high-density screens.
+    const deviceMemoryGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+    const qualityPixelRatio = deviceMemoryGb <= 2 ? 1.5 : deviceMemoryGb <= 4 ? 1.75 : 2;
+    this.renderer.setPixelRatio(
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, qualityPixelRatio)
+    );
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = true;
