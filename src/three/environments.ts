@@ -995,7 +995,8 @@ function addTracksideSpectators(
   disposables: Array<{ dispose: () => void }>,
   anim: WorldAnimators
 ): void {
-  const count = theme === 'car' ? 148 : 96;
+  // Dense, staggered spectator banks: enough individual fans to read as a real event crowd.
+  const count = theme === 'car' ? 216 : 144;
   const faceTextures = [0, 1, 2, 3].map((v) => createSpectatorFaceTexture(v));
 
   // Tailored layered winter parka / stadium jacket (shoulder slope, cinched waist, flared skirt hem, collar)
@@ -1327,11 +1328,13 @@ function addTracksideSpectators(
 
   for (let i = 0; i < count; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const x = 3.2 + rng(i * 4.7) * (TRACK_LENGTH - 5.2);
+    const x = 3.2 + rng(i * 4.7) * (TRACK_LENGTH - 5.2) + rowStagger;
     getTrackProfile(theme, x, prof);
-    const rowDepth = theme === 'car' ? (i % 3) * 1.15 : (i % 2) * 1.05;
-    const z = prof.z + side * (halfWidth + (theme === 'car' ? 5.1 : 2.05) + rowDepth + rng(i * 2.3) * 0.6);
-    const sc = 1.04 + rng(i * 5.9) * 0.26;
+    const crowdRow = Math.floor(i / 2) % 3;
+    const rowDepth = crowdRow * (theme === 'car' ? 1.28 : 1.12);
+    const rowStagger = (crowdRow % 2) * 0.72;
+    const z = prof.z + side * (halfWidth + (theme === 'car' ? 5.1 : 2.25) + rowDepth + rng(i * 2.3) * 0.72);
+    const sc = 1.02 + rng(i * 5.9) * 0.34;
     // Plant boots cleanly on the ground surface (coat bottom sits at 0.66*sc above soles)
     const yBase = prof.y + (theme === 'car' ? 1.54 + (i % 3) * 0.85 : 0.72 * sc);
 
@@ -3359,7 +3362,8 @@ function addWorldScenery(
       const stuccoTex = createCottageWallTexture('#e5cda8', maxAnisotropy);
       const cactusMat = new THREE.MeshStandardMaterial({ color: '#3b7345', roughness: 0.85 });
       const hayMat = new THREE.MeshStandardMaterial({ color: '#d8aa45', roughness: 0.94 });
-      const mesaMat = new THREE.MeshStandardMaterial({ color: '#b56c42', roughness: 0.88 });
+      const mesaTex = createStoneWallTexture(maxAnisotropy, '#b56c42');
+      const mesaMat = new THREE.MeshStandardMaterial({ map: mesaTex, roughness: 0.9 });
       const sageMat = new THREE.MeshStandardMaterial({ color: '#6b7e50', roughness: 0.92 });
       const woodMat = new THREE.MeshStandardMaterial({ color: '#6b492c', roughness: 0.88 });
       const terraMat = new THREE.MeshStandardMaterial({ color: '#b85c34', roughness: 0.8 });
@@ -3369,7 +3373,7 @@ function addWorldScenery(
         emissiveIntensity: 1.6,
         toneMapped: false,
       });
-      disposables.push(stuccoTex, cactusMat, hayMat, mesaMat, sageMat, woodMat, terraMat, lanternMat);
+      disposables.push(stuccoTex, mesaTex, cactusMat, hayMat, mesaMat, sageMat, woodMat, terraMat, lanternMat);
 
       const c1 = sampleAt(20);
       addVillageCottage(parent, 20, c1.y, c1.z - halfWidth - 11.5, c1.yaw, 1.15, stuccoTex, '#b55630', disposables, anim, 6.8, 4.2, false);
@@ -3439,6 +3443,59 @@ function addWorldScenery(
         mesa.position.set(mx, tp.y + 9 * sc, tp.z + side * (halfWidth + 48 + rng(i * 2.3) * 24));
         parent.add(mesa);
       }
+      // Detailed ranch windmills: tapered masonry towers, timber lattice, shaped sails and animated rotors.
+      const millTowerGeo = new THREE.CylinderGeometry(0.82, 1.48, 8.8, 12, 3, false);
+      const millRoofGeo = new THREE.ConeGeometry(1.08, 1.45, 12);
+      const millHubGeo = new THREE.SphereGeometry(0.48, 20, 16);
+      const millDoorGeo = new THREE.BoxGeometry(0.82, 1.72, 0.12);
+      const millSailShape = new THREE.Shape();
+      millSailShape.moveTo(-0.16, 0.28);
+      millSailShape.lineTo(-0.42, 3.75);
+      millSailShape.quadraticCurveTo(0.02, 3.98, 0.42, 3.75);
+      millSailShape.lineTo(0.16, 0.28);
+      millSailShape.closePath();
+      const millSailGeo = new THREE.ShapeGeometry(millSailShape, 8);
+      const millBraceGeo = new THREE.CylinderGeometry(0.055, 0.055, 3.15, 8);
+      const millStoneMat = new THREE.MeshStandardMaterial({ map: stuccoTex, roughness: 0.92 });
+      const millWoodMat = new THREE.MeshStandardMaterial({ color: '#593923', roughness: 0.86 });
+      const millSailMat = new THREE.MeshStandardMaterial({ color: '#ead9b8', roughness: 0.78, side: THREE.DoubleSide });
+      const millIronMat = new THREE.MeshStandardMaterial({ color: '#34302b', roughness: 0.34, metalness: 0.72 });
+      disposables.push(millTowerGeo, millRoofGeo, millHubGeo, millDoorGeo, millSailGeo, millBraceGeo, millStoneMat, millWoodMat, millSailMat, millIronMat);
+      for (let i = 0; i < 3; i++) {
+        const mx = 10 + i * 37;
+        const side = i % 2 === 0 ? -1 : 1;
+        sampleAt(mx);
+        const mz = tp.z + side * (halfWidth + 32 + (i % 2) * 8);
+        const tower = new THREE.Mesh(millTowerGeo, millStoneMat);
+        tower.position.set(mx, tp.y + 4.4, mz);
+        tower.castShadow = true;
+        tower.receiveShadow = true;
+        const roof = new THREE.Mesh(millRoofGeo, millWoodMat);
+        roof.position.set(mx, tp.y + 9.35, mz);
+        const door = new THREE.Mesh(millDoorGeo, millWoodMat);
+        door.position.set(mx, tp.y + 0.92, mz + side * 0.76);
+        const rotor = new THREE.Group();
+        rotor.position.set(mx, tp.y + 8.55, mz + side * 1.02);
+        rotor.rotation.y = side > 0 ? Math.PI : 0;
+        const hub = new THREE.Mesh(millHubGeo, millIronMat);
+        rotor.add(hub);
+        for (let bladeIndex = 0; bladeIndex < 4; bladeIndex++) {
+          const sail = new THREE.Mesh(millSailGeo, millSailMat);
+          sail.rotation.z = bladeIndex * Math.PI * 0.5;
+          sail.position.z = 0.035;
+          rotor.add(sail);
+          const brace = new THREE.Mesh(millBraceGeo, millWoodMat);
+          brace.position.y = 1.72;
+          brace.rotation.z = bladeIndex * Math.PI * 0.5;
+          rotor.add(brace);
+        }
+        const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.9, 12), millIronMat);
+        axle.rotation.x = Math.PI / 2;
+        rotor.add(axle);
+        anim.spinners.push({ obj: rotor, axis: 'z', speed: 0.42 + i * 0.08 });
+        parent.add(tower, roof, door, rotor);
+      }
+
       // Monumental red sandstone natural desert canyon arch spanning over the track
       const archProf = sampleAt(46);
       const canyonArchPts: THREE.Vector3[] = [];
