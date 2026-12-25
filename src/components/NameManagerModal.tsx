@@ -176,25 +176,64 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
 
         {/* Spacious Race Size & Options Panel */}
         <div className="border-b border-white/10 bg-[#0d111a]/80 px-6 py-5 sm:px-8 space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <label htmlFor="max-racers-slider" className="text-sm font-semibold text-slate-100 whitespace-nowrap">
-              Racers per heat (2 to 100)
-            </label>
-            <div className="flex flex-1 items-center gap-4 sm:max-w-[340px]">
-              <input
-                id="max-racers-slider"
-                type="range"
-                min={2}
-                max={100}
-                value={maxParticipants}
-                onChange={(e) => onChangeMaxParticipants(Number(e.currentTarget.value))}
-                aria-valuetext={`${maxParticipants} racers per heat`}
-                className="h-10 w-full cursor-pointer touch-pan-x accent-[#f5cb5c]"
-              />
-              <span className="font-mono-tabular w-10 text-right text-base font-bold text-[#ffe08a]">
-                {maxParticipants}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="max-racers-number" className="text-base font-bold text-white">
+                Racers per heat
+              </label>
+              <span className="rounded-lg border border-[#ffe08a]/35 bg-[#302719] px-3 py-1.5 text-sm font-bold text-[#ffe08a]">
+                {maxParticipants} racers selected
               </span>
             </div>
+            <div className="grid grid-cols-[48px_minmax(0,1fr)_48px] items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onChangeMaxParticipants(Math.max(2, maxParticipants - 1))}
+                disabled={maxParticipants <= 2}
+                aria-label="Decrease racers per heat"
+                className="min-h-[52px] rounded-xl border border-white/20 bg-[#202838] text-2xl font-black text-white disabled:opacity-35"
+              >−</button>
+              <input
+                id="max-racers-number"
+                type="number"
+                inputMode="numeric"
+                min={2}
+                max={100}
+                step={1}
+                value={maxParticipants}
+                onChange={(e) => {
+                  const raw = e.currentTarget.value;
+                  if (raw !== '' && /^\\d+$/.test(raw)) {
+                    const value = Number(raw);
+                    if (value >= 2 && value <= 100) onChangeMaxParticipants(value);
+                  }
+                }}
+                aria-label="Racers per heat, enter a number from 2 to 100"
+                className="min-h-[52px] w-full rounded-xl border-2 border-[#ffe08a]/70 bg-[#080c13] px-3 text-center font-mono-tabular text-2xl font-black text-[#ffe08a] outline-none focus:border-[#ffe08a]"
+              />
+              <button
+                type="button"
+                onClick={() => onChangeMaxParticipants(Math.min(100, maxParticipants + 1))}
+                disabled={maxParticipants >= 100}
+                aria-label="Increase racers per heat"
+                className="min-h-[52px] rounded-xl border border-white/20 bg-[#202838] text-2xl font-black text-white disabled:opacity-35"
+              >+</button>
+            </div>
+            <input
+              id="max-racers-slider"
+              type="range"
+              min={2}
+              max={100}
+              value={maxParticipants}
+              onChange={(e) => onChangeMaxParticipants(Number(e.currentTarget.value))}
+              aria-label="Adjust racers per heat with slider"
+              aria-valuetext={`${maxParticipants} racers per heat`}
+              className="h-12 w-full cursor-pointer accent-[#f5cb5c]"
+            />
+            <div className="flex justify-between text-xs font-medium text-slate-400">
+              <span>2 racers</span><span>100 racers</span>
+            </div>
+            <p className="text-xs leading-relaxed text-slate-400">Enter a number, use + / −, or slide to set how many racers compete in each heat.</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-200">
