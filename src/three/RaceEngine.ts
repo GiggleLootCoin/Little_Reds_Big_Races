@@ -381,11 +381,8 @@ export class RaceEngine {
     this.lightingMode = mode;
     const seq = ++this.worldLoadSeq;
     const isStale = () => this.disposed || seq !== this.worldLoadSeq;
-    if (this.world) {
-      this.world.dispose();
-      this.world = null;
-    }
-    this.world = buildRaceWorld(
+    // Build the replacement first. If a track build fails, keep the currently visible world alive.
+    const nextWorld = buildRaceWorld(
       this.scene,
       this.currentEvent,
       Math.max(2, this.racers.length),
@@ -393,21 +390,19 @@ export class RaceEngine {
       this.isSoftwareGl,
       this.lightingMode
     );
+    const previousWorld = this.world;
+    this.world = nextWorld;
+    previousWorld?.dispose();
     this.applyWorldEnvironment(isStale);
   }
 
   public rebuildScene(event: RaceEventDef, slots: RacerSlot[]): void {
-    this.currentEvent = event;
     this.clearConfetti();
     const seq = ++this.worldLoadSeq;
     const isStale = () => this.disposed || seq !== this.worldLoadSeq;
 
-    if (this.world) {
-      this.world.dispose();
-      this.world = null;
-    }
-
-    this.world = buildRaceWorld(
+    // Keep the old track on screen until the replacement has been constructed successfully.
+    const nextWorld = buildRaceWorld(
       this.scene,
       event,
       slots.length,
@@ -415,6 +410,10 @@ export class RaceEngine {
       this.isSoftwareGl,
       this.lightingMode
     );
+    const previousWorld = this.world;
+    this.currentEvent = event;
+    this.world = nextWorld;
+    previousWorld?.dispose();
     this.applyWorldEnvironment(isStale);
     this.trailMat.color.set(
       event.id === 'duck' ? '#c8f4ff'
