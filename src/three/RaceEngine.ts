@@ -955,7 +955,7 @@ export class RaceEngine {
         const startOffset = (r.startX - (TRACK_START_X - 1.1)) * gridFade;
         // Increase actual race travel speed on every timer setting. Longer races still
         // scale the course proportionally, so changing the timer never slows racers.
-        const courseLength = TRACK_LENGTH * 3 * THREE.MathUtils.clamp(this.durationSec / 600, 1, 144);
+        const courseLength = Math.max(1, TRACK_FINISH_X - TRACK_START_X);
         r.currentX = TRACK_START_X + startOffset + fraction * courseLength;
         this.placeRacerAtTrack(r);
 
