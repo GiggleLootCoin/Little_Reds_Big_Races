@@ -379,9 +379,8 @@ export default function App() {
       setProgress(0);
       setRemainingSec(stateRef.current.durationSec);
       // Choosing an event enters its playable race setup instead of leaving the title screen unchanged.
-      setPhase('ready');
-      // The selected event is synchronised by the engine-ready effect below.
-      // This also covers a selection made while the 3D engine is still starting.
+      // The selected event is synchronised by the engine-ready effect below,
+      // including selections made while the 3D engine is still starting.
       setPhase('ready');
     },
     [christmasMusicOn]
@@ -402,6 +401,10 @@ export default function App() {
       if (stateRef.current.activeNames.length < 2) {
         flashNotice('Add at least 2 racer names to start a race.');
         setNamesOpen(true);
+        return;
+      }
+      if (!engineReady || !engineRef.current) {
+        flashNotice('The race graphics are still loading. Please wait a moment, then start again.');
         return;
       }
 
@@ -429,7 +432,7 @@ export default function App() {
         false
       );
     },
-    [flashNotice, rebuildLineup]
+    [engineReady, flashNotice, rebuildLineup]
   );
 
   const handlePauseToggle = useCallback(() => {
