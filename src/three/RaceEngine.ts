@@ -576,7 +576,7 @@ export class RaceEngine {
    * independent of visual speed, lane number, or name length.
    */
   public startRace(slots: RacerSlot[], poolSize: number, durationSec: number, skipCountdown = false): void {
-    this.durationSec = Math.max(5, Math.min(300, durationSec));
+    this.durationSec = Math.max(5, Math.min(86400, durationSec));
     this.poolSize = poolSize;
     this.elapsedRaceSec = 0;
     this.countdownElapsed = 0;
@@ -948,7 +948,10 @@ export class RaceEngine {
         fraction = Math.max(0, Math.min(1.01, fraction));
         const gridFade = 1 - smoothstep(0.0, 0.22, progress);
         const startOffset = (r.startX - (TRACK_START_X - 1.1)) * gridFade;
-        r.currentX = TRACK_START_X + startOffset + fraction * TRACK_LENGTH;
+        // Extend the course in proportion to race duration (10 min = standard distance).
+        // Racer animation cadence stays unchanged; longer races cover more track at the same pace.
+        const courseLength = TRACK_LENGTH * THREE.MathUtils.clamp(this.durationSec / 600, 1, 144);
+        r.currentX = TRACK_START_X + startOffset + fraction * courseLength;
         this.placeRacerAtTrack(r);
 
         const instSpeed = Math.max(0.2, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 6.5);
