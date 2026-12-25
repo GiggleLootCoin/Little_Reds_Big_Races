@@ -145,7 +145,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
             <h2 className="mt-1 font-display text-2xl sm:text-3xl font-black tracking-[-0.02em] text-[#fffaf2]">
               Racer Roster
             </h2>
-            <p className="mt-1.5 text-sm text-slate-300">Add, edit, remove, paste, shuffle, or save racer names. Your roster is saved on this device.</p>\n            <p className="mt-1.5 text-sm text-slate-300 font-mono-tabular">
+            <p className="mt-1.5 text-sm text-slate-300">Add names one at a time or paste a whole group. Tap any name to edit it; use Remove beside a name to delete it. Your roster saves automatically.</p>\n            <p className="mt-1.5 text-sm text-slate-300 font-mono-tabular">
               {names.length} saved · {effectiveRacers} racing on track right now
             </p>
           </div>
@@ -238,18 +238,18 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
           {tab === 'list' && (
             <div className="space-y-5">
               {/* Add single name */}
-              <form onSubmit={handleAddSingle} className="flex gap-3">
+              <form onSubmit={handleAddSingle} className="flex flex-col gap-2.5 sm:flex-row">
                 <input
                   type="text"
                   value={singleName}
                   onChange={(e) => setSingleName(e.target.value)}
-                  placeholder="Type a racer name and press Enter..."
+                  placeholder="Enter a racer name…"
                   maxLength={28}
                   className="min-h-[48px] flex-1 rounded-xl border border-white/18 bg-[#0b0f17] px-4 text-sm text-white placeholder:text-slate-400 focus:border-[#ffe08a] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="btn-championship flex min-h-[48px] shrink-0 items-center gap-2 rounded-xl px-5 text-sm font-bold whitespace-nowrap"
+                  className="btn-championship flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold whitespace-nowrap sm:w-auto"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Add Name</span>
@@ -331,7 +331,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                               setEditingVal(name);
                             }}
                             className="min-w-0 flex-1 truncate text-left text-sm font-medium text-[#fffaf0] hover:text-[#ffe08a]"
-                            title="Click to rename"
+                            title="Tap to edit this racer name"
                           >
                             {name}
                           </button>
@@ -341,7 +341,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                         type="button"
                         onClick={() => onChangeNames(names.filter((_, i) => i !== idx))}
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300 transition-colors"
-                        aria-label={`Remove ${name}`}
+                        aria-label={`Remove ${name}`} title="Remove racer"
                       >
                         <X className="h-4 w-4" />
                       </button>
