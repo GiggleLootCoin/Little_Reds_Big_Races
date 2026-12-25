@@ -1315,11 +1315,11 @@ export class RaceEngine {
     const aspect = this.camera.aspect || 1;
     // Smooth continuous framing across narrow phones, portrait tablets, desktop, and ultrawide
     const portraitZoom =
-      aspect < 0.65 ? 1.58
-      : aspect < 0.95 ? THREE.MathUtils.lerp(1.58, 1.0, (aspect - 0.65) / 0.3)
+      aspect < 0.65 ? 1.28
+      : aspect < 0.95 ? THREE.MathUtils.lerp(1.28, 0.92, (aspect - 0.65) / 0.3)
       : aspect > 2.0 ? 0.94
       : 1.0;
-    const fovOffset = aspect < 0.7 ? 5 : aspect > 2.15 ? -4 : 0;
+    const fovOffset = aspect < 0.7 ? 2 : aspect > 2.15 ? -4 : 0;
     let targetFov = 48 + fovOffset;
 
     if (this.phase === 'title') {
