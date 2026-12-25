@@ -1123,6 +1123,12 @@ class ChristmasMusicEngine {
   }
 
   private startPlayback(idx: number, isPreview: boolean): boolean {
+    // Fail closed at the public playback entry point as well as in ensureAudio().
+    // This also protects the separate HTMLAudioElement studio-master path below.
+    if (!MUSIC_RELEASE_APPROVED) {
+      this.stop();
+      return false;
+    }
     const ctx = this.ensureAudio();
     if (!ctx || !this.masterGain) return false;
 
