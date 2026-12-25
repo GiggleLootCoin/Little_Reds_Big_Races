@@ -865,7 +865,7 @@ export default function App() {
           aria-label="Loading Little Red's Big Races"
         >
           <img
-            src={`${import.meta.env.BASE_URL}images/banner-sleds.jpg`}
+            src={EVENT_ARTWORK[currentEvent.id]}
             alt=""
             aria-hidden="true"
             className={`${loadingExiting ? '' : 'ken-burns '}pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35`}
