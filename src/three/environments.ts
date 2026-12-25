@@ -3981,29 +3981,32 @@ export function buildRaceWorld(
     if (anim.spectators) {
       const { bodies, heads, arms, hands, buttons, basePos, phases, count } = anim.spectators;
       for (let i = 0; i < count; i++) {
-        const bounce = Math.abs(Math.sin(elapsed * 3.4 + phases[i])) * 0.24;
         const bx = basePos[i * 3];
-        const by = basePos[i * 3 + 1] + bounce;
+        const by = basePos[i * 3 + 1];
         const bz = basePos[i * 3 + 2];
-        _specDummy.position.set(bx, by, bz);
+        // Keep the body, head, face, scarf and jacket details aligned.
+        // Only the arms and hands move, preventing facial features from floating.
+        _specDummy.position.set(bx, by + 0.22, bz);
         _specDummy.rotation.set(0, bz > 0 ? Math.PI : 0, 0);
         _specDummy.scale.setScalar(1);
         _specDummy.updateMatrix();
         bodies.setMatrixAt(i, _specDummy.matrix);
-        _specDummy.position.y = by + 0.62;
+        _specDummy.position.set(bx, by + 0.78, bz);
         _specDummy.updateMatrix();
         heads.setMatrixAt(i, _specDummy.matrix);
-        // Alternating arm waves make the grandstands feel like a live crowd.
+        // Individual arm waves make the grandstands feel lively without
+        // detaching hands from the upper body.
         for (let arm = 0; arm < 2; arm++) {
           const side = arm === 0 ? -1 : 1;
           const wave = Math.sin(elapsed * (2.7 + (i % 5) * 0.16) + phases[i] + arm * 1.8);
+          const lift = Math.max(0, wave);
           _specDummy.position.set(bx, by + 0.36, bz);
-          _specDummy.rotation.set(0, bz > 0 ? Math.PI : 0, side * (0.62 + Math.max(0, wave) * 0.8));
+          _specDummy.rotation.set(0, bz > 0 ? Math.PI : 0, side * (0.48 + lift * 0.8));
           _specDummy.scale.setScalar(1);
           _specDummy.updateMatrix();
           arms.setMatrixAt(i * 2 + arm, _specDummy.matrix);
-          _specDummy.position.set(bx + side * 0.28, by + 0.73 + Math.max(0, wave) * 0.18, bz + (bz > 0 ? -0.03 : 0.03));
-          _specDummy.rotation.set(0, bz > 0 ? Math.PI : 0, side * (0.2 + Math.max(0, wave) * 0.35));
+          _specDummy.position.set(bx + side * 0.28, by + 0.73 + lift * 0.18, bz + (bz > 0 ? -0.03 : 0.03));
+          _specDummy.rotation.set(0, bz > 0 ? Math.PI : 0, side * (0.2 + lift * 0.35));
           _specDummy.scale.setScalar(1);
           _specDummy.updateMatrix();
           hands.setMatrixAt(i * 2 + arm, _specDummy.matrix);
@@ -4011,18 +4014,6 @@ export function buildRaceWorld(
       }
       bodies.instanceMatrix.needsUpdate = true;
       heads.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < count; i++) {
-        const bx = basePos[i * 3];
-        const by = basePos[i * 3 + 1] + Math.abs(Math.sin(elapsed * 3.4 + phases[i])) * 0.24;
-        const bz = basePos[i * 3 + 2];
-        const front = bz > 0 ? -1 : 1;
-        for (let b = 0; b < 3; b++) {
-          _specDummy.position.set(bx, by + (0.12 + b * 0.18), bz + front * 0.292);
-          _specDummy.scale.setScalar(1); _specDummy.updateMatrix();
-          buttons.setMatrixAt(i * 3 + b, _specDummy.matrix);
-        }
-      }
-      buttons.instanceMatrix.needsUpdate = true;
       arms.instanceMatrix.needsUpdate = true;
       hands.instanceMatrix.needsUpdate = true;
     }
