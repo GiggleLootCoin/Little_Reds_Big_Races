@@ -943,7 +943,7 @@ function addTracksideSpectators(
     phases[i] = rng(i * 9.1) * Math.PI * 2;
 
     col.set(jacketPalette[i % jacketPalette.length]); torsos.setColorAt(i, col);
-    col.set(skinPalette[(i * 3 + Math.floor(rng(i * 13.7) * 5)) % skinPalette.length]); heads.setColorAt(i, col); necks.setColorAt(i, col); arms.setColorAt(i * 2, col); arms.setColorAt(i * 2 + 1, col);
+    col.set(skinPalette[(i * 3 + Math.floor(rng(i * 13.7) * 5)) % skinPalette.length]); heads.setColorAt(i, col); necks.setColorAt(i, col); arms.setColorAt(i * 2, col); arms.setColorAt(i * 2 + 1, col); noses.setColorAt(i, col);
     col.set(hairPalette[(i * 7 + Math.floor(rng(i * 17.2) * 4)) % hairPalette.length]); hair.setColorAt(i, col);
     col.set(scarfPalette[i % scarfPalette.length]); scarves.setColorAt(i, col);
 
