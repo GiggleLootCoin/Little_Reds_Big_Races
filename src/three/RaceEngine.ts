@@ -320,7 +320,7 @@ export class RaceEngine {
   }
 
   public setDuration(sec: number): void {
-    this.durationSec = Math.max(5, Math.min(300, sec));
+    this.durationSec = Math.max(5, Math.min(86400, sec));
   }
 
   private applyWorldEnvironment(isStale: () => boolean): void {
@@ -948,9 +948,9 @@ export class RaceEngine {
         fraction = Math.max(0, Math.min(1.01, fraction));
         const gridFade = 1 - smoothstep(0.0, 0.22, progress);
         const startOffset = (r.startX - (TRACK_START_X - 1.1)) * gridFade;
-        // Extend the course in proportion to race duration (10 min = standard distance).
-        // Racer animation cadence stays unchanged; longer races cover more track at the same pace.
-        const courseLength = TRACK_LENGTH * THREE.MathUtils.clamp(this.durationSec / 600, 1, 144);
+        // Increase actual race travel speed on every timer setting. Longer races still
+        // scale the course proportionally, so changing the timer never slows racers.
+        const courseLength = TRACK_LENGTH * 3 * THREE.MathUtils.clamp(this.durationSec / 600, 1, 144);
         r.currentX = TRACK_START_X + startOffset + fraction * courseLength;
         this.placeRacerAtTrack(r);
 
