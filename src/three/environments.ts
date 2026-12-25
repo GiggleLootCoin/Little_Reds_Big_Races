@@ -3642,6 +3642,10 @@ function addWorldScenery(
     emissiveIntensity: isNight ? 1.45 : 0.32, toneMapped: false,
   });
   const scenicStone = new THREE.MeshStandardMaterial({ color: '#d5e0eb', roughness: 0.76 });
+  const scenicWhite = new THREE.MeshStandardMaterial({ color: '#fff6e7', roughness: 0.34, metalness: 0.08 });
+  const scenicDark = new THREE.MeshStandardMaterial({ color: '#263143', roughness: 0.52, metalness: 0.24 });
+  const scenicWater = new THREE.MeshStandardMaterial({ color: '#27b8d8', roughness: 0.22, metalness: 0.28, transparent: true, opacity: 0.78 });
+  const scenicCandy = new THREE.MeshStandardMaterial({ color: '#ffb3cb', roughness: 0.28, metalness: 0.06 });
   const scenicGeo: THREE.BufferGeometry[] = [
     new THREE.CylinderGeometry(0.7, 1.05, 7.4, 12),
     new THREE.ConeGeometry(1.55, 2.8, 8),
@@ -3651,7 +3655,7 @@ function addWorldScenery(
     new THREE.CylinderGeometry(0.12, 0.2, 2.4, 8),
     new THREE.BoxGeometry(1.2, 0.16, 0.22),
   ];
-  disposables.push(scenicMat, scenicTrim, scenicLight, scenicStone, ...scenicGeo);
+  disposables.push(scenicMat, scenicTrim, scenicLight, scenicStone, scenicWhite, scenicDark, scenicWater, scenicCandy, ...scenicGeo);
   const addScenicMesh = (
     geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number,
     sx = 1, sy = 1, sz = 1, rotY = 0
@@ -3679,24 +3683,34 @@ function addWorldScenery(
       }
       break;
     case 'duck':
-      // Garden regatta: reed beds, lily-pad platforms and elegant willow-like arcs.
+      // Bright botanical riverbank: tall cattails, layered lily pads and arcing reeds.
       for (let side of [-1, 1]) {
-        for (let i = 0; i < 7; i++) {
-          const x = -8 + i * 15;
-          addScenicMesh(scenicGeo[5], scenicTrim, x, 1.2, side * (halfWidth + 4), 0.7, 1.1 + (i % 3) * 0.35, 0.7, i * 0.32);
-          addScenicMesh(scenicGeo[4], scenicMat, x + 1.4, 0.15, side * (halfWidth + 5.2), 1.5, 0.18, 1.15);
+        for (let i = 0; i < 8; i++) {
+          const x = -12 + i * 14;
+          const bankZ = side * (halfWidth + 3.8 + (i % 3) * 0.65);
+          addScenicMesh(scenicGeo[5], scenicTrim, x, 1.35, bankZ, 0.7, 1.15 + (i % 3) * 0.4, 0.7, i * 0.32);
+          addScenicMesh(scenicGeo[4], scenicMat, x + 1.4, 0.18, bankZ + side * 1.2, 1.8, 0.16, 1.25);
+          addScenicMesh(scenicGeo[4], scenicWater, x - 2.0, 0.1, bankZ - side * 1.3, 2.2, 0.12, 1.5);
         }
       }
       break;
     case 'nutcracker':
+      // Royal toy palace: fluted gold towers, crown rings, red/blue finials.
+      for (let side of [-1, 1]) {
+        addScenicMesh(scenicGeo[0], scenicMat, focalX, 4.1, side * farZ, 1.2, 1.2, 1.2);
+        addScenicMesh(scenicGeo[1], scenicTrim, focalX, 9.1, side * farZ, 2.2, 1.65, 2.1);
+        addScenicMesh(scenicGeo[2], scenicTrim, focalX + 1.4, 7.1, side * (farZ + 1), 1.2, 1.25, 1);
+        addScenicMesh(scenicGeo[4], scenicLight, focalX, 11.3, side * farZ, 1.3, 1.5, 1.3);
+      }
+      break;
     case 'santa':
     case 'market':
     case 'gifts':
-      // Festive palace/street entrance: paired gold towers and a crown-shaped arch.
+      // Cozy North Pole village: warm window-lit cottage silhouettes and lanterns.
       for (let side of [-1, 1]) {
-        addScenicMesh(scenicGeo[0], scenicMat, focalX, 4.1, side * farZ, 1.15, 1.1, 1.1);
-        addScenicMesh(scenicGeo[1], scenicTrim, focalX, 9.1, side * farZ, 2.2, 1.65, 2.1);
-        addScenicMesh(scenicGeo[2], scenicTrim, focalX + 1.4, 7.1, side * (farZ + 1), 1.2, 1.25, 1);
+        addScenicMesh(scenicGeo[0], scenicMat, focalX, 3.6, side * farZ, 1.1, 1.0, 1.1);
+        addScenicMesh(scenicGeo[1], scenicTrim, focalX - 3.2, 8.1, side * farZ, 2.1, 1.5, 2.1);
+        addScenicMesh(scenicGeo[4], scenicLight, focalX + 2.6, 6.4, side * (farZ + 1), 1.4, 1.4, 1.4);
       }
       break;
     case 'car':
@@ -3709,13 +3723,30 @@ function addWorldScenery(
       }
       break;
     case 'gingerbread':
-    case 'candy':
-    case 'cake':
-      // Candy worlds: oversized confectionery towers, striped arch accents and bulbs.
+      // Gingerbread lane: iced roofline, candy-cane-like towers and sugar lanterns.
       for (let side of [-1, 1]) {
         addScenicMesh(scenicGeo[0], scenicMat, focalX, 4.2, side * farZ, 1.25, 1.2, 1.2);
-        addScenicMesh(scenicGeo[1], scenicTrim, focalX - 3.1, 8.3, side * farZ, 2.0, 1.45, 2.0);
+        addScenicMesh(scenicGeo[1], scenicWhite, focalX - 3.1, 8.3, side * farZ, 2.0, 1.45, 2.0);
+        addScenicMesh(scenicGeo[4], scenicCandy, focalX + 2.8, 7.4, side * (farZ + 1), 1.8, 1.4, 1.8);
+      }
+      break;
+    case 'candy':
+      // Candyland: pink confectionery columns, striped candy loops and bright sweets.
+      for (let side of [-1, 1]) {
+        addScenicMesh(scenicGeo[0], scenicCandy, focalX, 4.2, side * farZ, 1.25, 1.2, 1.2);
+        addScenicMesh(scenicGeo[2], scenicWhite, focalX - 3.1, 8.3, side * farZ, 2.0, 1.45, 2.0);
         addScenicMesh(scenicGeo[4], scenicLight, focalX + 2.8, 7.4, side * (farZ + 1), 1.8, 1.4, 1.8);
+      }
+      break;
+    case 'cake':
+      // Celebration cake course: tiered silhouettes, icing bands and glowing candles.
+      for (let side of [-1, 1]) {
+        addScenicMesh(scenicGeo[0], scenicCandy, focalX, 4.2, side * farZ, 1.55, 1.15, 1.55);
+        addScenicMesh(scenicGeo[1], scenicWhite, focalX - 3.1, 8.3, side * farZ, 2.0, 1.45, 2.0);
+        for (let candle = -1; candle <= 1; candle++) {
+          addScenicMesh(scenicGeo[5], scenicTrim, focalX + candle * 1.3, 10.4, side * farZ, 0.4, 1.5, 0.4);
+          addScenicMesh(scenicGeo[4], scenicLight, focalX + candle * 1.3, 12.0, side * farZ, 0.75, 0.8, 0.75);
+        }
       }
       break;
     default:
