@@ -246,7 +246,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
           {tab === 'list' && (
             <div className="space-y-5">
               {/* Add single name */}
-              <form onSubmit={(e) => { e.preventDefault(); handleAddSingle(); }} className="flex flex-col gap-2.5 sm:flex-row">
+              <form onSubmit={(e) => { e.preventDefault(); handleAddSingle(); }} className="flex flex-col gap-3 sm:flex-row">
                 <input
                   type="text"
                   value={singleName}
@@ -256,7 +256,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                   autoComplete="off"
                   enterKeyHint="done"
                   maxLength={28}
-                  className="min-h-[48px] flex-1 rounded-xl border border-white/18 bg-[#0b0f17] px-4 text-sm text-white placeholder:text-slate-400 focus:border-[#ffe08a] focus:outline-none"
+                  className="min-h-[56px] flex-1 rounded-xl border-2 border-white/25 bg-[#080c13] px-4 text-base font-semibold text-white placeholder:text-slate-400 focus:border-[#ffe08a] focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -310,52 +310,63 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                   No racers yet — add names above or paste up to 100 names in the Paste Many tab.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between rounded-xl border border-[#f5d27a]/25 bg-[#211b12] px-4 py-3">
+                    <span className="text-sm font-bold text-[#ffe08a]">YOUR RACER LIST</span>
+                    <span className="rounded-lg bg-black/35 px-3 py-1 font-mono-tabular text-sm font-bold text-white">{names.length} / 100</span>
+                  </div>
                   {names.map((name, idx) => (
                     <div
                       key={`${name}-${idx}`}
-                      className="flex min-h-[48px] items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#171c28] px-3.5 py-2 hover:border-white/25 transition-colors"
+                      className="flex min-h-[68px] items-center gap-3 rounded-xl border border-white/15 bg-[#1b2230] px-3 py-3 shadow-sm"
                     >
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <span className="font-mono-tabular w-7 shrink-0 text-right text-xs font-bold text-[#ffe08a]">
-                          {idx + 1}.
-                        </span>
-                        {editingIdx === idx ? (
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#ffe08a]/35 bg-[#302719] font-mono-tabular text-sm font-black text-[#ffe08a]">
+                        {idx + 1}
+                      </span>
+                      {editingIdx === idx ? (
+                        <div className="min-w-0 flex-1 space-y-2">
                           <input
                             type="text"
                             autoFocus
                             value={editingVal}
                             onChange={(e) => setEditingVal(e.target.value)}
-                            onBlur={() => commitEdit(idx)}
                             onKeyDown={(e) => {
-                              if (e.key === 'Enter') commitEdit(idx);
+                              if (e.key === 'Enter') { e.preventDefault(); commitEdit(idx); }
                               if (e.key === 'Escape') setEditingIdx(null);
                             }}
                             maxLength={28}
-                            className="w-full rounded-lg border border-[#ffe08a]/65 bg-[#0b0f17] px-2.5 py-1 text-sm text-white focus:outline-none"
+                            aria-label={`Edit racer ${idx + 1}`}
+                            className="min-h-[48px] w-full rounded-lg border-2 border-[#ffe08a] bg-[#080c13] px-3 text-base font-semibold text-white focus:outline-none"
                           />
-                        ) : (
+                          <div className="flex gap-2">
+                            <button type="button" onClick={() => commitEdit(idx)} className="min-h-[42px] rounded-lg bg-[#f5cb5c] px-4 text-sm font-black text-[#17120a]">Save name</button>
+                            <button type="button" onClick={() => setEditingIdx(null)} className="min-h-[42px] rounded-lg border border-white/20 bg-white/5 px-4 text-sm font-semibold text-white">Cancel</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="min-w-0 flex-1">
+                            <div className="break-words text-base font-bold leading-snug text-white">{name}</div>
+                            <div className="mt-1 text-xs text-slate-400">Racer {idx + 1}</div>
+                          </div>
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingIdx(idx);
-                              setEditingVal(name);
-                            }}
-                            className="min-w-0 flex-1 truncate text-left text-sm font-medium text-[#fffaf0] hover:text-[#ffe08a]"
-                            title="Tap to edit this racer name"
+                            onClick={() => { setEditingIdx(idx); setEditingVal(name); }}
+                            className="min-h-[44px] shrink-0 rounded-lg border border-[#ffe08a]/45 bg-[#302719] px-3 text-sm font-bold text-[#ffe08a]"
+                            aria-label={`Edit ${name}`}
                           >
-                            {name}
+                            Edit
                           </button>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onChangeNames(names.filter((_, i) => i !== idx))}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300 transition-colors"
-                        aria-label={`Remove ${name}`} title="Remove racer"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
+                          <button
+                            type="button"
+                            onClick={() => { onChangeNames(names.filter((_, i) => i !== idx)); setEditingIdx(null); }}
+                            className="min-h-[44px] shrink-0 rounded-lg border border-rose-400/45 bg-rose-950/40 px-3 text-sm font-bold text-rose-200"
+                            aria-label={`Delete ${name}`}
+                          >
+                            Delete
+                          </button>
+                        </>
+                      )}
                     </div>
                   ))}
                 </div>
