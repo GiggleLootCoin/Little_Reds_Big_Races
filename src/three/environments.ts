@@ -911,7 +911,7 @@ function addTracksideSpectators(
   const handMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
   const hatMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.68 });
   const buttonMat = new THREE.MeshStandardMaterial({ color: '#f5d27a', metalness: 0.72, roughness: 0.28 });
-  disposables.push(torsoGeo, headGeo, neckGeo, armGeo, hairGeo, scarfGeo, eyeGeo, pupilGeo, noseGeo, mouthGeo, legGeo, handGeo, hatGeo, hatTopGeo, buttonGeo, torsoMat, skinMat, neckMat, armMat, hairMat, scarfMat, eyeMat, pupilMat, noseMat, mouthMat, trousersMat, handMat, hatMat);
+  disposables.push(torsoGeo, headGeo, neckGeo, armGeo, hairGeo, scarfGeo, eyeGeo, pupilGeo, noseGeo, mouthGeo, legGeo, handGeo, hatGeo, hatTopGeo, buttonGeo, torsoMat, skinMat, neckMat, armMat, hairMat, scarfMat, eyeMat, pupilMat, noseMat, mouthMat, trousersMat, handMat, hatMat, buttonMat);
 
   const torsos = new THREE.InstancedMesh(torsoGeo, torsoMat, count);
   const heads = new THREE.InstancedMesh(headGeo, skinMat, count);
