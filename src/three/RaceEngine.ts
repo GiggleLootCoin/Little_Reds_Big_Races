@@ -292,7 +292,9 @@ export class RaceEngine {
   private getTargetPixelRatio(): number {
     if (this.isSoftwareGl) return 1;
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    if (this.resolvedQuality === 'performance') return 1;
+    // Keep entry-level Android rendering crisp instead of dropping to a visibly soft 1x canvas.
+    // A modest 1.15x supersample improves edge/textured detail while avoiding the cost of full device DPR.
+    if (this.resolvedQuality === 'performance') return Math.min(dpr, 1.15);
     if (this.resolvedQuality === 'balanced') return Math.min(dpr, 1.25);
     return Math.min(dpr, 2);
   }
