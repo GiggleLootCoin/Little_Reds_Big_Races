@@ -68,16 +68,19 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
     window.setTimeout(() => setStatusMsg(''), 2600);
   };
 
-  const handleAddSingle = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddSingle = () => {
     const cleaned = singleName.replace(/\s+/g, ' ').trim().slice(0, 28);
-    if (!cleaned) return;
+    if (!cleaned) {
+      flash('Type a name first.');
+      return;
+    }
     if (avoidDuplicates && names.some((n) => n.toLowerCase() === cleaned.toLowerCase())) {
-      flash(`"${cleaned}" is already in your list.`);
+      flash(\`"\${cleaned}" is already in your list.\`);
       return;
     }
     onChangeNames([...names, cleaned]);
     setSingleName('');
+    flash(\`Added \${cleaned}.\`);
   };
 
   const handleImportPaste = (replaceExisting: boolean) => {
@@ -145,7 +148,8 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
             <h2 className="mt-1 font-display text-2xl sm:text-3xl font-black tracking-[-0.02em] text-[#fffaf2]">
               Racer Roster
             </h2>
-            <p className="mt-1.5 text-sm text-slate-300">Add names one at a time or paste a whole group. Tap any name to edit it; use Remove beside a name to delete it. Your roster saves automatically.</p>\n            <p className="mt-1.5 text-sm text-slate-300 font-mono-tabular">
+            <p className="mt-1.5 text-sm text-slate-300">Add names one at a time or paste a whole group. Tap any name to edit it; use Remove beside a name to delete it. Your roster saves automatically.</p>
+            <p className="mt-1.5 text-sm text-slate-300 font-mono-tabular">
               {names.length} saved · {effectiveRacers} racing on track right now
             </p>
           </div>
