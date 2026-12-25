@@ -187,8 +187,9 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                 min={2}
                 max={100}
                 value={maxParticipants}
-                onChange={(e) => onChangeMaxParticipants(Number(e.target.value))}
-                className="h-2 w-full cursor-pointer accent-[#f5cb5c]"
+                onChange={(e) => onChangeMaxParticipants(Number(e.currentTarget.value))}
+                aria-valuetext={`${maxParticipants} racers per heat`}
+                className="h-10 w-full cursor-pointer touch-pan-x accent-[#f5cb5c]"
               />
               <span className="font-mono-tabular w-10 text-right text-base font-bold text-[#ffe08a]">
                 {maxParticipants}
