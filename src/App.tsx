@@ -545,6 +545,8 @@ export default function App() {
   // Name management handlers
   const handleChangeNames = useCallback(
     (nextNames: string[]) => {
+      // Update the ref synchronously so rapid Android taps cannot read a stale roster.
+      stateRef.current = { ...stateRef.current, activeNames: nextNames };
       setState((prev) => ({ ...prev, activeNames: nextNames }));
       // Always sync the visible lineup, including when the roster is cleared.
       rebuildLineup(
