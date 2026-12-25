@@ -878,17 +878,17 @@ function addTracksideSpectators(
 ): void {
   // Rich, individually varied spectator silhouettes. Instancing keeps the upgrade
   // lightweight enough for phones while replacing the old two-block body/head look.
-  const count = theme === 'car' ? 140 : 90;
-  const torsoGeo = new THREE.CapsuleGeometry(0.31, 0.58, 6, 12);
-  const headGeo = new THREE.SphereGeometry(0.235, 16, 12);
-  const neckGeo = new THREE.CylinderGeometry(0.095, 0.12, 0.16, 10);
-  const armGeo = new THREE.CapsuleGeometry(0.105, 0.42, 5, 9);
-  const hairGeo = new THREE.SphereGeometry(0.245, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  const count = theme === 'car' ? 160 : 112;
+  const torsoGeo = new THREE.CapsuleGeometry(0.31, 0.58, 8, 18);
+  const headGeo = new THREE.SphereGeometry(0.235, 24, 18);
+  const neckGeo = new THREE.CylinderGeometry(0.095, 0.12, 0.16, 16);
+  const armGeo = new THREE.CapsuleGeometry(0.105, 0.42, 7, 14);
+  const hairGeo = new THREE.SphereGeometry(0.245, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58);
   const scarfGeo = new THREE.TorusGeometry(0.19, 0.055, 6, 12);
-  const eyeGeo = new THREE.SphereGeometry(0.052, 10, 8);
+  const eyeGeo = new THREE.SphereGeometry(0.052, 14, 10);
   const pupilGeo = new THREE.SphereGeometry(0.025, 8, 6);
-  const noseGeo = new THREE.SphereGeometry(0.045, 8, 6);
-  const mouthGeo = new THREE.SphereGeometry(0.034, 8, 6);
+  const noseGeo = new THREE.SphereGeometry(0.045, 12, 10);
+  const mouthGeo = new THREE.SphereGeometry(0.034, 12, 8);
   const torsoMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.62, metalness: 0.02 });
   const skinMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
   const neckMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
@@ -935,9 +935,9 @@ function addTracksideSpectators(
     const x = 4 + rng(i * 4.7) * (TRACK_LENGTH - 6);
     getTrackProfile(theme, x, prof);
     const rowDepth = theme === 'car' ? (i % 3) * 1.15 : (i % 2) * 0.9;
-    const z = prof.z + side * (halfWidth + (theme === 'car' ? 5.4 : 2.5) + rowDepth + rng(i * 2.3) * 0.7);
+    const z = prof.z + side * (halfWidth + (theme === 'car' ? 5.4 : 2.15) + rowDepth + rng(i * 2.3) * 0.7);
     const yBase = prof.y + (theme === 'car' ? 1.35 + (i % 3) * 0.85 : 0.56);
-    const scale = 0.88 + rng(i * 5.9) * 0.24;
+    const scale = 1.02 + rng(i * 5.9) * 0.28;
     const facing = side > 0 ? Math.PI : 0;
     basePos[i * 3] = x; basePos[i * 3 + 1] = yBase; basePos[i * 3 + 2] = z;
     phases[i] = rng(i * 9.1) * Math.PI * 2;
