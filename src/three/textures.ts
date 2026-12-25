@@ -1684,6 +1684,68 @@ export function createStoneWallTexture(maxAnisotropy: number, baseHex = '#6e7682
   return configureTexture(canvas, 6, 1, maxAnisotropy, true);
 }
 
+
+/** Weathered timber with long grain, knots, split fibres and sun-bleached variation. */
+export function createWeatheredWoodTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#76502f'; ctx.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 260; i++) {
+    const y = seeded(i * 4.7) * 512;
+    const x = seeded(i * 9.1) * 1024;
+    const w = 80 + seeded(i * 3.2) * 720;
+    ctx.strokeStyle = i % 4 === 0 ? 'rgba(224,184,125,0.22)' : i % 3 === 0 ? 'rgba(28,17,10,0.34)' : 'rgba(42,25,13,0.18)';
+    ctx.lineWidth = 1 + seeded(i * 6.3) * 5;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x + w * .25, y - 5, x + w * .65, y + 6, x + w, y + (seeded(i * 2.1) - .5) * 12);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 13; i++) {
+    const x = seeded(i * 17.3) * 1024, y = seeded(i * 23.7) * 512;
+    ctx.strokeStyle = 'rgba(32,18,10,0.48)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(x, y, 8 + seeded(i) * 13, 3 + seeded(i * 2) * 6, seeded(i * 3) * 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(218,174,112,0.42)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, 4 + seeded(i) * 8, 1.5 + seeded(i * 2) * 3, seeded(i * 3) * 2, 0, Math.PI * 2); ctx.stroke();
+  }
+  for (let i = 0; i < 1700; i++) {
+    const x = seeded(i * 7.3) * 1024, y = seeded(i * 11.9) * 512;
+    ctx.fillStyle = i % 2 ? 'rgba(240,207,155,0.13)' : 'rgba(18,12,8,0.16)';
+    ctx.fillRect(x, y, 1 + seeded(i * 2) * 3, 1);
+  }
+  return configureTexture(canvas, 3, 1, maxAnisotropy, true);
+}
+
+/** Layered desert sandstone with sediment bands, erosion streaks, fissures and mineral colour variation. */
+export function createDesertSandstoneTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  const base = ctx.createLinearGradient(0, 0, 0, 512);
+  base.addColorStop(0, '#d18a59'); base.addColorStop(.45, '#a94f30'); base.addColorStop(1, '#713a2b');
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 1024, 512);
+  for (let band = 0; band < 42; band++) {
+    const y = band * 13 + seeded(band * 8.1) * 9;
+    ctx.beginPath(); ctx.moveTo(0, y);
+    for (let x = 0; x <= 1024; x += 32) ctx.lineTo(x, y + Math.sin(x * .012 + band) * (2 + seeded(band * 3) * 5) + (seeded(x + band * 91) - .5) * 4);
+    ctx.strokeStyle = band % 4 === 0 ? 'rgba(238,177,119,0.42)' : band % 3 === 0 ? 'rgba(54,25,20,0.28)' : 'rgba(226,133,81,0.24)';
+    ctx.lineWidth = 2 + seeded(band * 4) * 5; ctx.stroke();
+  }
+  for (let i = 0; i < 190; i++) {
+    const x = seeded(i * 5.1) * 1024, y = seeded(i * 7.7) * 512;
+    const len = 8 + seeded(i * 9.3) * 42;
+    ctx.strokeStyle = i % 2 ? 'rgba(53,28,22,0.32)' : 'rgba(245,190,135,0.26)';
+    ctx.lineWidth = 1 + seeded(i * 2.3) * 2;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (seeded(i * 3.1) - .5) * 12, y + len); ctx.lineTo(x + (seeded(i * 4.1) - .5) * 22, y + len + 8); ctx.stroke();
+  }
+  for (let i = 0; i < 5200; i++) {
+    const x = seeded(i * 3.7) * 1024, y = seeded(i * 8.9) * 512;
+    ctx.fillStyle = i % 2 ? 'rgba(255,207,157,0.16)' : 'rgba(45,24,18,0.13)';
+    ctx.fillRect(x, y, 1 + seeded(i * 2.7) * 2, 1 + seeded(i * 4.7) * 2);
+  }
+  return configureTexture(canvas, 2, 1, maxAnisotropy, true);
+}
+
 export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
