@@ -187,6 +187,7 @@ interface WorldAnimators {
   spectators: {
     bodies: THREE.InstancedMesh;
     heads: THREE.InstancedMesh;
+    arms: THREE.InstancedMesh;
     basePos: Float32Array;
     phases: Float32Array;
     count: number;
@@ -878,7 +879,7 @@ function addTracksideSpectators(
 ): void {
   // Rich, individually varied spectator silhouettes. Instancing keeps the upgrade
   // lightweight enough for phones while replacing the old two-block body/head look.
-  const count = theme === 'car' ? 160 : 112;
+  const count = theme === 'car' ? 180 : 128;
   const torsoGeo = new THREE.CapsuleGeometry(0.31, 0.58, 8, 18);
   const headGeo = new THREE.SphereGeometry(0.235, 24, 18);
   const neckGeo = new THREE.CylinderGeometry(0.095, 0.12, 0.16, 16);
@@ -1007,7 +1008,7 @@ function addTracksideSpectators(
   }
   parent.add(torsos, heads, necks, arms, hair, scarves, eyes, pupils, noses, mouths, legs, hands, hats, hatTops);
   // Keep animation compatible with existing spectator bob/wave timing.
-  anim.spectators = { bodies: torsos, heads, basePos, phases, count };
+  anim.spectators = { bodies: torsos, heads, arms, basePos, phases, count };
 }
 
 function addTracksideFences(
@@ -3967,7 +3968,7 @@ export function buildRaceWorld(
       }
     }
     if (anim.spectators) {
-      const { bodies, heads, basePos, phases, count } = anim.spectators;
+      const { bodies, heads, arms, basePos, phases, count } = anim.spectators;
       for (let i = 0; i < count; i++) {
         const bounce = Math.abs(Math.sin(elapsed * 3.4 + phases[i])) * 0.24;
         const bx = basePos[i * 3];
@@ -3981,9 +3982,20 @@ export function buildRaceWorld(
         _specDummy.position.y = by + 0.62;
         _specDummy.updateMatrix();
         heads.setMatrixAt(i, _specDummy.matrix);
+        // Alternating arm waves make the grandstands feel like a live crowd.
+        for (let arm = 0; arm < 2; arm++) {
+          const side = arm === 0 ? -1 : 1;
+          const wave = Math.sin(elapsed * (2.7 + (i % 5) * 0.16) + phases[i] + arm * 1.8);
+          _specDummy.position.set(bx, by + 0.36, bz);
+          _specDummy.rotation.set(0, bz > 0 ? Math.PI : 0, side * (0.62 + Math.max(0, wave) * 0.8));
+          _specDummy.scale.setScalar(1);
+          _specDummy.updateMatrix();
+          arms.setMatrixAt(i * 2 + arm, _specDummy.matrix);
+        }
       }
       bodies.instanceMatrix.needsUpdate = true;
       heads.instanceMatrix.needsUpdate = true;
+      arms.instanceMatrix.needsUpdate = true;
     }
   };
 
