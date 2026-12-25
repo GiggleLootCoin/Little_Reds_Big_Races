@@ -3523,10 +3523,9 @@ function addArtworkBackdrop(
         tree.add(crown);
       }
       if (winter) {
-        const snowCap = new THREE.Mesh(foliageGeo, snowMat);
+        const snowCap = new THREE.Mesh(foliageGeo, farMat);
         snowCap.position.y = 2.25;
         snowCap.scale.set(0.76, 0.8, 0.76);
-        snowCap.material = farMat;
         tree.add(snowCap);
       }
       tree.position.set(x, sampleAtBackdropHeight(theme, x), z);
