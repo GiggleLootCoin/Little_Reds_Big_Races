@@ -46,8 +46,8 @@ export function loadPersistedState(): PersistedState {
       : fallback.activeNames;
 
     return {
-      activeNames: validNames.length > 0 ? validNames : fallback.activeNames,
-      savedLists: Array.isArray(parsed.savedLists) && parsed.savedLists.length > 0
+      activeNames: Array.isArray(parsed.activeNames) ? validNames : fallback.activeNames,
+      savedLists: Array.isArray(parsed.savedLists)
         ? parsed.savedLists
         : fallback.savedLists,
       selectedEventId: parsed.selectedEventId && EVENT_MAP[parsed.selectedEventId] ? parsed.selectedEventId : fallback.selectedEventId,
