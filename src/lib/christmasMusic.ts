@@ -12,7 +12,14 @@ type MusicMasterId =
   | 'music_silent_night'
   | 'music_sugar_plum'
   | 'music_winter_magic'
-  | 'music_wish_box';
+  | 'music_wish_box'
+  | 'cc0_four_loop'
+  | 'cc0_lasso_lady'
+  | 'cc0_peaceful_days'
+  | 'cc0_head_in_the_sand'
+  | 'cc0_stage_2'
+  | 'cc0_doodle'
+  | 'cc0_a_place_i_call_home';
 
 const TRACK_MASTER_MAP: Record<string, MusicMasterId> = {
   'sleighbell-promenade': 'music_deck_halls',
@@ -20,6 +27,23 @@ const TRACK_MASTER_MAP: Record<string, MusicMasterId> = {
   'sugarplum-celesta': 'music_sugar_plum',
   'snowglobe-waltz': 'music_winter_magic',
   'silver-snowfall': 'music_wish_box',
+  'sunlit-river-regatta': 'cc0_four_loop',
+  'canyon-hoedown': 'cc0_lasso_lady',
+  'harvest-orchard-groove': 'cc0_peaceful_days',
+  'turbo-night-speedway': 'cc0_head_in_the_sand',
+  'adventure-trail-march': 'cc0_stage_2',
+  'confetti-bakery-swing': 'cc0_doodle',
+  'quiet-champions-piano': 'cc0_a_place_i_call_home',
+};
+
+const EXTERNAL_MASTER_URLS: Partial<Record<MusicMasterId, string>> = {
+  cc0_four_loop: 'https://raw.githubusercontent.com/S3M1TR4SH/asset-library/main/audio/music/opengameart-pauliuw/four_loop.mp3',
+  cc0_lasso_lady: 'https://raw.githubusercontent.com/S3M1TR4SH/asset-library/main/audio/music/opengameart-congusbongus/lasso_lady.mp3',
+  cc0_peaceful_days: 'https://raw.githubusercontent.com/S3M1TR4SH/asset-library/main/audio/music/juhani-junkala/peaceful_days.mp3',
+  cc0_head_in_the_sand: 'https://raw.githubusercontent.com/S3M1TR4SH/asset-library/main/audio/music/opengameart-congusbongus/head_in_the_sand.mp3',
+  cc0_stage_2: 'https://raw.githubusercontent.com/S3M1TR4SH/asset-library/main/audio/music/juhani-junkala/stage_2.mp3',
+  cc0_doodle: 'https://raw.githubusercontent.com/S3M1TR4SH/asset-library/main/audio/music/opengameart-stumpystrust/doodle.mp3',
+  cc0_a_place_i_call_home: 'https://raw.githubusercontent.com/S3M1TR4SH/asset-library/main/audio/music/juhani-junkala/a_place_i_call_home.mp3',
 };
 
 const musicBaseUrl = () => (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
@@ -840,7 +864,7 @@ class ChristmasMusicEngine {
     const ctx = this.ctx;
     const p = (async () => {
       try {
-        const res = await fetch(`${musicBaseUrl()}assets/audio/${id}.mp3`);
+        const res = await fetch(EXTERNAL_MASTER_URLS[id] ?? `${musicBaseUrl()}assets/audio/${id}.mp3`);
         if (!res.ok) return null;
         const arr = await res.arrayBuffer();
         const decoded = await ctx.decodeAudioData(arr);
