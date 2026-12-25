@@ -259,8 +259,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                   className="min-h-[48px] flex-1 rounded-xl border border-white/18 bg-[#0b0f17] px-4 text-sm text-white placeholder:text-slate-400 focus:border-[#ffe08a] focus:outline-none"
                 />
                 <button
-                  type="button"
-                  onClick={handleAddSingle}
+                  type="submit"
                   className="btn-championship flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold whitespace-nowrap sm:w-auto"
                 >
                   <Plus className="h-4 w-4" />
