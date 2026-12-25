@@ -546,7 +546,9 @@ export default function App() {
   const handleChangeNames = useCallback(
     (nextNames: string[]) => {
       setState((prev) => ({ ...prev, activeNames: nextNames }));
-      if (nextNames.length >= 2) {
+      if (nextNames.length > 0) {
+        // Keep the visible lineup in sync even while the roster is being entered
+        // one name at a time. The race-start guard still requires two racers.
         rebuildLineup(
           nextNames,
           stateRef.current.maxParticipants,
