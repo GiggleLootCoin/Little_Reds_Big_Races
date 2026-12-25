@@ -22,9 +22,9 @@ export function getDefaultState(): PersistedState {
     lightingMode: 'auto',
     qualityTier: 'auto',
     audio: {
-      muted: false,
-      sfxMuted: false,
-      musicMuted: false,
+      muted: true,
+      sfxMuted: true,
+      musicMuted: true,
       volume: 0.78,
       selectedTrackId: 'deck-the-halls-master',
     },
@@ -76,13 +76,13 @@ export function loadPersistedState(): PersistedState {
           ? parsed.qualityTier
           : fallback.qualityTier,
       audio: {
-        muted: Boolean(parsed.audio?.muted),
+        muted: typeof parsed.audio?.muted === 'boolean' ? parsed.audio.muted : true,
         sfxMuted: typeof parsed.audio?.sfxMuted === 'boolean'
           ? parsed.audio.sfxMuted
-          : Boolean(parsed.audio?.muted),
+          : true,
         musicMuted: typeof parsed.audio?.musicMuted === 'boolean'
           ? parsed.audio.musicMuted
-          : false,
+          : true,
         volume: typeof parsed.audio?.volume === 'number'
           ? Math.max(0, Math.min(1, parsed.audio.volume))
           : fallback.audio.volume,
