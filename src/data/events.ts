@@ -495,4 +495,4 @@ export const STARTER_PRESETS: Array<{ title: string; names: string[] }> = [
   },
 ];
 
-export const DURATION_PRESETS = [10, 15, 20, 30, 45, 60];
+export const DURATION_PRESETS = [15, 30, 60, 120, 300, 600, 900, 1200, 1800];
