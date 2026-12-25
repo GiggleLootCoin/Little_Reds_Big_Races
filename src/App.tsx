@@ -115,7 +115,7 @@ export default function App() {
   const [musicOpen, setMusicOpen] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [showCustomDuration, setShowCustomDuration] = useState<boolean>(false);
-  const [customDurInput, setCustomDurInput] = useState<string>(String(state.durationSec));
+  const [customDurInput, setCustomDurInput] = useState<string>(String(state.durationSec / 60));
 
   const [slots, setSlots] = useState<RacerSlot[]>(() =>
     buildRacerSlots(state.activeNames, state.maxParticipants, state.randomSampleFromPool)
@@ -466,7 +466,7 @@ export default function App() {
     raceAudio.unlock();
     raceAudio.playClick();
     setState((prev) => ({ ...prev, durationSec: clean }));
-    setCustomDurInput(String(clean));
+    setCustomDurInput(String(clean / 60));
     engineRef.current?.setDuration(clean);
     if (phaseRef.current !== 'racing' && phaseRef.current !== 'countdown') {
       setRemainingSec(clean);
@@ -1255,7 +1255,7 @@ export default function App() {
                   {/* Optional inline custom duration bar */}
                   {showCustomDuration && (
                     <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2 border-b border-white/10 pb-2.5">
-                      <span className="text-xs text-slate-300">Duration:</span>
+                      <span className="text-xs text-slate-300">Preset duration:</span>
                       {DURATION_PRESETS.map((sec) => (
                         <button
                           key={sec}
@@ -1274,21 +1274,23 @@ export default function App() {
                         onSubmit={(e) => {
                           e.preventDefault();
                           const val = Number(customDurInput);
-                          if (Number.isFinite(val) && val >= 1 && val <= 86400) {
-                            handleDurationSelect(val);
+                          if (Number.isFinite(val) && val > 0 && val <= 1440) {
+                            handleDurationSelect(Math.round(val * 60));
                             setShowCustomDuration(false);
                           }
                         }}
                         className="flex items-center gap-1.5"
                       >
+                        <span className="text-xs text-slate-300">Custom min</span>
                         <input
                           type="number"
-                          min={1}
-                          max={86400}
+                          min={0.25}
+                          max={1440}
+                          step={0.25}
                           value={customDurInput}
                           onChange={(e) => setCustomDurInput(e.target.value)}
                           className="h-[38px] w-16 rounded-lg border border-white/15 bg-[#0c0f15] px-2 text-center font-mono-tabular text-xs text-white focus:border-[#f5d27a] focus:outline-none"
-                          aria-label="Custom race duration in seconds"
+                          aria-label="Custom race duration in minutes"
                         />
                         <button
                           type="submit"
@@ -1342,7 +1344,7 @@ export default function App() {
                         className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
                       >
                         <SlidersHorizontal className="h-4 w-4 text-[#f5d27a]" />
-                        <span>Race Length</span><span className="font-mono-tabular">{state.durationSec}s</span>
+                        <span>Race Length</span><span className="font-mono-tabular">{state.durationSec < 60 ? `${state.durationSec}s` : `${Number((state.durationSec / 60).toFixed(2))} min`}</span>
                       </button>
 
                       <button
