@@ -467,7 +467,8 @@ class RaceAudioEngine {
   public playFinishFanfare(isHoliday = true): void {
     this.stopAtmosphere();
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    const masterGain = this.masterGain;
+    if (!ctx || !masterGain) return;
     const now = ctx.currentTime;
     // Original synthesized multi-layer championship sting with a sustained celebratory tail.
     const notes = [392, 493.88, 587.33, 783.99, 1046.5];
@@ -483,7 +484,7 @@ class RaceAudioEngine {
       g.gain.linearRampToValueAtTime(0.075 - i * 0.006, start + 0.06);
       g.gain.setValueAtTime(0.065 - i * 0.005, start + 0.45);
       g.gain.exponentialRampToValueAtTime(0.0001, start + 3.6);
-      osc.connect(filter); filter.connect(g); g.connect(this.masterGain);
+      osc.connect(filter); filter.connect(g); g.connect(masterGain);
       osc.start(start); osc.stop(start + 3.7);
     });
     if (isHoliday) this.richChime(1318.5, 2.4, 0.035, 0.7, 0.18);
