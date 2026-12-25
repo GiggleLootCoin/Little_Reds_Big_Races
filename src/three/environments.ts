@@ -911,7 +911,7 @@ function addTracksideSpectators(
   const handMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
   const hatMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.68 });
   const buttonMat = new THREE.MeshStandardMaterial({ color: '#f5d27a', metalness: 0.72, roughness: 0.28 });
-  disposables.push(torsoGeo, headGeo, neckGeo, armGeo, hairGeo, scarfGeo, eyeGeo, pupilGeo, noseGeo, mouthGeo, legGeo, handGeo, hatGeo, hatTopGeo, buttonGeo, torsoMat, skinMat, neckMat, armMat, hairMat, scarfMat, eyeMat, pupilMat, noseMat, mouthMat, trousersMat, handMat, hatMat, buttonMat);
+  disposables.push(torsoGeo, headGeo, neckGeo, armGeo, hairGeo, scarfGeo, eyeGeo, pupilGeo, noseGeo, mouthGeo, legGeo, handGeo, hatGeo, hatTopGeo, buttonGeo, torsoMat, skinMat, neckMat, armMat, hairMat, scarfMat, eyeMat, pupilMat, noseMat, mouthMat, trousersMat, handMat, hatMat);
 
   const torsos = new THREE.InstancedMesh(torsoGeo, torsoMat, count);
   const heads = new THREE.InstancedMesh(headGeo, skinMat, count);
@@ -991,14 +991,15 @@ function addTracksideSpectators(
     _specDummy.rotation.set(0, facing, 0); _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); hats.setMatrixAt(i, _specDummy.matrix);
     _specDummy.position.set(x, yBase + 1.15 * scale, z);
     _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); hatTops.setMatrixAt(i, _specDummy.matrix);
+    // Face orientation is shared by the facial features and jacket details.
+    const fx = Math.sin(facing), fz = Math.cos(facing);
+    const rx = Math.cos(facing), rz = -Math.sin(facing);
     // Small metallic coat buttons add readable tailoring detail to the crowd at distance.
     for (let b = 0; b < 3; b++) {
       _specDummy.position.set(x + fx * (0.292 * scale), yBase + (0.12 + b * 0.18) * scale, z + fz * (0.292 * scale));
       _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); buttons.setMatrixAt(i * 3 + b, _specDummy.matrix);
     }
     // Small face features make spectators read as people, not anonymous mannequins.
-    const fx = Math.sin(facing), fz = Math.cos(facing);
-    const rx = Math.cos(facing), rz = -Math.sin(facing);
     for (let eye = 0; eye < 2; eye++) {
       const offset = (eye === 0 ? -1 : 1) * 0.075 * scale;
       _specDummy.position.set(x + fx * 0.205 * scale + rx * offset, yBase + 0.80 * scale, z + fz * 0.205 * scale + rz * offset);
