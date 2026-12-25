@@ -562,13 +562,18 @@ export default function App() {
 
   const handleChangeMaxParticipants = useCallback(
     (nextMax: number) => {
-      setState((prev) => ({ ...prev, maxParticipants: nextMax }));
+      const safeMax = Math.max(2, Math.min(100, Math.round(nextMax)));
+      // Keep the ref current during rapid slider movement on touch screens.
+      stateRef.current = { ...stateRef.current, maxParticipants: safeMax };
+      setState((prev) => ({ ...prev, maxParticipants: safeMax }));
+      // Rebuild only the racer lineup; rebuilding the entire 3D world for
+      // every slider tick made the control feel unresponsive on mobile.
       rebuildLineup(
         stateRef.current.activeNames,
-        nextMax,
+        safeMax,
         stateRef.current.randomSampleFromPool,
         stateRef.current.selectedEventId,
-        true
+        false
       );
     },
     [rebuildLineup]
