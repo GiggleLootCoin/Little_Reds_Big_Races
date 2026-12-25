@@ -158,7 +158,7 @@ export class RaceEngine {
     this.renderer.toneMappingExposure = 1.08;
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
     // Keep GPU memory and fill-rate under control on phones; retain full detail on larger displays.
-    const maxDpr = isSmallScreen ? 1.1 : 2;
+    const maxDpr = isSmallScreen ? 1.28 : 2;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
     // Mobile shadow maps are disproportionately expensive; baked/contact shadows remain visible.
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && !isSmallScreen;
@@ -222,7 +222,7 @@ export class RaceEngine {
 
     this.rebuildScene(initialEvent, initialSlots);
 
-    if (!isSmallScreen && !this.isSoftwareGl && gl && !gl.isContextLost()) {
+    if (!this.isSoftwareGl && gl && !gl.isContextLost()) {
       const hasHalfFloatRT =
         this.renderer.capabilities.isWebGL2 &&
         Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
@@ -232,7 +232,7 @@ export class RaceEngine {
           const maxSamples = this.renderer.capabilities.maxSamples ?? 0;
           const totalPhysicalPixels = width * height * pr * pr;
           const safeSamples =
-            totalPhysicalPixels > 2_200_000 ? 0 : maxSamples >= 2 ? 2 : 0;
+            totalPhysicalPixels > (isSmallScreen ? 1_450_000 : 2_200_000) ? 0 : maxSamples >= 2 && !isSmallScreen ? 2 : 0;
           const msaaRT = new THREE.WebGLRenderTarget(width, height, {
             type: THREE.HalfFloatType,
             samples: safeSamples,
@@ -312,7 +312,7 @@ export class RaceEngine {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
-    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.75 : 2);
+    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.28 : 2);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr);
