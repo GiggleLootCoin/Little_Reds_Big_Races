@@ -3,6 +3,8 @@ import type { LightingMode, RaceEventDef, RaceThemeId } from '../types/race';
 import {
   createBannerTextTexture,
   createBarkTexture,
+  createClothTexturePair,
+  createKnitTexturePair,
   createCheckerTexture,
   createCottageWallTexture,
   createGiftWrapTexture,
@@ -1224,8 +1226,19 @@ function addTracksideSpectators(
   const flagGeo = new THREE.ShapeGeometry(flagShape);
   flagGeo.translate(0, 0.72, 0);
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72, metalness: 0.03 });
-  const coatTrimMat = new THREE.MeshStandardMaterial({ color: '#f3ede2', roughness: 0.9 });
+  // Shared high-detail fabric maps give every jacket and scarf visible weave, fiber relief and natural roughness.
+  const crowdCloth = createClothTexturePair('#ffffff', '#d9d9d9', '#ffffff', 8, 'felt');
+  const crowdKnit = createKnitTexturePair('#ffffff', '#dedede', 8);
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: crowdCloth.map,
+    normalMap: crowdCloth.normalMap,
+    roughnessMap: crowdCloth.roughnessMap,
+    normalScale: new THREE.Vector2(0.42, 0.42),
+    roughness: 0.88,
+    metalness: 0.01,
+  });
+  const coatTrimMat = new THREE.MeshStandardMaterial({ color: '#f3ede2', roughness: 0.94 });
   const headMats = faceTextures.map(
     (tex) => new THREE.MeshStandardMaterial({ map: tex, color: '#ffffff', roughness: 0.5 })
   );
@@ -1235,7 +1248,14 @@ function addTracksideSpectators(
   const hairMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82, side: THREE.DoubleSide });
   const hatMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86 });
   const pomMat = new THREE.MeshStandardMaterial({ color: '#faf6ef', roughness: 0.94 });
-  const scarfMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88 });
+  const scarfMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: crowdKnit.map,
+    normalMap: crowdKnit.normalMap,
+    roughnessMap: crowdKnit.roughnessMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.9,
+  });
   const legMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82 });
   const bootMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
   const poleMat = new THREE.MeshStandardMaterial({ color: '#6b472d', roughness: 0.68 });
