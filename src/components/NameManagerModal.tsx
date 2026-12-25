@@ -75,12 +75,12 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
       return;
     }
     if (avoidDuplicates && names.some((n) => n.toLowerCase() === cleaned.toLowerCase())) {
-      flash(\`"\${cleaned}" is already in your list.\`);
+      flash(`"${cleaned}" is already in your list.`);
       return;
     }
     onChangeNames([...names, cleaned]);
     setSingleName('');
-    flash(\`Added \${cleaned}.\`);
+    flash(`Added ${cleaned}.`);
   };
 
   const handleImportPaste = (replaceExisting: boolean) => {
