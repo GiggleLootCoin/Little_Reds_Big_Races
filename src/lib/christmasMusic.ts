@@ -790,6 +790,9 @@ interface SessionBus {
   disposed: boolean;
 }
 
+// Music playback is blocked until each recording and arrangement has verified commercial/YouTube rights.
+const MUSIC_RELEASE_APPROVED = false;
+
 class ChristmasMusicEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -948,6 +951,7 @@ class ChristmasMusicEngine {
   }
 
   private ensureAudio(): AudioContext | null {
+    if (!MUSIC_RELEASE_APPROVED) return null;
     if (typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
