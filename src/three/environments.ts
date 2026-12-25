@@ -3621,6 +3621,43 @@ function addWorldScenery(
   const theme = event.id;
   const tp: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
   addArtworkBackdrop(parent, halfWidth, event, isNight, disposables);
+  // Event-specific landmark silhouettes give each race a recognizable focal set piece.
+  const landmarkMat = new THREE.MeshStandardMaterial({
+    color: event.id === 'penguin' || event.id === 'polarbear' ? '#8ed9f2'
+      : event.id === 'gingerbread' || event.id === 'candy' || event.id === 'cake' ? '#f18aaf'
+      : event.id === 'nutcracker' || event.id === 'santa' ? '#d9ad58'
+      : event.id === 'car' || event.id === 'train' ? '#d94b38' : '#7bc6a0',
+    roughness: 0.38, metalness: 0.12, emissive: isNight ? '#35202a' : '#000000', emissiveIntensity: isNight ? 0.18 : 0
+  });
+  const landmarkTrim = new THREE.MeshStandardMaterial({ color: '#fff0c7', roughness: 0.3, metalness: 0.18 });
+  const archGeo = new THREE.TorusGeometry(3.4, 0.42, 12, 40, Math.PI);
+  const pillarGeo = new THREE.CylinderGeometry(0.48, 0.68, 5.2, 12);
+  const signGeo = new THREE.BoxGeometry(5.8, 1.25, 0.24);
+  disposables.push(landmarkMat, landmarkTrim, archGeo, pillarGeo, signGeo);
+  for (const side of [-1, 1]) {
+    const arch = new THREE.Group();
+    const top = new THREE.Mesh(archGeo, landmarkMat);
+    top.rotation.z = Math.PI;
+    top.position.y = 5.2;
+    top.castShadow = true;
+    arch.add(top);
+    for (const x of [-3.15, 3.15]) {
+      const pillar = new THREE.Mesh(pillarGeo, landmarkMat);
+      pillar.position.set(x, 2.5, 0);
+      pillar.castShadow = true;
+      arch.add(pillar);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), landmarkTrim);
+      cap.position.set(x, 5.25, 0);
+      arch.add(cap);
+    }
+    const plaque = new THREE.Mesh(signGeo, landmarkTrim);
+    plaque.position.set(0, 6.15, 0);
+    arch.add(plaque);
+    arch.position.set(TRACK_LENGTH * 0.5 - 12, 0, side * (halfWidth + 18));
+    arch.scale.setScalar(event.id === 'car' ? 1.12 : 0.9);
+    parent.add(arch);
+  }
+
   const sampleAt = (x: number): TrackSample => getTrackProfile(theme, x, tp);
 
   // Holiday/sweet garland bulbs along curved fences for festive worlds
