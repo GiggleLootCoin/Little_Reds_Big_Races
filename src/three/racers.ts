@@ -2607,6 +2607,28 @@ function createHolidayMugTexture(variant: number, primary: string, secondary: st
       ctx.stroke();
     }
   }
+  // Fine ceramic decoration: pinstripes, maker-style medallion and tiny seasonal
+  // motifs give each mug a designed collectible finish instead of a flat colour wrap.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,245,220,0.42)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(12, 12, 488, 232);
+  ctx.strokeStyle = 'rgba(255,220,135,0.72)';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(0, 58); ctx.lineTo(512, 58); ctx.moveTo(0, 198); ctx.lineTo(512, 198); ctx.stroke();
+  const medalX = 256, medalY = 128;
+  ctx.fillStyle = 'rgba(255,245,220,0.22)';
+  ctx.beginPath(); ctx.ellipse(medalX, medalY, 74, 58, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,235,180,0.82)';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(medalX, medalY, 74, 58, 0, 0, Math.PI * 2); ctx.stroke();
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4;
+    const x = medalX + Math.cos(a) * 54, y = medalY + Math.sin(a) * 42;
+    ctx.fillStyle = '#fff3d0';
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
   // Subtle ceramic glaze gradient sheen
   const g = ctx.createLinearGradient(0, 0, 0, 256);
   g.addColorStop(0, 'rgba(255,255,255,0.22)');
