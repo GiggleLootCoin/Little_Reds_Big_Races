@@ -157,9 +157,12 @@ export class RaceEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
-    // Keep GPU memory and fill-rate under control on phones; retain full detail on larger displays.
-    const maxDpr = isSmallScreen ? 1.28 : 2;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
+    // Budget resolution against the actual GPU instead of assuming every phone can sustain desktop fill-rate.
+    // Galaxy A12-class mobile GPUs benefit from a native-ish 1x render target; geometry and textures remain intact.
+    const maxTextureSize = this.renderer.capabilities.maxTextureSize || 2048;
+    const isConstrainedGpu = this.isSoftwareGl || maxTextureSize <= 4096;
+    const maxDpr = isSmallScreen ? (isConstrainedGpu ? 1 : 1.18) : (isConstrainedGpu ? 1.25 : 2);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     // Mobile shadow maps are disproportionately expensive; baked/contact shadows remain visible.
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && !isSmallScreen;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -312,7 +315,9 @@ export class RaceEngine {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
-    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.28 : 2);
+    const maxTextureSize = this.renderer.capabilities.maxTextureSize || 2048;
+    const isConstrainedGpu = this.isSoftwareGl || maxTextureSize <= 4096;
+    const pr = Math.min(window.devicePixelRatio || 1, isSmallScreen ? (isConstrainedGpu ? 1 : 1.18) : (isConstrainedGpu ? 1.25 : 2));
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr);
