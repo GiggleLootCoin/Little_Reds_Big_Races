@@ -23,11 +23,11 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({
   const podium = result.finishOrder.slice(0, 3);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center p-3 sm:items-center sm:p-6 safe-top safe-bottom">
-      <div className="animate-winner-pop scroll-clean pointer-events-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border-[1.5px] border-[#f5d27a]/80 bg-[#0e121b] text-[#fff8ed] shadow-[0_32px_96px_rgba(0,0,0,0.85)]">
+    <div className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center p-3 sm:items-center sm:p-6 safe-top safe-bottom safe-x">
+      <div className="animate-winner-pop scroll-clean pointer-events-auto max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border-[1.5px] border-[#f5d27a]/80 bg-[#0e121b] text-[#fff8ed] shadow-[0_32px_96px_rgba(0,0,0,0.85)]">
         {/* Champion Banner */}
         <div
-          className="relative border-b border-[#f5d27a]/30 px-6 pt-6 pb-5 text-center sm:px-8"
+          className="relative border-b border-[#f5d27a]/30 px-4 pt-5 pb-4 text-center sm:px-8 sm:pt-6 sm:pb-5"
           style={{
             background: `linear-gradient(135deg, ${winner.colorHex}e8 0%, #151926 94%)`,
           }}
@@ -50,7 +50,7 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({
         </div>
 
         {/* Podium & Actions */}
-        <div className="space-y-5 px-6 py-6 sm:px-8">
+        <div className="space-y-4 sm:space-y-5 px-4 py-4 sm:px-8 sm:py-6">
           {podium.length > 1 && (
             <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-b border-white/10 pb-4 text-sm text-slate-200">
               {podium.map((slot, idx) => (

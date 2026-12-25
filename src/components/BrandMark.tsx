@@ -9,8 +9,8 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 'compact', classNam
   if (size === 'hero') {
     return (
       <div className={`flex flex-col items-start gap-2 select-none ${className}`}>
-        <div className="flex items-center gap-4 sm:gap-5">
-          <div className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-[#ffe08a] shadow-[0_16px_40px_rgba(0,0,0,0.78),0_0_24px_rgba(245,210,122,0.24)] bg-[#101520]">
+        <div className="flex items-center gap-3 sm:gap-5">
+          <div className="relative h-16 w-16 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-[#ffe08a] shadow-[0_16px_40px_rgba(0,0,0,0.78),0_0_24px_rgba(245,210,122,0.24)] bg-[#101520]">
             <img
               src={`${import.meta.env.BASE_URL}images/logo-hero.jpg`}
               alt="Little Red's Big Races emblem"
@@ -23,12 +23,12 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 'compact', classNam
               Little Red&apos;s
             </div>
             <h1
-              className="font-display text-gold-gradient text-4xl sm:text-5xl md:text-[4rem] font-black leading-[0.94] tracking-[-0.03em]"
+              className="font-display text-gold-gradient text-[2.15rem] sm:text-5xl md:text-[4rem] font-black leading-[0.94] tracking-[-0.03em]"
               style={{ textWrap: 'balance' }}
             >
               Big Races
             </h1>
-            <div className="mt-1.5 text-xs sm:text-[13.5px] font-bold tracking-[0.04em] text-[#fff6df] text-hud-crisp">
+            <div className="mt-1 sm:mt-1.5 text-[11.5px] sm:text-[13.5px] font-bold tracking-[0.04em] text-[#fff6df] text-hud-crisp">
               3D Holiday &amp; Party Race Arena
             </div>
           </div>
@@ -51,8 +51,8 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 'compact', classNam
   }
 
   return (
-    <div className={`flex items-center gap-2.5 select-none ${className}`}>
-      <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[#ffe08a]/85 bg-[#101520] shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+    <div className={`flex min-w-0 max-w-full items-center gap-2 sm:gap-2.5 select-none ${className}`}>
+      <div className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 overflow-hidden rounded-lg border border-[#ffe08a]/85 bg-[#101520] shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
         <img
           src={`${import.meta.env.BASE_URL}images/icon-192.png`}
           alt=""
@@ -61,7 +61,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 'compact', classNam
           referrerPolicy="no-referrer"
         />
       </div>
-      <span className="font-display text-base sm:text-lg font-extrabold tracking-[-0.015em] text-[#fff9ef] whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)]">
+      <span className="min-w-0 truncate font-display text-sm sm:text-lg font-extrabold tracking-[-0.015em] text-[#fff9ef] drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)]">
         Little Red&apos;s Big Races
       </span>
     </div>

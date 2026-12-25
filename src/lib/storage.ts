@@ -14,7 +14,7 @@ export function getDefaultState(): PersistedState {
       updatedAt: now - idx * 1000,
     })),
     selectedEventId: 'snowman',
-    durationSec: 600,
+    durationSec: 30,
     maxParticipants: 30,
     randomSampleFromPool: true,
     avoidDuplicates: true,
@@ -24,9 +24,9 @@ export function getDefaultState(): PersistedState {
     audio: {
       muted: false,
       sfxMuted: false,
-      musicMuted: true,
-      volume: 0.76,
-      selectedTrackId: 'snowglobe-waltz',
+      musicMuted: false,
+      volume: 0.78,
+      selectedTrackId: 'deck-the-halls-master',
     },
     history: [],
   };
@@ -46,13 +46,13 @@ export function loadPersistedState(): PersistedState {
       : fallback.activeNames;
 
     return {
-      activeNames: Array.isArray(parsed.activeNames) ? validNames : fallback.activeNames,
-      savedLists: Array.isArray(parsed.savedLists)
+      activeNames: validNames.length > 0 ? validNames : fallback.activeNames,
+      savedLists: Array.isArray(parsed.savedLists) && parsed.savedLists.length > 0
         ? parsed.savedLists
         : fallback.savedLists,
       selectedEventId: parsed.selectedEventId && EVENT_MAP[parsed.selectedEventId] ? parsed.selectedEventId : fallback.selectedEventId,
       durationSec: typeof parsed.durationSec === 'number'
-        ? Math.max(1, Math.min(86400, Math.round(parsed.durationSec)))
+        ? Math.max(5, Math.min(7200, Math.round(parsed.durationSec)))
         : fallback.durationSec,
       maxParticipants: typeof parsed.maxParticipants === 'number'
         ? Math.max(2, Math.min(100, Math.round(parsed.maxParticipants)))
@@ -82,13 +82,13 @@ export function loadPersistedState(): PersistedState {
           : Boolean(parsed.audio?.muted),
         musicMuted: typeof parsed.audio?.musicMuted === 'boolean'
           ? parsed.audio.musicMuted
-          : true,
+          : false,
         volume: typeof parsed.audio?.volume === 'number'
           ? Math.max(0, Math.min(1, parsed.audio.volume))
           : fallback.audio.volume,
         selectedTrackId: typeof parsed.audio?.selectedTrackId === 'string' && parsed.audio.selectedTrackId.length > 0
           ? parsed.audio.selectedTrackId
-          : 'snowglobe-waltz',
+          : 'deck-the-halls-master',
       },
       history: Array.isArray(parsed.history) ? parsed.history.slice(0, 25) : [],
     };

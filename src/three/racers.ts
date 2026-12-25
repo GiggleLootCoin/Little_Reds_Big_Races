@@ -43,9 +43,9 @@ function makeMat(
   extra?: Partial<THREE.MeshPhysicalMaterialParameters>
 ): THREE.MeshPhysicalMaterial {
   const surfaceFinish: THREE.MeshPhysicalMaterialParameters = {
-    clearcoat: roughness < 0.34 ? 0.48 : roughness < 0.58 ? 0.24 : 0.05,
-    clearcoatRoughness: roughness < 0.34 ? 0.16 : 0.34,
-    envMapIntensity: metalness > 0.25 ? 1.42 : 1.08,
+    clearcoat: roughness < 0.34 ? 0.62 : roughness < 0.58 ? 0.32 : 0.1,
+    clearcoatRoughness: roughness < 0.34 ? 0.14 : 0.28,
+    envMapIntensity: metalness > 0.25 ? 1.62 : 1.18,
   };
   return new THREE.MeshPhysicalMaterial({ color, roughness, metalness, ...surfaceFinish, ...extra });
 }
@@ -203,6 +203,382 @@ function addContactShadow(
   return mesh;
 }
 
+// =========================================================================
+// AAA Sculpted Anatomy Helpers (Cached Shared Geometries -> Zero GC Bloat)
+// =========================================================================
+
+type HandStyle = 'human' | 'gloved' | 'icing' | 'twig';
+type FaceExpression = 'joyful' | 'determined' | 'excited' | 'cheerful';
+
+let _handGeoCache: {
+  palm: THREE.BufferGeometry;
+  heel: THREE.BufferGeometry;
+  fingerSeg: THREE.BufferGeometry;
+  fingerTip: THREE.BufferGeometry;
+  nail: THREE.BufferGeometry;
+  knuckleRidge: THREE.BufferGeometry;
+  twigSeg: THREE.BufferGeometry;
+  earOuter: THREE.BufferGeometry;
+  earInner: THREE.BufferGeometry;
+  sclera: THREE.BufferGeometry;
+  iris: THREE.BufferGeometry;
+  pupil: THREE.BufferGeometry;
+  glintBig: THREE.BufferGeometry;
+  glintSmall: THREE.BufferGeometry;
+  eyelid: THREE.BufferGeometry;
+} | null = null;
+
+function getSharedAnatomyGeos() {
+  if (!_handGeoCache) {
+    const palm = new THREE.SphereGeometry(0.068, 16, 12);
+    palm.scale(0.68, 1.05, 0.96);
+    const heel = new THREE.SphereGeometry(0.046, 12, 10);
+    heel.scale(0.75, 0.85, 0.92);
+    const fingerSeg = new THREE.CapsuleGeometry(0.0175, 0.048, 6, 10);
+    const fingerTip = new THREE.SphereGeometry(0.0175, 10, 8);
+    const nail = new THREE.SphereGeometry(0.013, 8, 6);
+    nail.scale(0.35, 0.95, 0.82);
+    const knuckleRidge = new THREE.CapsuleGeometry(0.0085, 0.036, 4, 8);
+    const twigSeg = new THREE.CylinderGeometry(0.011, 0.018, 0.088, 7);
+    const earOuter = new THREE.SphereGeometry(0.072, 14, 12);
+    earOuter.scale(0.45, 1.08, 0.72);
+    const earInner = new THREE.SphereGeometry(0.042, 10, 8);
+    earInner.scale(0.32, 0.82, 0.56);
+    const sclera = new THREE.SphereGeometry(0.046, 16, 14);
+    sclera.scale(0.78, 1.04, 1.0);
+    const iris = new THREE.CircleGeometry(0.029, 18);
+    const pupil = new THREE.CircleGeometry(0.016, 14);
+    const glintBig = new THREE.SphereGeometry(0.011, 8, 8);
+    const glintSmall = new THREE.SphereGeometry(0.0058, 6, 6);
+    const eyelid = new THREE.TorusGeometry(0.045, 0.011, 8, 14, Math.PI * 1.04);
+
+    for (const g of [
+      palm, heel, fingerSeg, fingerTip, nail, knuckleRidge, twigSeg,
+      earOuter, earInner, sclera, iris, pupil, glintBig, glintSmall, eyelid,
+    ]) {
+      g.userData.sharedAsset = true;
+    }
+    _handGeoCache = {
+      palm, heel, fingerSeg, fingerTip, nail, knuckleRidge, twigSeg,
+      earOuter, earInner, sclera, iris, pupil, glintBig, glintSmall, eyelid,
+    };
+  }
+  return _handGeoCache;
+}
+
+const _sharedAnatomyMats = new Map<string, THREE.Material>();
+function getSharedAnatomyMat(key: string, factory: () => THREE.Material): THREE.Material {
+  let m = _sharedAnatomyMats.get(key);
+  if (!m) {
+    m = factory();
+    m.userData.sharedAsset = true;
+    _sharedAnatomyMats.set(key, m);
+  }
+  return m;
+}
+
+/**
+ * Anatomically sculpted 5-finger hand (palm + heel pad + opposable thumb + 4 curved articulated fingers).
+ * Pivoted cleanly at the wrist (y = 0) extending downward along -Y, palm facing inward/down, thumb forward (+X).
+ */
+function buildArticulatedHand(
+  mat: THREE.Material,
+  side: number,
+  scale = 1.0,
+  style: HandStyle = 'human',
+  stitchHex = '#f5d27a',
+  tipMat?: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+  const geos = getSharedAnatomyGeos();
+  const fingerMat = tipMat ?? mat;
+  const nailMat = getSharedAnatomyMat(
+    `nail:${style}`,
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: style === 'human' ? '#f8dfd6' : style === 'icing' ? '#fffdf8' : '#2a2220',
+        roughness: 0.22,
+        metalness: 0.04,
+        clearcoat: 0.85,
+      })
+  );
+  const stitchMat = getSharedAnatomyMat(
+    `stitch:${stitchHex}`,
+    () => new THREE.MeshStandardMaterial({ color: stitchHex, roughness: 0.35, metalness: 0.65 })
+  );
+
+  if (style === 'twig') {
+    // Articulated 5-branch wooden twig hand for Snowman!
+    const palmNode = new THREE.Mesh(geos.heel, mat);
+    palmNode.position.set(0, -0.025, 0);
+    palmNode.scale.set(0.9, 1.05, 1.15);
+    g.add(palmNode);
+
+    const twigs: Array<[number, number, number, number, number, number]> = [
+      // [x, y, z, rotX, rotZ, lenScale] — thumb + 4 spread crooked fingers
+      [0.055, -0.03, -side * 0.025, -0.2 * side, -0.95, 0.92],
+      [0.032, -0.088, -side * 0.03, -0.28 * side, -0.24, 1.18],
+      [0.008, -0.105, 0.0, -0.04 * side, -0.06, 1.38],
+      [-0.018, -0.095, side * 0.028, 0.2 * side, 0.14, 1.22],
+      [-0.038, -0.078, side * 0.052, 0.42 * side, 0.3, 0.95],
+    ];
+    for (const [tx, ty, tz, rx, rz, ls] of twigs) {
+      const twig = new THREE.Group();
+      twig.position.set(tx, ty, tz);
+      twig.rotation.set(rx, 0, rz);
+      const seg1 = new THREE.Mesh(geos.twigSeg, mat);
+      seg1.position.y = -0.038 * ls;
+      seg1.scale.set(1, ls, 1);
+      const seg2 = new THREE.Mesh(geos.twigSeg, mat);
+      seg2.position.set(0.01, -0.105 * ls, 0);
+      seg2.rotation.z = -0.26;
+      seg2.scale.set(0.72, ls * 0.8, 0.72);
+      twig.add(seg1, seg2);
+      g.add(twig);
+    }
+    g.scale.setScalar(scale);
+    return g;
+  }
+
+  // Sculpted palm + heel pad
+  const palm = new THREE.Mesh(geos.palm, mat);
+  palm.position.set(0, -0.062, 0);
+  const heel = new THREE.Mesh(geos.heel, mat);
+  heel.position.set(0.015, -0.024, -side * 0.018);
+  g.add(palm, heel);
+
+  // Subtle decorative dorsal stitching ribs on tailored leather/dress gloves
+  if (style === 'gloved') {
+    for (const rz of [-0.024, 0, 0.024]) {
+      const rib = new THREE.Mesh(geos.knuckleRidge, stitchMat);
+      rib.position.set(0.0, -0.064, side * (0.044 + (rz === 0 ? 0.004 : 0)));
+      rib.rotation.z = rz * 2.2;
+      rib.scale.set(0.42, 1.0, 0.42);
+      g.add(rib);
+    }
+  }
+
+  // 4 Individual Curved Articulated Fingers (index -> pinky with natural arc & splay)
+  const fingerDefs = [
+    { x: 0.034, z: -side * 0.016, splayX: 0.24, len: 0.94, curl: 0.34, thick: 0.96 }, // Index
+    { x: 0.012, z: -side * 0.004, splayX: 0.06, len: 1.08, curl: 0.42, thick: 1.0 },  // Middle
+    { x: -0.012, z: side * 0.006, splayX: -0.08, len: 0.98, curl: 0.48, thick: 0.95 }, // Ring
+    { x: -0.034, z: side * 0.016, splayX: -0.22, len: 0.78, curl: 0.56, thick: 0.84 }, // Pinky
+  ];
+  for (const f of fingerDefs) {
+    const fBase = new THREE.Group();
+    fBase.position.set(f.x, -0.118, f.z);
+    fBase.rotation.set(f.curl * 0.35 * -side, 0, f.splayX);
+
+    const prox = new THREE.Mesh(geos.fingerSeg, fingerMat);
+    prox.position.y = -0.03 * f.len;
+    prox.scale.set(f.thick, f.len * 0.88, f.thick);
+
+    const fDist = new THREE.Group();
+    fDist.position.set(0, -0.062 * f.len, 0);
+    fDist.rotation.x = f.curl * -side * 0.68;
+
+    const dist = new THREE.Mesh(geos.fingerSeg, fingerMat);
+    dist.position.y = -0.025 * f.len;
+    dist.scale.set(f.thick * 0.88, f.len * 0.74, f.thick * 0.88);
+    const tip = new THREE.Mesh(geos.fingerTip, fingerMat);
+    tip.position.y = -0.056 * f.len;
+    tip.scale.setScalar(f.thick * 0.88);
+
+    fDist.add(dist, tip);
+    if (style === 'human' || style === 'icing') {
+      const nail = new THREE.Mesh(geos.nail, nailMat);
+      nail.position.set(0, -0.052 * f.len, side * 0.013 * f.thick);
+      fDist.add(nail);
+    }
+    fBase.add(prox, fDist);
+    g.add(fBase);
+  }
+
+  // Opposable Angled Articulated Thumb (facing forward +X!)
+  const thumbBase = new THREE.Group();
+  thumbBase.position.set(0.044, -0.058, -side * 0.016);
+  thumbBase.rotation.set(-side * 0.36, 0, -0.78);
+  const tProx = new THREE.Mesh(geos.fingerSeg, fingerMat);
+  tProx.position.y = -0.024;
+  tProx.scale.set(1.16, 0.74, 1.16);
+  const tDist = new THREE.Group();
+  tDist.position.set(0, -0.048, 0);
+  tDist.rotation.z = 0.28;
+  const tTip = new THREE.Mesh(geos.fingerSeg, fingerMat);
+  tTip.position.y = -0.02;
+  tTip.scale.set(1.02, 0.62, 1.02);
+  tDist.add(tTip);
+  if (style === 'human' || style === 'icing') {
+    const tNail = new THREE.Mesh(geos.nail, nailMat);
+    tNail.position.set(0.012, -0.036, 0);
+    tNail.rotation.y = Math.PI / 2;
+    tDist.add(tNail);
+  }
+  thumbBase.add(tProx, tDist);
+  g.add(thumbBase);
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/** Expressive multi-part eye (sclera, colored iris ring, pupil, dual catchlights, upper eyelid & eyebrow) */
+function addDetailedEye(
+  parent: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  side: number,
+  irisHex: string,
+  browMat: THREE.Material,
+  skinLidMat: THREE.Material,
+  scale = 1.0,
+  expression: FaceExpression = 'cheerful'
+): void {
+  const geos = getSharedAnatomyGeos();
+  const eg = new THREE.Group();
+  eg.position.set(x, y, z);
+  eg.rotation.y = Math.PI / 2; // Local +Z faces outward along +X
+
+  const scleraMat = getSharedAnatomyMat(
+    'sclera',
+    () => new THREE.MeshPhysicalMaterial({ color: '#fcfcfa', roughness: 0.14, metalness: 0.0, clearcoat: 0.9 })
+  );
+  const irisMat = getSharedAnatomyMat(
+    `iris:${irisHex}`,
+    () => new THREE.MeshPhysicalMaterial({ color: irisHex, roughness: 0.2, metalness: 0.05, clearcoat: 0.85 })
+  );
+  const pupilMat = getSharedAnatomyMat(
+    'pupil',
+    () => new THREE.MeshStandardMaterial({ color: '#0d0b0e', roughness: 0.12, metalness: 0.1 })
+  );
+  const glintMat = getSharedAnatomyMat(
+    'glint',
+    () => new THREE.MeshBasicMaterial({ color: '#ffffff' })
+  );
+
+  const eyeBall = new THREE.Mesh(geos.sclera, scleraMat);
+  eyeBall.rotation.y = Math.PI / 2;
+  const iris = new THREE.Mesh(geos.iris, irisMat);
+  iris.position.set(0, 0.002, 0.0365);
+  const pupil = new THREE.Mesh(geos.pupil, pupilMat);
+  pupil.position.set(0, 0.002, 0.0375);
+  const glint1 = new THREE.Mesh(geos.glintBig, glintMat);
+  glint1.position.set(-0.011 * side, 0.014, 0.04);
+  const glint2 = new THREE.Mesh(geos.glintSmall, glintMat);
+  glint2.position.set(0.011 * side, -0.01, 0.04);
+
+  // Upper eyelid & subtle lash line sculpting real facial character!
+  const lid = new THREE.Mesh(geos.eyelid, skinLidMat);
+  lid.position.set(0, expression === 'determined' ? 0.008 : 0.014, 0.018);
+  lid.rotation.z = expression === 'determined' ? side * -0.22 : side * 0.06;
+  const lash = new THREE.Mesh(geos.eyelid, pupilMat);
+  lash.position.set(0, 0.012, 0.025);
+  lash.scale.set(1.02, 0.42, 0.5);
+  lash.rotation.z = expression === 'determined' ? side * -0.2 : side * 0.05;
+
+  // Expressive arched eyebrow
+  const brow = new THREE.Mesh(geos.fingerSeg, browMat);
+  brow.position.set(0, expression === 'excited' ? 0.088 : 0.072, 0.024);
+  brow.rotation.z =
+    Math.PI / 2 +
+    (expression === 'determined'
+      ? side * 0.34
+      : expression === 'excited'
+      ? side * -0.24
+      : side * -0.14);
+  brow.scale.set(1.05, 1.35, 0.85);
+
+  eg.add(eyeBall, iris, pupil, glint1, glint2, lid, lash, brow);
+  eg.scale.setScalar(scale);
+  parent.add(eg);
+}
+
+/** Expressive sculpted smiling / shouting / grinning mouth with lips and teeth */
+function addExpressiveMouth(
+  parent: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  scale = 1.0,
+  expression: FaceExpression = 'joyful'
+): void {
+  const mg = new THREE.Group();
+  mg.position.set(x, y, z);
+  mg.rotation.y = Math.PI / 2;
+
+  const lipMat = getSharedAnatomyMat(
+    'lip',
+    () => new THREE.MeshPhysicalMaterial({ color: '#b83c48', roughness: 0.44, clearcoat: 0.35 })
+  );
+  const darkMouthMat = getSharedAnatomyMat(
+    'mouthIn',
+    () => new THREE.MeshStandardMaterial({ color: '#5c1822', roughness: 0.72 })
+  );
+  const teethMat = getSharedAnatomyMat(
+    'teeth',
+    () => new THREE.MeshPhysicalMaterial({ color: '#faf7f0', roughness: 0.25, clearcoat: 0.65 })
+  );
+
+  if (expression === 'excited') {
+    const hole = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), darkMouthMat);
+    hole.scale.set(1.25, 1.0, 0.42);
+    const teeth = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), teethMat);
+    teeth.scale.set(1.18, 0.38, 0.4);
+    teeth.position.y = 0.02;
+    const lipRing = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.011, 8, 16), lipMat);
+    lipRing.scale.set(1.24, 1.0, 0.6);
+    mg.add(hole, teeth, lipRing);
+  } else {
+    const smileArc = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 16, Math.PI), lipMat);
+    smileArc.rotation.z = Math.PI;
+    const teeth = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.011, 6, 12, Math.PI * 0.76), teethMat);
+    teeth.rotation.z = Math.PI + 0.38;
+    teeth.position.y = 0.008;
+    mg.add(smileArc, teeth);
+    if (expression === 'joyful') {
+      const inner = new THREE.Mesh(new THREE.CircleGeometry(0.058, 12, Math.PI, Math.PI), darkMouthMat);
+      inner.position.z = -0.004;
+      mg.add(inner);
+    }
+  }
+  mg.scale.setScalar(scale);
+  parent.add(mg);
+}
+
+/** Contoured 3D ears (rounded human or pointed elf) with inner shell recess */
+function addSculptedEars(
+  parent: THREE.Object3D,
+  y: number,
+  z: number,
+  skinMat: THREE.Material,
+  scale = 1.0,
+  pointed = false
+): void {
+  const geos = getSharedAnatomyGeos();
+  const innerMat = getSharedAnatomyMat(
+    'earInnerTint',
+    () => new THREE.MeshStandardMaterial({ color: '#c98874', roughness: 0.72 })
+  );
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Group();
+    ear.position.set(-0.02, y, side * z);
+    if (pointed) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.27, 10), skinMat);
+      cone.rotation.x = side * Math.PI * 0.42;
+      cone.rotation.z = 0.35;
+      ear.add(cone);
+    } else {
+      const outer = new THREE.Mesh(geos.earOuter, skinMat);
+      const inner = new THREE.Mesh(geos.earInner, innerMat);
+      inner.position.set(0.016, 0, side * 0.012);
+      ear.add(outer, inner);
+    }
+    ear.scale.setScalar(scale);
+    parent.add(ear);
+  }
+}
+
 function buildSnowman(primary: string, secondary: string, num: number): RigParts {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -345,11 +721,14 @@ function buildSnowman(primary: string, secondary: string, num: number): RigParts
     arm.position.set(0.08, 0.04, side * 0.24);
     const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.038, 8, 14), trimMat);
     cuff.position.set(0.12, 0.08, side * 0.4);
-    const mitt = new THREE.Mesh(new THREE.SphereGeometry(0.128, 12, 10), mittenMat);
-    mitt.position.set(0.14, 0.1, side * 0.49);
-    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mittenMat);
-    thumb.position.set(0.2, 0.14, side * 0.45);
-    g.add(arm, cuff, mitt, thumb);
+    const mitt = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), mittenMat);
+    mitt.position.set(0.12, 0.08, side * 0.41);
+    // Real 5-branch articulated wooden twig hand!
+    const twigHand = buildArticulatedHand(woodMat, side, 1.38, 'twig');
+    twigHand.position.set(0.14, 0.1, side * 0.45);
+    twigHand.rotation.x = side * (Math.PI / 2 - 0.25);
+    twigHand.rotation.z = -0.18;
+    g.add(arm, cuff, mitt, twigHand);
     if (side > 0) {
       // Glowing warm brass lantern held out in Snowman's left hand matching artwork!
       const lanternBody = new THREE.Mesh(
@@ -451,7 +830,7 @@ function buildGingerbread(primary: string, secondary: string, num: number): RigP
   head.add(smile, frostWave, hairCurl);
   body.add(head);
 
-  const buildLimb = (y: number, z: number, len: number, r: number, cuffY: number, isLeg: boolean) => {
+  const buildLimb = (y: number, z: number, len: number, r: number, cuffY: number, isLeg: boolean, side = 1) => {
     const g = new THREE.Group();
     g.position.set(0, y, z);
     const limb = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 8, 12), doughMat);
@@ -461,17 +840,22 @@ function buildGingerbread(primary: string, secondary: string, num: number): RigP
     cuff.position.y = cuffY;
     g.add(limb, cuff);
     if (isLeg) {
-      const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), accentMat);
-      shoe.scale.set(1.35, 0.65, 0.9);
+      const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), accentMat);
+      shoe.scale.set(1.38, 0.68, 0.92);
       shoe.position.set(0.08, -len - 0.04, 0);
       g.add(shoe);
+    } else {
+      // Sculpted 5-finger gingerbread cookie hand with piped icing trim!
+      const hand = buildArticulatedHand(doughMat, side, 1.18, 'icing', '#fffaf2');
+      hand.position.y = -len * 0.88;
+      g.add(hand);
     }
     return g;
   };
-  const leftArm = buildLimb(1.25, 0.37, 0.38, 0.115, -0.32, false);
-  const rightArm = buildLimb(1.25, -0.37, 0.38, 0.115, -0.32, false);
-  const leftLeg = buildLimb(0.6, 0.19, 0.42, 0.13, -0.34, true);
-  const rightLeg = buildLimb(0.6, -0.19, 0.42, 0.13, -0.34, true);
+  const leftArm = buildLimb(1.25, 0.37, 0.38, 0.115, -0.32, false, 1);
+  const rightArm = buildLimb(1.25, -0.37, 0.38, 0.115, -0.32, false, -1);
+  const leftLeg = buildLimb(0.6, 0.19, 0.42, 0.13, -0.34, true, 1);
+  const rightLeg = buildLimb(0.6, -0.19, 0.42, 0.13, -0.34, true, -1);
   body.add(leftArm, rightArm, leftLeg, rightLeg);
 
   return { root, body, head, leftArm, rightArm, leftLeg, rightLeg, labelAnchorY: 2.52 };
@@ -549,18 +933,18 @@ function buildSanta(primary: string, secondary: string, num: number): RigParts {
   bridge.position.set(0.29, 0.09, 0);
   head.add(skull, beard, stacheL, stacheR, nose, bridge);
 
+  const santaExpr: FaceExpression = num % 3 === 0 ? 'joyful' : num % 3 === 1 ? 'cheerful' : 'excited';
+  const santaIris = num % 4 === 0 ? '#2b6cb0' : num % 4 === 1 ? '#2f855a' : '#4a3525';
+  addSculptedEars(head, 0.02, 0.285, skinMat, 0.95, false);
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), makeMat('#1d2028', 0.15, 0.2));
-    eye.position.set(0.26, 0.09, side * 0.1);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 6), makeMat('#ffffff', 0.08, 0));
-    glint.position.set(0.288, 0.104, side * 0.096);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.013, 8, 16), goldMat);
+    addDetailedEye(head, 0.262, 0.09, side * 0.1, side, santaIris, furMat, skinMat, 0.95, santaExpr);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.013, 10, 20), goldMat);
     rim.rotation.y = Math.PI / 2;
-    rim.position.set(0.278, 0.09, side * 0.1);
-    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.085, 6, 8), furMat);
-    brow.rotation.x = Math.PI / 2 + side * -0.18;
-    brow.position.set(0.26, 0.175, side * 0.1);
-    head.add(eye, glint, rim, brow);
+    rim.position.set(0.296, 0.09, side * 0.1);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), makeMat('#ee8d98', 0.65, 0));
+    cheek.scale.set(0.35, 0.72, 1.0);
+    cheek.position.set(0.245, -0.025, side * 0.175);
+    head.add(rim, cheek);
   }
 
   const hatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.078, 12, 26), furMat);
@@ -605,8 +989,8 @@ function buildSanta(primary: string, secondary: string, num: number): RigParts {
     const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.042, 8, 14), furMat);
     cuff.rotation.x = Math.PI / 2;
     cuff.position.y = -0.35;
-    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.112, 10, 8), beltMat);
-    glove.position.y = -0.44;
+    const glove = buildArticulatedHand(beltMat, side, 1.24, 'gloved', '#f2c249');
+    glove.position.y = -0.37;
     g.add(sleeve, cuff, glove);
     return g;
   };
@@ -835,20 +1219,21 @@ function buildCaroler(primary: string, secondary: string, num: number): RigParts
   const hollyBerry = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), makeMat('#e02432', 0.2, 0.1));
   hollyBerry.position.set(0.21, 0.31, 0.12);
   head.add(skull, topHat, hBand, hollyLeaf, hollyBerry);
+  const carolerExpr: FaceExpression = num % 3 === 0 ? 'joyful' : num % 3 === 1 ? 'excited' : 'cheerful';
+  const carolerIris = num % 4 === 0 ? '#2b6cb0' : num % 4 === 1 ? '#5c3c24' : num % 4 === 2 ? '#2f7a55' : '#6b4c35';
+  const carolerBrowMat = makeMat(num % 2 === 0 ? '#3a261c' : '#6d472c', 0.84, 0);
+  addSculptedEars(head, 0.01, 0.258, skinMat, 0.92, false);
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), hatMat);
-    eye.position.set(0.23, 0.05, side * 0.09);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 6), makeMat('#ffffff', 0.08, 0));
-    glint.position.set(0.258, 0.064, side * 0.086);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), makeMat('#ef8c98', 0.65, 0));
-    cheek.scale.set(0.35, 0.7, 1);
-    cheek.position.set(0.22, -0.04, side * 0.16);
-    head.add(eye, glint, cheek);
+    addDetailedEye(head, 0.232, 0.055, side * 0.09, side, carolerIris, carolerBrowMat, skinMat, 0.92, carolerExpr);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), makeMat('#ef8c98', 0.65, 0));
+    cheek.scale.set(0.35, 0.72, 1);
+    cheek.position.set(0.222, -0.04, side * 0.16);
+    head.add(cheek);
   }
-  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), makeMat('#b8444c', 0.5, 0));
-  mouth.scale.set(0.5, 1.0, 0.8);
-  mouth.position.set(0.245, -0.09, 0);
-  head.add(mouth);
+  const cNose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), makeMat('#e5a58b', 0.56, 0));
+  cNose.position.set(0.262, -0.005, 0);
+  head.add(cNose);
+  addExpressiveMouth(head, 0.25, -0.092, 0, 0.95, carolerExpr);
   body.add(head);
 
   const leftArm = new THREE.Group();
@@ -865,18 +1250,24 @@ function buildCaroler(primary: string, secondary: string, num: number): RigParts
   lCap.position.set(0.32, -0.09, 0.04);
   const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.04, 12), brassMat);
   lBase.position.set(0.32, -0.4, 0.04);
-  leftArm.add(lSleeve, lantern, lCap, lBase);
+  const lHand = buildArticulatedHand(hatMat, 1, 1.08, 'gloved', '#e8bc4c');
+  lHand.position.set(0.26, -0.17, 0.03);
+  lHand.rotation.z = 0.62;
+  leftArm.add(lSleeve, lHand, lantern, lCap, lBase);
 
   const rightArm = new THREE.Group();
   rightArm.position.set(0.06, 1.32, -0.34);
   const rSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.32, 8, 12), coatMat);
   rSleeve.rotation.z = 0.8;
   rSleeve.position.set(0.16, -0.1, 0);
+  const rHand = buildArticulatedHand(hatMat, -1, 1.08, 'gloved', '#e8bc4c');
+  rHand.position.set(0.28, -0.16, 0.02);
+  rHand.rotation.z = 0.82;
   const bookCover = new THREE.Mesh(makeRoundedBoxGeo(0.13, 0.3, 0.34, 0.022, 3), makeMat('#7a1c28', 0.65, 0.15));
   bookCover.position.set(0.33, -0.08, 0.05);
   const pages = new THREE.Mesh(makeRoundedBoxGeo(0.11, 0.27, 0.3, 0.018, 2), makeMat('#fff7e6', 0.78, 0));
   pages.position.set(0.35, -0.08, 0.05);
-  rightArm.add(rSleeve, bookCover, pages);
+  rightArm.add(rSleeve, rHand, bookCover, pages);
   body.add(leftArm, rightArm);
 
   const makeLeg = (side: number) => {
@@ -1424,101 +1815,254 @@ function buildChristmasTreeRacer(primary: string, secondary: string, num: number
   return { root, body, glintHalo: star1, labelAnchorY: 2.75 };
 }
 
-function buildCupcake(primary: string, secondary: string, num: number): RigParts {
+function buildCupcake(_primary: string, _secondary: string, num: number): RigParts {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const cupMat = makeClothMat(secondary, '#fff5e0', 'stripe', 0.84, primary);
-  const frostMat = makeClothMat(primary, '#fff8f2', 'felt', 0.78);
-  const cherryMat = makeMat('#d41e30', 0.14, 0.1, { clearcoat: 0.96 });
-  const tireMat = makeMat('#222630', 0.85, 0.06);
-  const rimMat = makeMat('#f5cb5c', 0.2, 0.9);
 
-  // Compact 4-wheel patisserie kart chassis under plush stitched cupcake matching Cupcake artwork!
-  const kartDeck = new THREE.Mesh(makeRoundedBoxGeo(1.06, 0.14, 0.82, 0.05, 2), makeMat('#fff2dc', 0.4, 0.2));
-  kartDeck.position.y = 0.2;
-  body.add(kartDeck);
+  const variant = Math.abs(num - 1) % 5;
+  const foilColors = ['#0f7a44', '#c9182b', '#d4a024', '#9e1c2b', '#1754b0'];
+  const frostColors = ['#1d8c46', '#fffaf6', '#ffffff', '#fff0d8', '#1f62c9'];
+  const frostAccents = ['#157037', '#d41b2c', '#f5f8fc', '#f5d9b2', '#3b82f6'];
+  const foilHex = foilColors[variant];
+  const frostHex = frostColors[variant];
+
+  const goldMat = makeMat('#f5cb5c', 0.16, 0.94, { clearcoat: 0.7 });
+  const creamChassisMat = makeMat('#fff4e3', 0.34, 0.18, { clearcoat: 0.6 });
+  const tireMat = makeMat('#1f232c', 0.82, 0.08);
+  const foilMat = makeMat(foilHex, 0.24, 0.78, { clearcoat: 0.85 });
+  const spongeMat = makeMat(variant === 2 ? '#7b1d28' : '#8b512e', 0.86, 0.02);
+  const frostMat = makeClothMat(frostHex, frostAccents[variant], 'felt', 0.45);
+  const redMat = makeMat('#d41628', 0.16, 0.12, { clearcoat: 0.92 });
+  const greenMat = makeMat('#18783f', 0.26, 0.08, { clearcoat: 0.65 });
+  const whiteMat = makeMat('#fffaf5', 0.22, 0.04, { clearcoat: 0.55 });
+  const starGoldMat = makeMat('#ffd84d', 0.14, 0.92, { emissive: '#a66d00', emissiveIntensity: 0.35 });
+
+  // Ornate golden-trimmed patisserie race kart chassis
+  const deck = new THREE.Mesh(makeRoundedBoxGeo(1.14, 0.13, 0.86, 0.06, 3), creamChassisMat);
+  deck.position.y = 0.21;
+  const trimBand = new THREE.Mesh(makeRoundedBoxGeo(1.18, 0.06, 0.9, 0.03, 2), goldMat);
+  trimBand.position.y = 0.22;
+  const noseBumper = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.042, 10, 20, Math.PI), goldMat);
+  noseBumper.rotation.set(Math.PI / 2, 0, -Math.PI / 2);
+  noseBumper.position.set(0.46, 0.24, 0);
+  const rearSpoiler = new THREE.Mesh(makeRoundedBoxGeo(0.24, 0.04, 0.74, 0.02, 2), goldMat);
+  rearSpoiler.position.set(-0.56, 0.54, 0);
+  rearSpoiler.rotation.z = 0.22;
+  for (const s of [-0.26, 0.26]) {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.03, 0.34, 8), goldMat);
+    strut.position.set(-0.52, 0.38, s);
+    strut.rotation.z = 0.22;
+    body.add(strut);
+  }
+  body.add(deck, trimBand, noseBumper, rearSpoiler);
+
+  // Glossy tiny race kart wheels with golden hubs & rims
   const wheels: THREE.Object3D[] = [];
-  for (const [wx, wz] of [[0.36, 0.44], [0.36, -0.44], [-0.36, 0.44], [-0.36, -0.44]]) {
+  for (const [wx, wz] of [[0.38, 0.46], [0.38, -0.46], [-0.38, 0.46], [-0.38, -0.46]]) {
     const wg = new THREE.Group();
-    wg.position.set(wx, 0.16, wz);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 16), tireMat);
+    wg.position.set(wx, 0.165, wz);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.125, 20), tireMat);
     tire.rotation.x = Math.PI / 2;
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.135, 12), rimMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 8, 18), goldMat);
+    rim.position.z = wz > 0 ? 0.062 : -0.062;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.14, 14), goldMat);
     hub.rotation.x = Math.PI / 2;
-    wg.add(tire, hub);
+    wg.add(tire, rim, hub);
     body.add(wg);
     wheels.push(wg);
   }
 
+  // Sculpted metallic fluted foil cupcake liner
   const cupProfile = [
-    new THREE.Vector2(0.0, 0.24),
-    new THREE.Vector2(0.36, 0.24),
-    new THREE.Vector2(0.44, 0.52),
-    new THREE.Vector2(0.51, 0.78),
-    new THREE.Vector2(0.48, 0.8),
+    new THREE.Vector2(0.0, 0.25),
+    new THREE.Vector2(0.37, 0.25),
+    new THREE.Vector2(0.45, 0.54),
+    new THREE.Vector2(0.53, 0.8),
+    new THREE.Vector2(0.49, 0.82),
   ];
-  const cup = new THREE.Mesh(new THREE.LatheGeometry(cupProfile, 24), cupMat);
-  const cupRim = new THREE.Mesh(new THREE.TorusGeometry(0.495, 0.034, 10, 24), rimMat);
+  const cup = new THREE.Mesh(new THREE.LatheGeometry(cupProfile, 28), foilMat);
+  const cupRim = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.032, 10, 28), goldMat);
   cupRim.rotation.x = Math.PI / 2;
-  cupRim.position.y = 0.78;
+  cupRim.position.y = 0.8;
   body.add(cup, cupRim);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    const pleat = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.48, 6, 8), rimMat);
-    pleat.position.set(Math.cos(a) * 0.435, 0.52, Math.sin(a) * 0.435);
-    pleat.rotation.z = Math.cos(a) * 0.16;
-    pleat.rotation.x = Math.sin(a) * -0.16;
+
+  // Fluted metallic foil pleats around liner
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const pleat = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.48, 6, 8), i % 2 === 0 ? foilMat : goldMat);
+    pleat.scale.set(0.65, 1.0, 0.65);
+    pleat.position.set(Math.cos(a) * 0.45, 0.52, Math.sin(a) * 0.45);
+    pleat.rotation.z = Math.cos(a) * 0.18;
+    pleat.rotation.x = Math.sin(a) * -0.18;
     body.add(pleat);
   }
 
+  // Baked cake dome peeking just above the foil cup
+  const cakeDome = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), spongeMat);
+  cakeDome.scale.set(1.0, 0.42, 1.0);
+  cakeDome.position.y = 0.76;
+  body.add(cakeDome);
+
+  // Piped buttercream swirl (taller evergreen tree for variant 0!)
+  const swirlTurns = variant === 0 ? 7.5 : 5.6;
+  const swirlHeight = variant === 0 ? 0.96 : 0.66;
   const swirlPts: THREE.Vector3[] = [];
-  for (let s = 0; s <= 36; s++) {
-    const f = s / 36;
-    const ang = f * Math.PI * 6.0;
-    const rad = Math.max(0.015, 0.4 * (1 - f * 0.92));
-    swirlPts.push(new THREE.Vector3(Math.cos(ang) * rad, 0.8 + f * 0.62, Math.sin(ang) * rad));
+  for (let s = 0; s <= 44; s++) {
+    const f = s / 44;
+    const ang = f * Math.PI * swirlTurns;
+    const rad = Math.max(0.015, 0.42 * (1 - f * 0.93));
+    swirlPts.push(new THREE.Vector3(Math.cos(ang) * rad, 0.85 + f * swirlHeight, Math.sin(ang) * rad));
   }
   const frostingCoil = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(swirlPts), 42, 0.125, 10, false),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(swirlPts), 54, variant === 0 ? 0.135 : 0.13, 12, false),
     frostMat
   );
-  const frostingCore = new THREE.Mesh(new THREE.SphereGeometry(0.31, 14, 12), frostMat);
-  frostingCore.position.y = 0.96;
-  frostingCore.scale.set(1.15, 1.05, 1.15);
-  const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), cherryMat);
-  cherry.position.y = 1.56;
-  const stemCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 1.68, 0),
-    new THREE.Vector3(0.04, 1.8, 0.02),
-    new THREE.Vector3(0.11, 1.88, 0),
-  ]);
-  const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 10, 0.014, 6, false), makeMat('#426b2c', 0.6, 0));
-  body.add(frostingCore, frostingCoil, cherry, stem);
+  const frostingCore = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), frostMat);
+  frostingCore.position.y = 1.02;
+  frostingCore.scale.set(1.16, variant === 0 ? 1.38 : 1.06, 1.16);
+  body.add(frostingCore, frostingCoil);
 
-  const sprColors = ['#ffe066', '#4ecdc4', '#ff6b9d', '#ffffff', '#6bcb77'];
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const spr = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.075, 4, 6), makeMat(sprColors[i % sprColors.length], 0.25, 0.1));
-    const y = i % 2 === 0 ? 0.94 : 1.2;
-    const r = i % 2 === 0 ? 0.44 : 0.3;
-    spr.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
-    spr.rotation.set(a, 0.5, 0.8);
-    body.add(spr);
+  // 5 UNIQUE CHRISTMAS TOPPERS matching our new Christmas Cupcake Cup artwork!
+  if (variant === 0) {
+    // Christmas Tree Cupcake: glowing gold star topper + colorful sugar baubles
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 0.17 : 0.075;
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+      if (i === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    starShape.closePath();
+    const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.018, bevelSegments: 2 });
+    starGeo.center();
+    const star = new THREE.Mesh(starGeo, starGoldMat);
+    star.position.y = 1.94;
+    star.rotation.y = Math.PI / 2;
+    body.add(star);
+
+    const orbCols = ['#ff2e44', '#ffd84d', '#38bdf8', '#ffffff'];
+    for (let i = 0; i < 14; i++) {
+      const f = i / 14;
+      const a = i * 2.1;
+      const r = 0.42 * (1 - f * 0.72);
+      const bauble = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), makeMat(orbCols[i % orbCols.length], 0.14, 0.45, { clearcoat: 0.9 }));
+      bauble.position.set(Math.cos(a) * r, 0.96 + f * 0.78, Math.sin(a) * r);
+      body.add(bauble);
+    }
+  } else if (variant === 1) {
+    // Peppermint Swirl Cupcake: twin curved mini candy canes + peppermint ribbons
+    for (const side of [-1, 1]) {
+      const canePts = [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0.36, 0),
+        new THREE.Vector3(0, 0.48, side * 0.08),
+        new THREE.Vector3(0, 0.45, side * 0.18),
+        new THREE.Vector3(0, 0.34, side * 0.2),
+      ];
+      const cane = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(canePts), 22, 0.042, 10, false), redMat);
+      cane.position.set(0.02, 1.24, side * 0.16);
+      body.add(cane);
+      // White peppermint stripe bands
+      for (let b = 0; b < 4; b++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12), whiteMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(0.02, 1.3 + b * 0.085, side * 0.16);
+        body.add(ring);
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const dot = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.06, 4, 6), i % 2 === 0 ? redMat : whiteMat);
+      dot.position.set(Math.cos(a) * 0.34, 1.08 + (i % 3) * 0.12, Math.sin(a) * 0.34);
+      dot.rotation.set(a, 0.4, 0.8);
+      body.add(dot);
+    }
+  } else if (variant === 2) {
+    // Holly & Berry Cupcake: sculpted holly leaves + glossy trio of red berries + silver pearls
+    for (const side of [-1, 1]) {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), greenMat);
+      leaf.scale.set(0.55, 1.55, 0.24);
+      leaf.position.set(0.02, 1.62, side * 0.22);
+      leaf.rotation.set(side * 0.55, 0.2 * side, side * -0.15);
+      body.add(leaf);
+    }
+    const berryPositions: Array<[number, number, number]> = [
+      [0.08, 1.54, 0],
+      [0.04, 1.64, -0.075],
+      [0.04, 1.64, 0.075],
+    ];
+    for (const [bx, by, bz] of berryPositions) {
+      const berry = new THREE.Mesh(new THREE.SphereGeometry(0.088, 14, 12), redMat);
+      berry.position.set(bx, by, bz);
+      body.add(berry);
+    }
+    const pearlMat = makeMat('#eef4ff', 0.12, 0.72, { clearcoat: 0.9 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), pearlMat);
+      p.position.set(Math.cos(a) * 0.36, 1.02 + (i % 2) * 0.18, Math.sin(a) * 0.36);
+      body.add(p);
+    }
+  } else if (variant === 3) {
+    // Gingerbread Star & Satin Bow Cupcake: smiling cookie star topper + crisp crimson bow
+    const cookieMat = makeMat('#b8682d', 0.76, 0.02);
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 0.28 : 0.145;
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+      if (i === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    starShape.closePath();
+    const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.024, bevelSize: 0.022, bevelSegments: 2 });
+    starGeo.center();
+    const cookie = new THREE.Mesh(starGeo, cookieMat);
+    cookie.position.set(0, 1.68, 0);
+    cookie.rotation.y = Math.PI / 2;
+    body.add(cookie);
+    // Cute white icing eyes on gingerbread star
+    for (const s of [-0.065, 0.065]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), whiteMat);
+      eye.position.set(0.072, 1.72, s);
+      body.add(eye);
+    }
+    // Festive red ribbon bow hugging front base of frosting
+    const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), redMat);
+    bowCenter.position.set(0.32, 1.16, 0);
+    body.add(bowCenter);
+    for (const side of [-1, 1]) {
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.032, 8, 16), redMat);
+      loop.position.set(0.31, 1.18, side * 0.11);
+      loop.rotation.y = Math.PI / 2;
+      body.add(loop);
+    }
+  } else {
+    // Royal Blue Snowflake Cupcake: 6-point sparkling crystal snowflake topper
+    const crystalMat = makeMat('#e8f4ff', 0.1, 0.78, { emissive: '#64a8ff', emissiveIntensity: 0.45, clearcoat: 1.0 });
+    const flake = new THREE.Group();
+    flake.position.set(0, 1.72, 0);
+    flake.rotation.y = Math.PI / 2;
+    for (let i = 0; i < 6; i++) {
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.24, 6, 8), crystalMat);
+      arm.position.set(Math.cos((i / 6) * Math.PI * 2) * 0.14, Math.sin((i / 6) * Math.PI * 2) * 0.14, 0);
+      arm.rotation.z = (i / 6) * Math.PI * 2 - Math.PI / 2;
+      flake.add(arm);
+    }
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), crystalMat);
+    flake.add(core);
+    body.add(flake);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), crystalMat);
+      bead.position.set(Math.cos(a) * 0.36, 1.04 + (i % 2) * 0.18, Math.sin(a) * 0.36);
+      body.add(bead);
+    }
   }
 
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), makeMat('#1a1d24', 0.12, 0.15));
-    eye.position.set(0.46, 0.66, side * 0.14);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), makeMat('#ffffff', 0.1, 0));
-    glint.position.set(0.5, 0.68, side * 0.13);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), makeMat('#ff8fab', 0.6, 0));
-    cheek.scale.set(0.35, 0.7, 1);
-    cheek.position.set(0.45, 0.57, side * 0.22);
-    body.add(eye, glint, cheek);
-  }
-  addBibBadge(body, num, primary, 0.46, 0.4, 0, Math.PI / 2, 0.28);
-  return { root, body, wheels, labelAnchorY: 2.2 };
+  // Cheerful glossy front face + racing bib number plaque
+  addBibBadge(body, num, foilHex, 0.56, 0.32, 0, Math.PI / 2, 0.3);
+  return { root, body, wheels, labelAnchorY: variant === 0 ? 2.45 : 2.28 };
 }
 
 function buildToyTrain(primary: string, secondary: string, num: number): RigParts {
@@ -1546,13 +2090,17 @@ function buildToyTrain(primary: string, secondary: string, num: number): RigPart
   dome.position.set(0.12, 1.08, 0);
   const whistle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.22, 8), brassMat);
   whistle.position.set(-0.08, 1.14, 0.1);
-  const cab = new THREE.Mesh(makeRoundedBoxGeo(0.7, 0.88, 0.86, 0.06, 3), cabMat);
+  const cab = new THREE.Mesh(makeRoundedBoxGeo(0.7, 0.88, 0.86, 0.11, 5), cabMat);
   cab.position.set(-0.46, 0.87, 0);
+  const winFrameGeo = new THREE.TorusGeometry(0.145, 0.018, 8, 18);
+  const winGlassGeo = new THREE.CircleGeometry(0.14, 18);
   for (const side of [-1, 1]) {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.28), glassMat);
-    win.position.set(-0.46, 1.06, side * 0.425);
+    const wf = new THREE.Mesh(winFrameGeo, brassMat);
+    wf.position.set(-0.46, 1.06, side * 0.432);
+    const win = new THREE.Mesh(winGlassGeo, glassMat);
+    win.position.set(-0.46, 1.06, side * 0.43);
     win.rotation.y = side > 0 ? 0 : Math.PI;
-    body.add(win);
+    body.add(wf, win);
   }
   const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.88, 20, 1, false, -Math.PI * 0.35, Math.PI * 0.7), paintMat);
   roof.rotation.z = Math.PI / 2;
@@ -1912,20 +2460,18 @@ function buildElf(primary: string, secondary: string, num: number): RigParts {
   head.position.y = 1.67;
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), skinMat);
   head.add(skull);
+  const elfExpr: FaceExpression = num % 3 === 0 ? 'excited' : num % 3 === 1 ? 'joyful' : 'cheerful';
+  const elfIris = num % 4 === 0 ? '#2f8f5b' : num % 4 === 1 ? '#2e72b8' : num % 4 === 2 ? '#8f5a2c' : '#5e3d8a';
+  const elfBrowMat = makeMat(num % 2 === 0 ? '#5c341f' : '#a86b2d', 0.82, 0);
+  addSculptedEars(head, 0.02, 0.3, skinMat, 1.0, true);
   for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.24, 8), skinMat);
-    ear.rotation.x = side * Math.PI * 0.42;
-    ear.rotation.z = 0.35;
-    ear.position.set(-0.02, 0.02, side * 0.3);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), makeMat('#1d2026', 0.12, 0.15));
-    eye.position.set(0.225, 0.05, side * 0.095);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), makeMat('#ffffff', 0.1, 0));
-    glint.position.set(0.258, 0.065, side * 0.09);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), makeMat('#f28b96', 0.65, 0));
-    cheek.scale.set(0.35, 0.7, 1);
+    addDetailedEye(head, 0.228, 0.055, side * 0.095, side, elfIris, elfBrowMat, skinMat, 0.96, elfExpr);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), makeMat('#f28b96', 0.65, 0));
+    cheek.scale.set(0.35, 0.72, 1);
     cheek.position.set(0.22, -0.04, side * 0.16);
-    head.add(ear, eye, glint, cheek);
+    head.add(cheek);
   }
+  addExpressiveMouth(head, 0.246, -0.088, 0, 0.96, elfExpr);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), makeMat('#e3a288', 0.52, 0));
   nose.position.set(0.26, -0.01, 0);
   const hatBase = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.058, 10, 18), makeMat('#f5f1e6', 0.85, 0));
@@ -1947,9 +2493,10 @@ function buildElf(primary: string, secondary: string, num: number): RigParts {
     const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.025, 6, 12), makeMat('#f5f1e6', 0.85, 0));
     cuff.rotation.x = Math.PI / 2;
     cuff.position.y = -0.32;
-    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), collarMat);
-    mitten.position.y = -0.4;
-    g.add(sleeve, cuff, mitten);
+    // Real 5-finger fingerless workshop hand!
+    const elfHand = buildArticulatedHand(collarMat, side, 1.06, 'human', '#e8bc4c', skinMat);
+    elfHand.position.y = -0.34;
+    g.add(sleeve, cuff, elfHand);
     return g;
   };
   const makeLeg = (side: number) => {
@@ -2882,7 +3429,6 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
   const shakoMat = makeClothMat('#1b1f29', '#3b4254', 'velvet', 0.9);
   const hairMat = makeClothMat('#faf6ee', '#dce2ec', 'felt', 0.92);
   const blushMat = makeMat('#e86a7c', 0.65, 0.0);
-  const eyeMat = makeMat('#141720', 0.12, 0.12);
   const plumeMat = makeClothMat(secondary === '#ffffff' ? '#e61938' : secondary, '#fff4cc', 'felt', 0.84);
 
   // Rounded painted base plinth (subtle toy-soldier feel)
@@ -2949,8 +3495,8 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
     sleeve.position.y = -0.22;
     const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.096, 0.07, 14), goldMat);
     cuff.position.y = -0.43;
-    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), hairMat);
-    glove.position.y = -0.5;
+    const glove = buildArticulatedHand(hairMat, s, 1.12, 'gloved', '#f5cb5c');
+    glove.position.y = -0.44;
     armPivot.add(sleeve, cuff, glove);
     if (withBaton) {
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.02, 0.72, 10), goldMat);
@@ -2981,21 +3527,17 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
   nose.position.set(0.28, 0.0, 0);
   head.add(nose);
 
-  // Painted eyes & rosy cheeks
+  // Expressive sculpted Nutcracker eyes with royal irises, eyelids & curled locks
+  addSculptedEars(head, 0.02, 0.278, woodSkinMat, 0.9, false);
+  const nutExpr: FaceExpression = num % 2 === 0 ? 'determined' : 'cheerful';
   for (const s of [-1, 1]) {
-    const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), hairMat);
-    eyeWhite.position.set(0.24, 0.08, s * 0.105);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), eyeMat);
-    pupil.position.set(0.278, 0.08, s * 0.108);
-    const brow = new THREE.Mesh(makeRoundedBoxGeo(0.04, 0.03, 0.11, 0.012, 2), hairMat);
-    brow.position.set(0.26, 0.155, s * 0.105);
-    brow.rotation.x = s * -0.18;
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), blushMat);
-    cheek.scale.set(0.45, 0.8, 1.0);
+    addDetailedEye(head, 0.246, 0.082, s * 0.105, s, '#2563a8', hairMat, woodSkinMat, 1.0, nutExpr);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), blushMat);
+    cheek.scale.set(0.42, 0.78, 1.0);
     cheek.position.set(0.245, -0.02, s * 0.18);
-    const curl = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.042, 0.28, 10), hairMat);
+    const curl = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.042, 0.28, 12), hairMat);
     curl.position.set(-0.04, -0.04, s * 0.27);
-    head.add(eyeWhite, pupil, brow, cheek, curl);
+    head.add(cheek, curl);
   }
 
   // Sculpted handlebar mustache + neat rectangular white beard
@@ -3026,6 +3568,244 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
   head.add(hatBase, hatBand, hatMedallion, plume, visor);
 
   return { root, body, head, leftArm, rightArm, leftLeg, rightLeg, labelAnchorY: 2.55 };
+}
+
+/**
+ * Adds bespoke sculpted metallic championship bracers (wrist cuffs/gauntlets),
+ * matching ankle/hoof/paw wraps, glowing trim studs, and polished wheel hubs
+ * to EVERY racer rig — fitted precisely to each limb's actual bounding box so
+ * nothing ever floats or clips.
+ */
+const _sharedBracerGeoCache: {
+  cuff?: THREE.LatheGeometry;
+  ring?: THREE.TorusGeometry;
+  gem?: THREE.OctahedronGeometry;
+  bezel?: THREE.TorusGeometry;
+  rivet?: THREE.SphereGeometry;
+  wheelCap?: THREE.OctahedronGeometry;
+  collarRing?: THREE.TorusGeometry;
+  crestPlate?: THREE.CylinderGeometry;
+  crestBezel?: THREE.TorusGeometry;
+} = {};
+
+const _sharedBracerMatCache = new Map<string, THREE.MeshPhysicalMaterial>();
+
+function getSharedBracerMat(key: string, build: () => THREE.MeshPhysicalMaterial): THREE.MeshPhysicalMaterial {
+  let mat = _sharedBracerMatCache.get(key);
+  if (!mat) {
+    mat = build();
+    mat.userData.sharedAsset = true;
+    _sharedBracerMatCache.set(key, mat);
+  }
+  return mat;
+}
+
+function getSharedBracerGeos() {
+  if (!_sharedBracerGeoCache.cuff) {
+    // Normalized unit flared cuff profile (radius ~1, height ~1 centered on Y=0)
+    const bracerPts = [
+      new THREE.Vector2(0.88, -0.5),
+      new THREE.Vector2(1.04, -0.36),
+      new THREE.Vector2(0.98, 0.0),
+      new THREE.Vector2(1.08, 0.36),
+      new THREE.Vector2(0.92, 0.5),
+    ];
+    _sharedBracerGeoCache.cuff = new THREE.LatheGeometry(bracerPts, 16);
+    _sharedBracerGeoCache.ring = new THREE.TorusGeometry(1.06, 0.14, 6, 16);
+    _sharedBracerGeoCache.gem = new THREE.OctahedronGeometry(0.26, 0);
+    _sharedBracerGeoCache.bezel = new THREE.TorusGeometry(0.28, 0.075, 6, 12);
+    _sharedBracerGeoCache.rivet = new THREE.SphereGeometry(0.12, 6, 5);
+    _sharedBracerGeoCache.wheelCap = new THREE.OctahedronGeometry(0.055, 0);
+    _sharedBracerGeoCache.collarRing = new THREE.TorusGeometry(0.24, 0.018, 6, 16);
+    _sharedBracerGeoCache.crestPlate = new THREE.CylinderGeometry(0.11, 0.11, 0.032, 16);
+    _sharedBracerGeoCache.crestBezel = new THREE.TorusGeometry(0.115, 0.016, 6, 16);
+    Object.values(_sharedBracerGeoCache).forEach((g) => {
+      if (g) g.userData.sharedAsset = true;
+    });
+  }
+  return _sharedBracerGeoCache as Required<typeof _sharedBracerGeoCache>;
+}
+
+/**
+ * Adds bespoke sculpted metallic championship bracers (wrist cuffs/gauntlets),
+ * matching ankle/hoof/paw wraps, glowing trim studs, and polished wheel hubs
+ * to EVERY racer rig — using shared cached geometries & materials so even
+ * 100 racers render smoothly on mobile with zero WebGL bloat.
+ */
+function attachChampionshipBracersAndTrim(
+  parts: RigParts,
+  theme: RaceThemeId,
+  primary: string,
+  secondary: string,
+  index: number
+): void {
+  const geos = getSharedBracerGeos();
+  const goldMat = getSharedBracerMat('gold', () =>
+    makeMat('#f8d264', 0.16, 0.94, {
+      emissive: '#6e4c05',
+      emissiveIntensity: 0.18,
+      clearcoat: 0.85,
+    })
+  );
+  const enamelMat = getSharedBracerMat(`enamel:${primary}`, () =>
+    makeMat(primary, 0.2, 0.36, { clearcoat: 0.92, clearcoatRoughness: 0.14 })
+  );
+  const accentHex = secondary === '#ffffff' ? '#e8b948' : secondary;
+  const accentMat = getSharedBracerMat(`accent:${accentHex}`, () =>
+    makeMat(accentHex, 0.22, 0.55, { clearcoat: 0.88 })
+  );
+  const gemColors = ['#ff3b5c', '#38d9ff', '#ffd84d', '#4ef09c', '#c77dff'];
+  const gemHex = gemColors[index % gemColors.length];
+  const gemMat = getSharedBracerMat(`gem:${gemHex}`, () =>
+    makeMat(gemHex, 0.08, 0.22, {
+      emissive: gemHex,
+      emissiveIntensity: 0.65,
+      clearcoat: 1.0,
+    })
+  );
+
+  const localBox = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  const inv = new THREE.Matrix4();
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+
+  // Helper to wrap a limb with a beveled enameled bracer cuff + twin gold trim rings + gem rivets
+  const fitBracerOnLimb = (limb: THREE.Object3D | undefined, yFraction: number, heightFactor: number, padScale: number) => {
+    if (!limb) return;
+    limb.updateMatrixWorld(true);
+    const det = limb.matrixWorld.determinant();
+    if (!Number.isFinite(det) || Math.abs(det) < 1e-8) return;
+    inv.copy(limb.matrixWorld).invert();
+    localBox.makeEmpty();
+    let meshCount = 0;
+    limb.traverse((child) => {
+      const m = child as THREE.Mesh;
+      if (m.isMesh && m.geometry) {
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        if (m.geometry.boundingBox) {
+          meshBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+          localBox.union(meshBox);
+          meshCount++;
+        }
+      }
+    });
+    if (meshCount === 0 || localBox.isEmpty()) return;
+
+    localBox.getSize(size);
+    localBox.getCenter(center);
+    if (!Number.isFinite(size.y) || size.y <= 0.001) return;
+
+    const radial = Math.max(0.052, Math.min(0.22, Math.max(size.x, size.z) * 0.44 * padScale));
+    const cuffH = Math.max(0.055, Math.min(0.16, size.y * heightFactor));
+    const cuffY = localBox.min.y + size.y * yFraction;
+
+    const group = new THREE.Group();
+    group.position.set(center.x, cuffY, center.z);
+
+    // Sculpted flared bracer sleeve (shared unit LatheGeometry scaled precisely to limb)
+    const cuff = new THREE.Mesh(geos.cuff, enamelMat);
+    cuff.scale.set(radial, cuffH, radial);
+    group.add(cuff);
+
+    // Twin gleaming beveled gold trim collars
+    const ringTop = new THREE.Mesh(geos.ring, goldMat);
+    ringTop.rotation.x = Math.PI / 2;
+    ringTop.scale.set(radial, radial, radial);
+    ringTop.position.y = cuffH * 0.42;
+    const ringBot = new THREE.Mesh(geos.ring, goldMat);
+    ringBot.rotation.x = Math.PI / 2;
+    ringBot.scale.set(radial * 0.96, radial * 0.96, radial);
+    ringBot.position.y = -cuffH * 0.42;
+    group.add(ringTop, ringBot);
+
+    // Faceted gemstone clasp & opposing metallic rivet studs around the bracer
+    const gem = new THREE.Mesh(geos.gem, gemMat);
+    gem.scale.setScalar(radial);
+    gem.position.set(radial * 1.06, 0, 0);
+    const bezel = new THREE.Mesh(geos.bezel, goldMat);
+    bezel.rotation.y = Math.PI / 2;
+    bezel.scale.setScalar(radial);
+    bezel.position.set(radial * 1.02, 0, 0);
+    group.add(gem, bezel);
+
+    for (const ang of [Math.PI * 0.5, Math.PI, -Math.PI * 0.5]) {
+      const rivet = new THREE.Mesh(geos.rivet, accentMat);
+      rivet.scale.setScalar(radial);
+      rivet.position.set(Math.cos(ang) * radial * 1.02, 0, Math.sin(ang) * radial * 1.02);
+      group.add(rivet);
+    }
+
+    limb.add(group);
+  };
+
+  // 1. Ornate wrist bracers / gauntlets on arms (biped & character racers)
+  const armPad = theme === 'penguin' ? 0.72 : theme === 'polarbear' ? 0.92 : theme === 'turkey' || theme === 'duck' ? 0.65 : 1.04;
+  fitBracerOnLimb(parts.leftArm, theme === 'penguin' || theme === 'duck' || theme === 'turkey' ? 0.48 : 0.3, 0.26, armPad);
+  fitBracerOnLimb(parts.rightArm, theme === 'penguin' || theme === 'duck' || theme === 'turkey' ? 0.48 : 0.3, 0.26, armPad);
+
+  // 2. Matching ankle bracers / racing hoof guards on legs (all bipeds & quadrupeds)
+  const isQuadruped = theme === 'reindeer' || theme === 'unicorn' || theme === 'donkey' || theme === 'polarbear';
+  const legFrac = isQuadruped ? 0.24 : 0.3;
+  const legPad = isQuadruped ? 0.96 : 1.02;
+  if (theme !== 'duck') {
+    fitBracerOnLimb(parts.leftLeg, legFrac, 0.22, legPad);
+    fitBracerOnLimb(parts.rightLeg, legFrac, 0.22, legPad);
+    fitBracerOnLimb(parts.rearLeftLeg, legFrac, 0.22, legPad);
+    fitBracerOnLimb(parts.rearRightLeg, legFrac, 0.22, legPad);
+  }
+
+  // 3. Gleaming gold spinner hubs & trim rings on wheeled vehicles (cars, trains, cupcakes)
+  if (parts.wheels && parts.wheels.length > 0 && theme !== 'cake') {
+    for (const wg of parts.wheels) {
+      const cap = new THREE.Mesh(geos.wheelCap, goldMat);
+      cap.position.z = wg.position.z >= 0 ? 0.09 : -0.09;
+      wg.add(cap);
+    }
+  }
+
+  // 4. Championship crest gem pin at the base of the head/collar or front emblem on vehicles/treats
+  if (parts.head && theme !== 'snowman') {
+    const collarRing = new THREE.Mesh(geos.collarRing, goldMat);
+    collarRing.rotation.x = Math.PI / 2;
+    collarRing.position.set(0, -0.22, 0);
+    parts.head.add(collarRing);
+  }
+  if (!parts.leftArm && !parts.rightArm && theme !== 'cake') {
+    // Sleek enameled championship crest medallion with gold bezel for vehicles, sleighs, trains & treats
+    const emblem = new THREE.Group();
+    emblem.position.set(
+      theme === 'train' ? 0.92 : theme === 'sleigh' ? 0.88 : theme === 'car' ? 0.94 : 0.44,
+      theme === 'tree' ? 0.56 : theme === 'candy' ? 0.58 : 0.62,
+      0
+    );
+    emblem.rotation.y = Math.PI / 2;
+    const plate = new THREE.Mesh(geos.crestPlate, enamelMat);
+    plate.rotation.x = Math.PI / 2;
+    const bezel = new THREE.Mesh(geos.crestBezel, goldMat);
+    const gem = new THREE.Mesh(geos.wheelCap, gemMat);
+    gem.position.z = 0.024;
+    emblem.add(plate, bezel, gem);
+    parts.body.add(emblem);
+  }
+
+  // 5. Crisp finish polish: only refine non-shared materials to avoid mutating cached assets
+  parts.body.traverse((obj) => {
+    const m = obj as THREE.Mesh;
+    if (
+      m.isMesh &&
+      m.material instanceof THREE.MeshPhysicalMaterial &&
+      !m.material.userData?.sharedAsset
+    ) {
+      if (m.material.metalness > 0.35 && m.material.roughness > 0.22) {
+        m.material.roughness = Math.max(0.16, m.material.roughness * 0.84);
+      }
+      m.material.envMapIntensity = Math.max(
+        m.material.envMapIntensity,
+        m.material.metalness > 0.3 ? 1.55 : 1.12
+      );
+    }
+  });
 }
 
 export function createRacerRig(
@@ -3103,6 +3883,9 @@ export function createRacerRig(
       parts = buildCar(primary, secondary, bibNum);
       break;
   }
+
+  // Upgrade every racer with sculpted metallic championship bracers, cuffs, hoof/ankle guards & gem trim!
+  attachChampionshipBracersAndTrim(parts, theme, primary, secondary, index);
 
   const baseScale = laneCount <= 8 ? 1.0 : laneCount <= 16 ? 0.88 : laneCount <= 24 ? 0.78 : 0.72;
   parts.body.scale.setScalar(baseScale);

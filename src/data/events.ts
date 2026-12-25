@@ -356,21 +356,22 @@ export const RACE_EVENTS: RaceEventDef[] = [
   },
   {
     id: 'cake',
-    name: 'Berry Cupcake Cup',
-    shortName: 'Cupcakes',
+    name: 'Christmas Cupcake Cup',
+    shortName: 'Xmas Cupcakes',
     category: 'Village & Sweets',
-    isHoliday: false,
-    tagline: 'Vivid carnival patisserie & giant cakes',
-    description: 'Glossy gourmet cupcakes topped with electric berry-magenta, blueberry, mint, and lemon frosting swirls and shiny cherries zoom down a bright checkered bakery circuit.',
-    accentHex: '#ff1f7a',
-    secondaryHex: '#ffcf14',
-    skyTopHex: '#5a189a',
-    skyHorizonHex: '#ff4da6',
-    fogHex: '#e63d94',
-    groundHex: '#ff99cc',
-    trackHex: '#d91a70',
-    cardGradient: 'linear-gradient(135deg, #5a189a 0%, #e6177f 55%, #ffcc14 100%)',
-    startCallout: 'Frosting fast, go!',
+    isHoliday: true,
+    tagline: 'Festive Christmas cupcakes & gingerbread bakery',
+    description: 'Holiday-decorated gourmet cupcakes in metallic red, emerald, and gold foil cups—topped with buttercream Christmas trees, candy canes, holly berries, gingerbread stars, and snowflakes—race through a twinkling bakery village.',
+    accentHex: '#d62839',
+    secondaryHex: '#1f8a4c',
+    skyTopHex: '#10244a',
+    skyHorizonHex: '#f6a87a',
+    fogHex: '#d48d72',
+    groundHex: '#f4f7fb',
+    trackHex: '#b82538',
+    cardGradient: 'linear-gradient(135deg, #6b0f1c 0%, #c82236 52%, #1d7a45 100%)',
+    isFeatured: true,
+    startCallout: 'Sprinkles set, race!',
     soundProfile: 'cupcake',
   },
   {
@@ -495,4 +496,18 @@ export const STARTER_PRESETS: Array<{ title: string; names: string[] }> = [
   },
 ];
 
-export const DURATION_PRESETS = [15, 30, 60, 120, 300, 600, 900, 1200, 1800];
+export const DURATION_PRESETS = [30, 60, 120, 300, 600, 900, 1800];
+
+export function formatDurationLabel(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s >= 60 && s % 60 === 0) {
+    return `${s / 60}m`;
+  }
+  if (s > 60) {
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${mins}m ${rem}s`;
+  }
+  return `${s}s`;
+}
+

@@ -16,7 +16,7 @@ import { generateDrawCode, secureRandomFloat, secureRandomInt } from '../lib/ran
 import { buildRaceWorld, computeTrackHalfWidth, getTrackProfile, TRACK_FINISH_X, TRACK_LENGTH, TRACK_START_X, type TrackSample, type WorldHandles } from './environments';
 import { animateRacerRig, createRacerRig, type RacerRig } from './racers';
 import { createContactShadowTexture, createParticleSpriteTexture } from './textures';
-import { assetManager, getWorldAssetProfile } from './assetManager';
+import { assetManager, disposeObjectSafely, getWorldAssetProfile } from './assetManager';
 
 interface RacerSimState {
   slot: RacerSlot;
@@ -44,9 +44,10 @@ interface ConfettiPiece {
 
 export interface RaceEngineCallbacks {
   onCountdownTick: (step: number) => void; // 3, 2, 1, 0(GO)
-  onTimerUpdate: (remainingSec: number, progress: number, leaderName: string) => void;
+  onTimerUpdate: (remainingSec: number, progress: number, leaderName: string, currentLap?: number, totalLaps?: number) => void;
   onFinalSecondTick: (sec: number) => void;
   onRaceFinished: (result: RaceWinnerResult) => void;
+  onLapChange?: (currentLap: number, totalLaps: number) => void;
 }
 
 // Module-scope reusable math helpers (zero GC inside animation loop)
@@ -99,7 +100,10 @@ export class RaceEngine {
   private phase: RacePhase = 'title';
   private cameraMode: CameraMode = 'broadcast';
   private lightingMode: LightingMode = 'auto';
-  private durationSec = 15;
+  private durationSec = 30;
+  private totalLaps = 2;
+  private lastLapNumber = 1;
+  private currentLapProgress = 0;
   private elapsedRaceSec = 0;
   private countdownElapsed = 0;
   private lastCountdownShown = 4;
@@ -152,13 +156,9 @@ export class RaceEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    // Use a sharper render target on capable phones without overwhelming low-memory devices.
-    // The previous fixed 1.5x cap made the whole race look soft on high-density screens.
-    const deviceMemoryGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
-    const qualityPixelRatio = deviceMemoryGb <= 2 ? 1.5 : deviceMemoryGb <= 4 ? 1.75 : 2;
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, qualityPixelRatio)
-    );
+    const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
+    const maxDpr = isSmallScreen ? 1.5 : 2;
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = true;
@@ -184,7 +184,7 @@ export class RaceEngine {
 
     this.shadowTex = createContactShadowTexture();
     this.trailSprite = createParticleSpriteTexture('soft');
-    this.trailMax = this.isSoftwareGl ? 65 : 160;
+    this.trailMax = this.isSoftwareGl ? 90 : 280;
     this.trailPos = new Float32Array(this.trailMax * 3);
     this.trailVel = new Float32Array(this.trailMax * 3);
     this.trailLife = new Float32Array(this.trailMax);
@@ -228,9 +228,12 @@ export class RaceEngine {
         try {
           const pr = this.renderer.getPixelRatio();
           const maxSamples = this.renderer.capabilities.maxSamples ?? 0;
+          const totalPhysicalPixels = width * height * pr * pr;
+          const safeSamples =
+            totalPhysicalPixels > 2_200_000 ? 0 : maxSamples >= 2 ? 2 : 0;
           const msaaRT = new THREE.WebGLRenderTarget(width, height, {
             type: THREE.HalfFloatType,
-            samples: maxSamples >= 2 ? Math.min(4, maxSamples) : 0,
+            samples: safeSamples,
           });
           // Probe framebuffer completeness before attaching EffectComposer so invalid RTs never poison GL state
           this.renderer.setRenderTarget(msaaRT);
@@ -306,7 +309,8 @@ export class RaceEngine {
     if (this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
+    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.75 : 2);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr);
@@ -326,7 +330,8 @@ export class RaceEngine {
   }
 
   public setDuration(sec: number): void {
-    this.durationSec = Math.max(5, Math.min(86400, sec));
+    this.durationSec = Math.max(5, Math.min(7200, Math.round(sec)));
+    this.totalLaps = this.durationSec <= 24 ? 1 : Math.max(2, Math.round(this.durationSec / 15));
   }
 
   private applyWorldEnvironment(isStale: () => boolean): void {
@@ -344,8 +349,8 @@ export class RaceEngine {
         this.renderer.setRenderTarget(null);
       }
     }
-    this.scene.environmentIntensity = this.world.isNight ? 0.52 : 0.68;
-    this.renderer.toneMappingExposure = this.world.isNight ? 1.12 : 1.02;
+    this.scene.environmentIntensity = this.world.isNight ? 0.68 : 0.78;
+    this.renderer.toneMappingExposure = this.world.isNight ? 1.16 : 1.06;
 
     const profile = getWorldAssetProfile(this.currentEvent.id);
     const activeWorld = this.world;
@@ -387,12 +392,7 @@ export class RaceEngine {
       this.isSoftwareGl,
       this.lightingMode
     );
-    // Reapply scene-level illumination and exposure after rebuilding the world.
     this.applyWorldEnvironment(isStale);
-    this.scene.background = this.world.skyTexture;
-    this.renderer.toneMappingExposure = this.lightingMode === 'night' ? 1.18 : 1.0;
-    this.scene.environmentIntensity = this.lightingMode === 'night' ? 0.7 : 0.85;
-    this.resetCameraImmediate();
   }
 
   public rebuildScene(event: RaceEventDef, slots: RacerSlot[]): void {
@@ -452,20 +452,10 @@ export class RaceEngine {
   }
 
   public rebuildRacers(slots: RacerSlot[]): void {
-    // Dispose old racers
+    // Safely dispose old non-shared racer geometries & materials (preserve cached shared assets)
     while (this.racersGroup.children.length > 0) {
       const child = this.racersGroup.children[0];
-      child.traverse((obj) => {
-        const mesh = obj as THREE.Mesh;
-        if (mesh.isMesh) {
-          mesh.geometry?.dispose();
-          if (Array.isArray(mesh.material)) {
-            mesh.material.forEach((m) => m.dispose());
-          } else {
-            mesh.material?.dispose();
-          }
-        }
-      });
+      disposeObjectSafely(child);
       this.racersGroup.remove(child);
     }
 
@@ -587,7 +577,10 @@ export class RaceEngine {
    * independent of visual speed, lane number, or name length.
    */
   public startRace(slots: RacerSlot[], poolSize: number, durationSec: number, skipCountdown = false): void {
-    this.durationSec = Math.max(5, Math.min(86400, durationSec));
+    this.durationSec = Math.max(5, Math.min(7200, Math.round(durationSec)));
+    this.totalLaps = this.durationSec <= 24 ? 1 : Math.max(2, Math.round(this.durationSec / 15));
+    this.lastLapNumber = 1;
+    this.currentLapProgress = 0;
     this.poolSize = poolSize;
     this.elapsedRaceSec = 0;
     this.countdownElapsed = 0;
@@ -678,6 +671,8 @@ export class RaceEngine {
   public resetToLine(slots?: RacerSlot[]): void {
     this.elapsedRaceSec = 0;
     this.countdownElapsed = 0;
+    this.lastLapNumber = 1;
+    this.currentLapProgress = 0;
     this.activeResult = null;
     this.clearConfetti();
     this.clearWinnerHalo();
@@ -924,6 +919,18 @@ export class RaceEngine {
       const progress = Math.min(1, this.elapsedRaceSec / this.durationSec);
       const remaining = Math.max(0, this.durationSec - this.elapsedRaceSec);
 
+      // Multi-lap endurance pacing keeps racers at lively, exciting full speed for ANY duration (30s..2h!)
+      const lapFloat = progress * this.totalLaps;
+      const currentLap = progress >= 1 ? this.totalLaps : Math.min(this.totalLaps, Math.floor(lapFloat) + 1);
+      const isFinalLap = currentLap === this.totalLaps;
+      const lapProgress = progress >= 1 ? 1.0 : lapFloat - Math.floor(lapFloat);
+      this.currentLapProgress = lapProgress;
+      const crossedNewLap = currentLap !== this.lastLapNumber && progress < 1;
+      if (crossedNewLap) {
+        this.lastLapNumber = currentLap;
+        this.callbacks.onLapChange?.(currentLap, this.totalLaps);
+      }
+
       // Final 5-second tension audio cues
       const ceilRem = Math.ceil(remaining);
       if (ceilRem <= 5 && ceilRem >= 1 && ceilRem !== this.lastFinalTick) {
@@ -931,46 +938,63 @@ export class RaceEngine {
         this.callbacks.onFinalSecondTick(ceilRem);
       }
 
-      const envelope = Math.sin(Math.PI * progress); // 0 at start & finish, 1 in middle
-      const lockIn = smoothstep(0.74, 1.0, progress);
+      const lapLenSec = this.durationSec / this.totalLaps;
+      const stopLineX = TRACK_FINISH_X - 0.55; // stop squarely AT the finish/trophy line!
+      const runnerStopX = stopLineX - 0.65;
+      const targetLineLen = stopLineX - TRACK_START_X;
+      const envelope = Math.sin(Math.PI * lapProgress); // 0 at start & finish of each lap, 1 in middle
+      const lockIn = isFinalLap ? smoothstep(0.68, 1.0, lapProgress) : 0;
 
       for (const r of this.racers) {
         r.prevX = r.currentX;
 
-        const targetBase = r.finalFraction * progress;
-        const osc =
-          (Math.sin(progress * Math.PI * 2 * r.waveFreq1 + r.wavePhase1) * 0.65 +
-            Math.sin(progress * Math.PI * 2 * r.waveFreq2 + r.wavePhase2) * 0.35) *
-          r.waveAmp;
+        const targetBase = isFinalLap
+          ? r.finalFraction * lapProgress
+          : lapProgress;
 
-        const earlyWave = r.earlyBias * Math.sin(Math.PI * Math.min(1, progress * 1.15));
-        const surge = r.surgePeak * Math.exp(-Math.pow((progress - r.surgeCenter) / 0.14, 2));
+        // Unique lively racing wave that stays fresh across laps without stalling
+        const lapSeed = currentLap * 1.17;
+        const osc =
+          (Math.sin(lapProgress * Math.PI * 2 * r.waveFreq1 + r.wavePhase1 + lapSeed) * 0.65 +
+            Math.sin(lapProgress * Math.PI * 2 * r.waveFreq2 + r.wavePhase2 - lapSeed * 0.6) * 0.35) *
+          (isFinalLap ? r.waveAmp : r.waveAmp * 1.4);
+
+        const earlyWave = isFinalLap
+          ? r.earlyBias * Math.sin(Math.PI * Math.min(1, lapProgress * 1.15))
+          : r.earlyBias * 0.7 * Math.sin(Math.PI * lapProgress + lapSeed);
+        const surge = isFinalLap
+          ? r.surgePeak * Math.exp(-Math.pow((lapProgress - r.surgeCenter) / 0.14, 2))
+          : r.surgePeak * 0.75 * Math.exp(-Math.pow((lapProgress - ((r.surgeCenter + currentLap * 0.27) % 0.8 + 0.1)) / 0.16, 2));
 
         let fraction = targetBase + (osc + earlyWave + surge) * envelope * (1 - lockIn * 0.96);
 
-        // Gently keep winner from falling completely offscreen or spoiling too early
-        if (r.slot.isWinner) {
-          fraction = THREE.MathUtils.lerp(fraction, progress, lockIn * 0.95);
-          if (progress >= 0.999) fraction = 1.0;
+        if (isFinalLap) {
+          if (r.slot.isWinner) {
+            fraction = THREE.MathUtils.lerp(fraction, lapProgress, lockIn * 0.96);
+            if (progress >= 0.999) fraction = 1.0;
+          } else {
+            // Strictly keep non-winners behind the finish line so nobody blows past the trophy
+            fraction = Math.min(fraction, lapProgress >= 0.94 ? r.finalFraction : 0.975);
+          }
+          fraction = Math.max(0, Math.min(1.0, fraction));
         } else {
-          fraction = Math.min(fraction, progress >= 0.98 ? r.finalFraction : 0.995);
+          // Keep full pack visible & racing energetically during endurance laps
+          fraction = Math.max(0, Math.min(0.985, fraction));
         }
 
-        fraction = Math.max(0, Math.min(1.01, fraction));
-        const gridFade = 1 - smoothstep(0.0, 0.22, progress);
+        const gridFade = currentLap === 1 ? 1 - smoothstep(0.0, 0.22, lapProgress) : 0;
         const startOffset = (r.startX - (TRACK_START_X - 1.1)) * gridFade;
-        // Increase actual race travel speed on every timer setting. Longer races still
-        // scale the course proportionally, so changing the timer never slows racers.
-        const courseLength = Math.max(1, TRACK_FINISH_X - TRACK_START_X);
-        // Hard physical stop: every racer must remain at or before the winner's
-        // presentation mark. The trophy podium is farther down-track at +7.5;
-        // this prevents overshoot, snow-field escapes, and racers disappearing
-        // beyond the finish scene if animation fractions drift.
-        const finishSafetyLimit = TRACK_FINISH_X + 3.2;
-        r.currentX = Math.min(finishSafetyLimit, TRACK_START_X + startOffset + fraction * courseLength);
+        const rawX = TRACK_START_X + startOffset + fraction * targetLineLen;
+        // Hard physical stop clamp every single frame so racers NEVER cross past the trophy gantry
+        r.currentX = Math.min(rawX, r.slot.isWinner ? stopLineX : runnerStopX);
         this.placeRacerAtTrack(r);
 
-        const instSpeed = Math.max(0.2, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 6.5);
+        // Always animate at lively full race stride velocity (never slow motion on long races!)
+        const naturalLapSpeed = Math.max(1.05, Math.min(1.65, 16 / Math.max(8, lapLenSec)));
+        const finishEase = isFinalLap ? 1 - smoothstep(0.94, 1.0, lapProgress) * 0.72 : 1.0;
+        const instSpeed = crossedNewLap
+          ? naturalLapSpeed
+          : Math.max(0.85 * finishEase, Math.min(1.75, Math.max(naturalLapSpeed * 0.9, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 5.4)));
         animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, instSpeed, false);
 
         if (r.currentX > leadX) {
@@ -983,35 +1007,36 @@ export class RaceEngine {
 
       if (this.racers.length > 0) avgX /= this.racers.length;
 
+      // On lap wrap, cleanly snap camera to the start of the new lap (zero nauseating reverse whip!)
+      if (crossedNewLap) {
+        this.resetCameraImmediate();
+      }
+
       if (nowMs - this.lastUiEmitMs > 65 || progress >= 1) {
         this.lastUiEmitMs = nowMs;
-        this.callbacks.onTimerUpdate(remaining, progress, leaderRacer?.slot.name ?? '');
+        this.callbacks.onTimerUpdate(remaining, progress, leaderRacer?.slot.name ?? '', currentLap, this.totalLaps);
       }
 
       if (progress >= 1 && winnerRacer) {
         this.phase = 'finished';
-        // Freeze the complete field in a compact finish formation. Previously
-        // only the winner was snapped to the presentation mark; trailing racers
-        // retained their animated coordinates and could drift into trackside
-        // scenery/snow while the result screen was opening.
-        const finishField = this.racers
+        // Stop cleanly AT the finish/trophy line — never run past it!
+        winnerRacer.currentX = stopLineX;
+        this.placeRacerAtTrack(winnerRacer);
+        for (const r of this.racers) {
+          if (!r.slot.isWinner && r.currentX > runnerStopX) {
+            r.currentX = runnerStopX;
+            this.placeRacerAtTrack(r);
+          }
+        }
+
+        const sorted = this.racers
           .slice()
           .sort((a, b) => {
             if (a.slot.isWinner) return -1;
             if (b.slot.isWinner) return 1;
             return b.currentX - a.currentX;
-          });
-        const finishColumns = Math.min(finishField.length, 22);
-        finishField.forEach((r, index) => {
-          // Form compact rows at the front of the trophy presentation area.
-          // Keep every racer in front of the trophy centre (TRACK_FINISH_X + 7.5).
-          const finishRow = Math.floor(index / finishColumns);
-          r.currentX = TRACK_FINISH_X + 3.2 - finishRow * 1.95;
-          r.prevX = r.currentX;
-          this.placeRacerAtTrack(r);
-          animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, 0, false);
-        });
-        const sorted = finishField.map((r) => r.slot);
+          })
+          .map((r) => r.slot);
 
         this.activeResult = {
           winner: winnerRacer.slot,
@@ -1030,14 +1055,14 @@ export class RaceEngine {
         this.callbacks.onRaceFinished(this.activeResult);
       }
     } else if (this.phase === 'title') {
-      // Live high-motion showcase parade: racers dash, weave, hop & splash down the vivid track continuously!
-      const loopSpan = TRACK_LENGTH + 14;
+      // Live showcase parade stays strictly inside the decorated track between start & finish gantries!
+      const loopSpan = TRACK_LENGTH - 2.0;
       for (let i = 0; i < this.racers.length; i++) {
         const r = this.racers[i];
         r.prevX = r.currentX;
         const speedMult = 1.0 + Math.sin(i * 1.7 + this.globalClock * 0.55) * 0.08;
-        const rawProgress = (this.globalClock * 7.2 * speedMult + i * 2.15 + Math.sin(this.globalClock * 0.8 + i) * 1.8) % loopSpan;
-        r.currentX = TRACK_START_X - 4 + rawProgress;
+        const rawProgress = (this.globalClock * 7.2 * speedMult + i * 2.15 + Math.sin(this.globalClock * 0.8 + i) * 1.6) % loopSpan;
+        r.currentX = Math.min(TRACK_FINISH_X - 0.8, TRACK_START_X + 0.5 + rawProgress);
         this.placeRacerAtTrack(r);
         animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, 1.35 * speedMult, false);
         if (r.currentX > leadX) {
@@ -1116,73 +1141,77 @@ export class RaceEngine {
     let targetFov = 48 + fovOffset;
 
     if (this.phase === 'title') {
-      // Sweeping cinematic showcase dolly gliding alongside the live curved course!
+      // Sweeping front-3/4 cinematic showcase dolly gliding AHEAD & beside racers so every face, eye, smile & hand shines!
       const t = this.globalClock;
-      const focusX = TRACK_START_X + 22 + Math.sin(t * 0.22) * 19;
-      getTrackProfile(this.currentEvent.id, focusX + 8, _trackSample);
-      const camLift = _trackSample.y + 5.1 + hw * 0.2 + Math.sin(t * 0.34) * 1.85;
-      const camDist = _trackSample.z + (hw * 0.68 + 8.4) * portraitZoom + Math.cos(t * 0.26) * 2.2;
-      const camLead = Math.sin(t * 0.22) * 7.2 - 5.8;
+      const focusX = TRACK_START_X + 26 + Math.sin(t * 0.22) * 18;
+      getTrackProfile(this.currentEvent.id, focusX + 4, _trackSample);
+      const camLift = _trackSample.y + 4.4 + hw * 0.16 + Math.sin(t * 0.34) * 1.35;
+      const camDist = _trackSample.z + (hw * 0.58 + 7.6) * portraitZoom + Math.cos(t * 0.26) * 1.8;
+      const camLead = 7.6 + Math.sin(t * 0.24) * 4.4;
       _camPos.set(focusX + camLead, camLift, camDist);
-      _camTarget.set(focusX + 8.8, _trackSample.y + 1.45, _trackSample.z - 0.35 + Math.sin(t * 0.2) * 0.9);
-      targetFov = 47;
+      _camTarget.set(focusX + 1.2, _trackSample.y + 1.45, _trackSample.z - 0.2 + Math.sin(t * 0.2) * 0.7);
+      targetFov = 46;
     } else if (this.phase === 'finished' && winnerRacer) {
+      // Front-3/4 hero victory orbit showing the champion's beaming face, waving fingers & trophy!
       getTrackProfile(this.currentEvent.id, winnerRacer.currentX, _trackSample);
       const winY = _trackSample.y + winnerRacer.laneZ * Math.sin(_trackSample.bank);
       const winZ = _trackSample.z + winnerRacer.laneZ * Math.cos(_trackSample.bank);
       const orbitA = this.globalClock * 0.55;
       _camPos.set(
-        winnerRacer.currentX - 6.8 + Math.sin(orbitA) * 2.2,
-        winY + 3.6 + Math.cos(orbitA * 0.7) * 0.45,
-        winZ + (7.0 + Math.cos(orbitA) * 1.8) * portraitZoom
+        winnerRacer.currentX + 6.0 + Math.sin(orbitA) * 2.1,
+        winY + 3.0 + Math.cos(orbitA * 0.7) * 0.38,
+        winZ + (6.6 + Math.cos(orbitA) * 1.6) * portraitZoom
       );
-      _camTarget.set(winnerRacer.currentX + 0.35, winY + 1.35, winZ);
-      targetFov = 44;
+      _camTarget.set(winnerRacer.currentX, winY + 1.35, winZ);
+      targetFov = 43;
     } else if (this.phase === 'ready' || this.phase === 'countdown') {
-      getTrackProfile(this.currentEvent.id, TRACK_START_X + 9.5, _trackSample);
+      // Dramatic front-3/4 starting-line framing so racers' eager faces & outfits greet you right away!
+      getTrackProfile(this.currentEvent.id, TRACK_START_X + 6.5, _trackSample);
       _camPos.set(
-        -11.8,
-        _trackSample.y + Math.min(17.5, 6.8 + hw * 0.4),
-        _trackSample.z + Math.min(32, (10.2 + hw * 0.82) * portraitZoom)
+        TRACK_START_X + 12.2,
+        _trackSample.y + Math.min(13.5, 5.2 + hw * 0.32),
+        _trackSample.z + Math.min(28, (9.4 + hw * 0.76) * portraitZoom)
       );
-      _camTarget.set(9.8, _trackSample.y + 1.35, _trackSample.z);
-      targetFov = 47;
+      _camTarget.set(TRACK_START_X + 1.5, _trackSample.y + 1.3, _trackSample.z);
+      targetFov = 46;
     } else if (this.cameraMode === 'drone') {
       const focusX = (leadX + avgX) * 0.5;
       getTrackProfile(this.currentEvent.id, focusX + 3, _trackSample);
-      _camPos.set(focusX - 6.5, _trackSample.y + Math.max(19.5, hw * 1.88 * portraitZoom), _trackSample.z + Math.max(13.5, hw * 0.84));
-      _camTarget.set(focusX + 4.0, _trackSample.y + 0.65, _trackSample.z);
-      targetFov = 50;
+      _camPos.set(focusX + 4.5, _trackSample.y + Math.max(18.5, hw * 1.82 * portraitZoom), _trackSample.z + Math.max(12.5, hw * 0.8));
+      _camTarget.set(focusX + 1.2, _trackSample.y + 0.65, _trackSample.z);
+      targetFov = 49;
     } else if (this.cameraMode === 'side') {
       const focusX = THREE.MathUtils.lerp(avgX, leadX, 0.58);
       getTrackProfile(this.currentEvent.id, focusX + 2.5, _trackSample);
-      _camPos.set(focusX + 2.2, _trackSample.y + Math.min(12.5, 4.6 + hw * 0.3), _trackSample.z + Math.max(15.5, hw * 1.65 * portraitZoom));
-      _camTarget.set(focusX + 2.2, _trackSample.y + 1.2, _trackSample.z);
-      targetFov = 46;
+      _camPos.set(focusX + 5.6, _trackSample.y + Math.min(10.5, 4.0 + hw * 0.24), _trackSample.z + Math.max(13.5, hw * 1.48 * portraitZoom));
+      _camTarget.set(focusX + 0.4, _trackSample.y + 1.25, _trackSample.z);
+      targetFov = 45;
     } else if (this.cameraMode === 'hero' && leaderRacer) {
+      // Dynamic front-3/4 lead camera looking slightly back at the leader's expressive face & chasing pack!
       getTrackProfile(this.currentEvent.id, leaderRacer.currentX, _trackSample);
       const leadY = _trackSample.y + leaderRacer.laneZ * Math.sin(_trackSample.bank);
       const leadZ = _trackSample.z + leaderRacer.laneZ * Math.cos(_trackSample.bank);
-      _camPos.set(leaderRacer.currentX - 7.8, leadY + 3.85, leadZ + 7.2 * portraitZoom);
-      _camTarget.set(leaderRacer.currentX + 5.2, leadY + 1.25, _trackSample.z + leaderRacer.laneZ * 0.58);
-      targetFov = 51.5;
+      _camPos.set(leaderRacer.currentX + 7.2, leadY + 3.2, leadZ + 6.8 * portraitZoom);
+      _camTarget.set(leaderRacer.currentX - 1.2, leadY + 1.28, _trackSample.z + leaderRacer.laneZ * 0.52);
+      targetFov = 48.5;
     } else {
-      // Broadcast mode: dynamic angle sliding smoothly along curves & hills toward finish line
-      const prog = Math.min(1, this.elapsedRaceSec / Math.max(1, this.durationSec));
-      const focusX = THREE.MathUtils.lerp(avgX, leadX, 0.64);
-      getTrackProfile(this.currentEvent.id, focusX + 4.5, _trackSample);
-      const finishPull = smoothstep(0.74, 1.0, prog);
-      const camX = THREE.MathUtils.lerp(focusX - 10.8, TRACK_FINISH_X - 7.2, finishPull * 0.56);
-      const camY = _trackSample.y + THREE.MathUtils.lerp(Math.min(16.5, 6.4 + hw * 0.42), 5.9 + hw * 0.24, finishPull);
+      // Broadcast mode: heroic side-3/4 angle slightly ahead of the pack so faces, hands & crowd stay front and center!
+      const prog = this.currentLapProgress;
+      const isFinalLap = this.lastLapNumber === this.totalLaps;
+      const focusX = THREE.MathUtils.lerp(avgX, leadX, 0.66);
+      getTrackProfile(this.currentEvent.id, focusX + 2.5, _trackSample);
+      const finishPull = isFinalLap ? smoothstep(0.70, 1.0, prog) : 0;
+      const camX = THREE.MathUtils.lerp(focusX + 6.4, TRACK_FINISH_X + 7.2, finishPull * 0.52);
+      const camY = _trackSample.y + THREE.MathUtils.lerp(Math.min(13.5, 5.2 + hw * 0.34), 4.8 + hw * 0.22, finishPull);
       const camZ =
         _trackSample.z +
         THREE.MathUtils.lerp(
-          Math.min(32, (9.8 + hw * 0.88) * portraitZoom),
-          Math.min(26, (9.0 + hw * 0.84) * portraitZoom),
+          Math.min(28, (9.4 + hw * 0.82) * portraitZoom),
+          Math.min(24, (8.6 + hw * 0.78) * portraitZoom),
           finishPull
         );
       _camPos.set(camX, camY, camZ);
-      _camTarget.set(focusX + 6.0 - finishPull * 2.6, _trackSample.y + 1.35, _trackSample.z);
+      _camTarget.set(focusX + 6.0 - finishPull * 2.8, _trackSample.y + 1.35, _trackSample.z);
       targetFov = 48 + Math.sin(Math.PI * prog) * 2.5;
     }
 
@@ -1190,7 +1219,7 @@ export class RaceEngine {
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camPos.x, dampLambda, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camPos.y, dampLambda, dt);
     this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camPos.z, dampLambda, dt);
-    const dampedFov = THREE.MathUtils.damp(this.camera.fov, targetFov + fovOffset, 3.2, dt);
+    const dampedFov = THREE.MathUtils.damp(this.camera.fov, targetFov, 3.2, dt);
     if (Math.abs(dampedFov - this.camera.fov) > 0.015) {
       this.camera.fov = dampedFov;
       this.camera.updateProjectionMatrix();
@@ -1279,6 +1308,11 @@ export class RaceEngine {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
 
     if (this.world) this.world.dispose();
+    while (this.racersGroup.children.length > 0) {
+      const child = this.racersGroup.children[0];
+      disposeObjectSafely(child);
+      this.racersGroup.remove(child);
+    }
     this.clearConfetti();
     this.clearWinnerHalo();
     if (this.trailPoints) {

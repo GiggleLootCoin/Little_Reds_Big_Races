@@ -27,7 +27,7 @@ import { EVENT_ARTWORK, EventPickerModal } from './components/EventPickerModal';
 import { MusicModal } from './components/MusicModal';
 import { NameManagerModal } from './components/NameManagerModal';
 import { WinnerCeremony } from './components/WinnerCeremony';
-import { DURATION_PRESETS, EVENT_MAP, RACE_EVENTS, RACER_COLORS } from './data/events';
+import { DURATION_PRESETS, EVENT_MAP, formatDurationLabel, RACE_EVENTS, RACER_COLORS } from './data/events';
 import { raceAudio } from './lib/audio';
 import { CHRISTMAS_TRACKS, christmasMusic, getRecommendedTrackSlug, type MusicTrackInfo } from './lib/christmasMusic';
 import { secureShuffle } from './lib/random';
@@ -59,7 +59,7 @@ function buildRacerSlots(
   randomSampleFromPool: boolean
 ): RacerSlot[] {
   const capped = Math.max(2, Math.min(100, maxParticipants));
-  const working = poolNames.filter((name) => typeof name === 'string' && name.trim().length > 0);
+  const working = poolNames.length > 0 ? poolNames.slice() : ['Racer 1', 'Racer 2'];
   const selected =
     randomSampleFromPool && working.length > capped
       ? secureShuffle(working).slice(0, capped)
@@ -98,8 +98,6 @@ export default function App() {
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
   const [loadingExiting, setLoadingExiting] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
-  const [engineReady, setEngineReady] = useState(false);
-  const [engineError, setEngineError] = useState(false);
   const [christmasMusicOn, setChristmasMusicOn] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<MusicTrackInfo>(() => christmasMusic.getCurrentTrack());
   const [phase, setPhase] = useState<RacePhase>('title');
@@ -115,7 +113,13 @@ export default function App() {
   const [musicOpen, setMusicOpen] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [showCustomDuration, setShowCustomDuration] = useState<boolean>(false);
-  const [customDurInput, setCustomDurInput] = useState<string>(String(state.durationSec / 60));
+  const [showCustomInputs, setShowCustomInputs] = useState<boolean>(false);
+  const [customMinInput, setCustomMinInput] = useState<string>(() => String(Math.floor(state.durationSec / 60)));
+  const [customSecInput, setCustomSecInput] = useState<string>(() => String(state.durationSec % 60));
+  const [lapInfo, setLapInfo] = useState<{ current: number; total: number } | null>(null);
+  const [worldTransitioning, setWorldTransitioning] = useState<boolean>(false);
+  const [transitionEventName, setTransitionEventName] = useState<string>('');
+  const autoMusicStartedRef = useRef<boolean>(false);
 
   const [slots, setSlots] = useState<RacerSlot[]>(() =>
     buildRacerSlots(state.activeNames, state.maxParticipants, state.randomSampleFromPool)
@@ -145,40 +149,52 @@ export default function App() {
 
   const dismissOpeningScreen = useCallback(() => {
     setLoadingExiting(true);
-    window.setTimeout(() => setShowOpeningScreen(false), 350);
+    window.setTimeout(() => {
+      setShowOpeningScreen(false);
+    }, 440);
   }, []);
 
-  // Wait for the graphics engine to report readiness before dismissing the loader.
+  // Silky-smooth 60fps 0% → 100% candy-cane loading bar (~3.1s) with clear climbing digits
   useEffect(() => {
     if (!showOpeningScreen) return;
+    setLoadingProgress(0);
     setLoadingExiting(false);
+    const totalMs = 3100;
+    const startedAt = performance.now();
     let rafId = 0;
     let finishTimer = 0;
-    let warningTimer = 0;
+    let lastPct = -1;
 
-    if (engineReady || engineError) {
-      setLoadingProgress(100);
-      finishTimer = window.setTimeout(() => dismissOpeningScreen(), engineError ? 350 : 250);
-      return () => window.clearTimeout(finishTimer);
-    }
-
-    setLoadingProgress(0);
-    const startedAt = performance.now();
     const step = (now: number) => {
-      const linear = Math.min(1, (now - startedAt) / 4500);
-      const eased = 1 - Math.pow(1 - linear, 2.2);
-      setLoadingProgress(Math.min(92, Math.round(eased * 92)));
-      if (linear < 1) rafId = requestAnimationFrame(step);
+      const elapsed = Math.max(0, now - startedAt);
+      const linear = Math.min(1, elapsed / totalMs);
+      // Smooth steady climb with gentle S-curve easing so every percentage tick reads cleanly
+      const eased = linear < 0.5
+        ? 2 * linear * linear
+        : 1 - Math.pow(-2 * linear + 2, 2) / 2;
+      const pct = Math.min(100, Math.round(eased * 100));
+      if (pct !== lastPct) {
+        lastPct = pct;
+        setLoadingProgress(pct);
+      }
+      if (linear < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        setLoadingProgress(100);
+        finishTimer = window.setTimeout(() => dismissOpeningScreen(), 320);
+      }
     };
     rafId = requestAnimationFrame(step);
-    warningTimer = window.setTimeout(() => {
-      flashNotice('Graphics are taking longer to start. Keep this page open while the device finishes loading.');
-    }, 20000);
+    const safetyTimer = window.setTimeout(() => {
+      setLoadingProgress(100);
+      dismissOpeningScreen();
+    }, 4200);
     return () => {
       cancelAnimationFrame(rafId);
-      window.clearTimeout(warningTimer);
+      window.clearTimeout(finishTimer);
+      window.clearTimeout(safetyTimer);
     };
-  }, [showOpeningScreen, engineReady, engineError, dismissOpeningScreen, flashNotice]);
+  }, [showOpeningScreen, dismissOpeningScreen]);
 
   // Persist settings/lists/history to localStorage
   useEffect(() => {
@@ -208,6 +224,36 @@ export default function App() {
     christmasMusic.setVolume(christmasMusicOn ? state.audio.volume : 0);
   }, [state.audio.volume, christmasMusicOn]);
 
+  // Global first-gesture audio unlock so iOS/mobile Safari & Chrome play music & SFX right away!
+  useEffect(() => {
+    const unlockOnGesture = () => {
+      raceAudio.unlock();
+      christmasMusic.unlock();
+      if (!autoMusicStartedRef.current && !stateRef.current.audio.musicMuted) {
+        autoMusicStartedRef.current = true;
+        const vol = stateRef.current.audio.volume > 0 ? stateRef.current.audio.volume : 0.78;
+        const slug = stateRef.current.audio.selectedTrackId || getRecommendedTrackSlug(stateRef.current.selectedEventId);
+        christmasMusic.setVolume(vol);
+        const started = christmasMusic.start(slug);
+        if (started) {
+          setChristmasMusicOn(true);
+          setCurrentTrack(christmasMusic.getCurrentTrack());
+        }
+      }
+      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('touchstart', unlockOnGesture);
+      window.removeEventListener('keydown', unlockOnGesture);
+    };
+    window.addEventListener('pointerdown', unlockOnGesture, { passive: true });
+    window.addEventListener('touchstart', unlockOnGesture, { passive: true });
+    window.addEventListener('keydown', unlockOnGesture);
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('touchstart', unlockOnGesture);
+      window.removeEventListener('keydown', unlockOnGesture);
+    };
+  }, []);
+
   // Keep Web Audio Race SFX synced INDEPENDENTLY from Music
   useEffect(() => {
     raceAudio.setSettings(sfxMuted, state.audio.volume);
@@ -222,96 +268,99 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Mount isolated Three.js RaceEngine once
+  // Mount isolated Three.js RaceEngine slightly after first paint so the 0% loading screen renders instantaneously
   useEffect(() => {
     const mount = canvasMountRef.current;
     if (!mount) return;
 
     let engine: RaceEngine | null = null;
-    // Let the browser paint the lightweight loader before Three.js does heavy startup work.
-    const startTimer = window.setTimeout(() => {
+    let cancelled = false;
+    const bootTimer = window.setTimeout(() => {
+      if (cancelled) return;
       const initialEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
       try {
-      engine = new RaceEngine(mount, initialEv, slotsRef.current, {
-        onCountdownTick: (step) => {
-          if (step > 0) {
-            setCountdownNum(step);
-            raceAudio.playCountdownBeep(step);
-          } else {
-            setCountdownNum(0);
-            setPhase('racing');
-            const ev = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
-            raceAudio.playStartSignal(ev.soundProfile);
-            raceAudio.startAtmosphere(ev.soundProfile);
-            window.setTimeout(() => setCountdownNum(null), 650);
-          }
-        },
-        onTimerUpdate: (rem, prog, lead) => {
-          setRemainingSec(rem);
-          setProgress(prog);
-          setLeaderName(lead);
-        },
-        onFinalSecondTick: () => {
-          raceAudio.playFinalTick();
-        },
-        onRaceFinished: (result) => {
-          setRemainingSec(0);
-          setProgress(1);
-          setWinnerResult(result);
-          setPhase('finished');
-          const finishedEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
-          raceAudio.playFinishFanfare(Boolean(finishedEv.isHoliday));
+        engine = new RaceEngine(mount, initialEv, slotsRef.current, {
+          onCountdownTick: (step) => {
+            if (step > 0) {
+              setCountdownNum(step);
+              raceAudio.playCountdownBeep(step);
+            } else {
+              setCountdownNum(0);
+              setPhase('racing');
+              const ev = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
+              raceAudio.playStartSignal(ev.soundProfile);
+              raceAudio.startAtmosphere(ev.soundProfile);
+              window.setTimeout(() => setCountdownNum(null), 650);
+            }
+          },
+          onTimerUpdate: (rem, prog, lead, currentLap, totalLaps) => {
+            setRemainingSec(rem);
+            setProgress(prog);
+            setLeaderName(lead);
+            if (currentLap && totalLaps && totalLaps > 1) {
+              setLapInfo((prev) =>
+                prev && prev.current === currentLap && prev.total === totalLaps
+                  ? prev
+                  : { current: currentLap, total: totalLaps }
+              );
+            } else {
+              setLapInfo((prev) => (prev ? null : prev));
+            }
+          },
+          onLapChange: (currentLap, totalLaps) => {
+            if (totalLaps > 1) {
+              flashNotice(currentLap === totalLaps ? 'Final Lap! Sprint to the Trophy!' : `Lap ${currentLap} of ${totalLaps}`);
+            }
+          },
+          onFinalSecondTick: () => {
+            raceAudio.playFinalTick();
+          },
+          onRaceFinished: (result) => {
+            setRemainingSec(0);
+            setProgress(1);
+            setWinnerResult(result);
+            setPhase('finished');
+            const finishedEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
+            raceAudio.playFinishFanfare(Boolean(finishedEv.isHoliday));
 
-          const item: RaceHistoryItem = {
-            id: `${result.timestamp}-${result.drawCode}`,
-            winnerName: result.winner.name,
-            laneNumber: result.winner.displayNumber,
-            eventId: result.eventId,
-            eventName: result.eventName,
-            totalRacers: result.totalRacers,
-            durationSec: result.durationSec,
-            timestamp: result.timestamp,
-            drawCode: result.drawCode,
-          };
-          setState((prev) => ({
-            ...prev,
-            history: [item, ...prev.history].slice(0, 20),
-          }));
-        },
-      }, stateRef.current.lightingMode);
+            const item: RaceHistoryItem = {
+              id: `${result.timestamp}-${result.drawCode}`,
+              winnerName: result.winner.name,
+              laneNumber: result.winner.displayNumber,
+              eventId: result.eventId,
+              eventName: result.eventName,
+              totalRacers: result.totalRacers,
+              durationSec: result.durationSec,
+              timestamp: result.timestamp,
+              drawCode: result.drawCode,
+            };
+            setState((prev) => ({
+              ...prev,
+              history: [item, ...prev.history].slice(0, 20),
+            }));
+          },
+        }, stateRef.current.lightingMode);
 
-      engine.setCameraMode(stateRef.current.cameraMode);
-      engine.setDuration(stateRef.current.durationSec);
-      if (labelsMountRef.current) {
-        engine.attachLabelsLayer(labelsMountRef.current);
+        engine.setCameraMode(stateRef.current.cameraMode);
+        engine.setDuration(stateRef.current.durationSec);
+        if (labelsMountRef.current) {
+          engine.attachLabelsLayer(labelsMountRef.current);
+        }
+        engineRef.current = engine;
+      } catch (err) {
+        console.error('3D engine failed to start:', err);
+        flashNotice('3D graphics could not start on this device. Try reloading or closing extra tabs.');
       }
-      engineRef.current = engine;
-      setEngineReady(true);
-    } catch (err) {
-      setEngineError(true);
-      console.error('3D engine failed to start:', err);
-      flashNotice('3D graphics could not start on this device. Try reloading or closing extra tabs.');
-      }
-    }, 120);
+    }, 90);
 
     return () => {
-      window.clearTimeout(startTimer);
+      cancelled = true;
+      window.clearTimeout(bootTimer);
       raceAudio.stopAtmosphere();
       engine?.dispose();
       engineRef.current = null;
     };
   }, [flashNotice]);
-
-  // Apply every event selection after the 3D engine exists. Event selection can
-  // happen while the canvas is still booting; never silently drop that change.
-  useEffect(() => {
-    if (!engineReady || !engineRef.current) return;
-    const selectedEvent = EVENT_MAP[state.selectedEventId] || RACE_EVENTS[0];
-    const nextSlots = slotsRef.current;
-    engineRef.current.rebuildScene(selectedEvent, nextSlots);
-    engineRef.current.resetToLine(nextSlots);
-    engineRef.current.setPhase(phaseRef.current === 'title' ? 'ready' : phaseRef.current);
-  }, [engineReady, state.selectedEventId]);
 
   // Update engine camera mode immediately
   useEffect(() => {
@@ -349,39 +398,62 @@ export default function App() {
   );
 
   const handleSelectEvent = useCallback(
-    (eventId: RaceThemeId) => {
-      const ev = RACE_EVENTS.find((event) => event.id === eventId);
-      if (!ev) return;
+    (ev: RaceEventDef, openArena = true) => {
       raceAudio.unlock();
+      christmasMusic.unlock();
       raceAudio.playClick();
       raceAudio.stopAtmosphere();
 
-      // Auto-match music vibe when switching between holiday and non-holiday worlds
-      const currentSlug = stateRef.current.audio.selectedTrackId;
-      const activeTrackDef = CHRISTMAS_TRACKS.find((t) => t.slug === currentSlug);
-      const wantHoliday = Boolean(ev.isHoliday);
-      let nextTrackSlug = currentSlug;
-      if (!activeTrackDef || activeTrackDef.isHoliday !== wantHoliday) {
-        nextTrackSlug = getRecommendedTrackSlug(ev.id);
-        const info = christmasMusic.selectTrack(nextTrackSlug, christmasMusicOn);
-        setCurrentTrack(info);
-        if (christmasMusicOn) {
-          christmasMusic.setVolume(stateRef.current.audio.volume || 0.72);
-        }
-      }
+      // Close picker immediately and show sleek transition indicator BEFORE heavy 3D scene build
+      setEventsOpen(false);
+      setTransitionEventName(ev.name);
+      setWorldTransitioning(true);
 
-      setState((prev) => ({
-        ...prev,
-        selectedEventId: ev.id,
-        audio: nextTrackSlug ? { ...prev.audio, selectedTrackId: nextTrackSlug } : prev.audio,
-      }));
+      const nextPhase: RacePhase = openArena ? 'ready' : 'title';
       setWinnerResult(null);
       setProgress(0);
+      setLapInfo(null);
       setRemainingSec(stateRef.current.durationSec);
-      // Choosing an event enters its playable race setup instead of leaving the title screen unchanged.
-      // The selected event is synchronised by the engine-ready effect below,
-      // including selections made while the 3D engine is still starting.
-      setPhase('ready');
+      setPhase(nextPhase);
+
+      // Yield a real paint frame so the Events page disappears cleanly on mobile immediately upon tap!
+      window.requestAnimationFrame(() => {
+        window.setTimeout(() => {
+          try {
+            // Auto-match music vibe when switching between holiday and non-holiday worlds
+            const currentSlug = stateRef.current.audio.selectedTrackId;
+            const activeTrackDef = CHRISTMAS_TRACKS.find((t) => t.slug === currentSlug);
+            const wantHoliday = Boolean(ev.isHoliday);
+            let nextTrackSlug = currentSlug;
+            if (!activeTrackDef || activeTrackDef.isHoliday !== wantHoliday) {
+              nextTrackSlug = getRecommendedTrackSlug(ev.id);
+              const info = christmasMusic.selectTrack(nextTrackSlug, christmasMusicOn);
+              setCurrentTrack(info);
+              if (christmasMusicOn) {
+                christmasMusic.setVolume(stateRef.current.audio.volume || 0.78);
+              }
+            }
+
+            setState((prev) => ({
+              ...prev,
+              selectedEventId: ev.id,
+              audio: nextTrackSlug ? { ...prev.audio, selectedTrackId: nextTrackSlug } : prev.audio,
+            }));
+            const nextSlots = slotsRef.current;
+            if (engineRef.current) {
+              engineRef.current.rebuildScene(ev, nextSlots);
+              engineRef.current.setPhase(nextPhase);
+              if (openArena) {
+                engineRef.current.resetToLine(nextSlots);
+              }
+            }
+          } catch (err) {
+            console.error('Failed to switch race world:', err);
+          } finally {
+            window.setTimeout(() => setWorldTransitioning(false), 120);
+          }
+        }, 45);
+      });
     },
     [christmasMusicOn]
   );
@@ -403,10 +475,6 @@ export default function App() {
         setNamesOpen(true);
         return;
       }
-      if (!engineReady || !engineRef.current) {
-        flashNotice('The race graphics are still loading. Please wait a moment, then start again.');
-        return;
-      }
 
       const activeSlots = reshuffle
         ? rebuildLineup(
@@ -414,7 +482,7 @@ export default function App() {
             stateRef.current.maxParticipants,
             stateRef.current.randomSampleFromPool,
             stateRef.current.selectedEventId,
-            true
+            false
           )
         : slotsRef.current;
 
@@ -432,7 +500,7 @@ export default function App() {
         false
       );
     },
-    [engineReady, flashNotice, rebuildLineup]
+    [flashNotice, rebuildLineup]
   );
 
   const handlePauseToggle = useCallback(() => {
@@ -469,11 +537,13 @@ export default function App() {
   }, [handleStartRace]);
 
   const handleDurationSelect = useCallback((sec: number) => {
-    const clean = Math.max(1, Math.min(86400, Math.round(sec)));
+    const clean = Math.max(5, Math.min(7200, Math.round(sec)));
     raceAudio.unlock();
     raceAudio.playClick();
     setState((prev) => ({ ...prev, durationSec: clean }));
-    setCustomDurInput(String(clean / 60));
+    setCustomMinInput(String(Math.floor(clean / 60)));
+    setCustomSecInput(String(clean % 60));
+    setLapInfo(null);
     engineRef.current?.setDuration(clean);
     if (phaseRef.current !== 'racing' && phaseRef.current !== 'countdown') {
       setRemainingSec(clean);
@@ -494,11 +564,11 @@ export default function App() {
   const handleCycleLightingMode = useCallback(() => {
     raceAudio.unlock();
     raceAudio.playClick();
-    const order: LightingMode[] = ['day', 'night'];
+    const order: LightingMode[] = ['auto', 'day', 'night'];
     const labels: Record<LightingMode, string> = {
-      auto: 'Day',
-      day: 'Day',
-      night: 'Night',
+      auto: 'Lighting: Auto Theme',
+      day: 'Lighting: Bright Day',
+      night: 'Lighting: Starry Night',
     };
     setState((prev) => {
       const idx = order.indexOf(prev.lightingMode);
@@ -542,41 +612,50 @@ export default function App() {
     }
   }, [flashNotice]);
 
-  // Name management handlers
-  const handleChangeNames = useCallback(
-    (nextNames: string[]) => {
-      // Update the ref synchronously so rapid Android taps cannot read a stale roster.
-      stateRef.current = { ...stateRef.current, activeNames: nextNames };
-      setState((prev) => ({ ...prev, activeNames: nextNames }));
-      // Always sync the visible lineup, including when the roster is cleared.
-      rebuildLineup(
-        nextNames,
-        stateRef.current.maxParticipants,
-        stateRef.current.randomSampleFromPool,
-        stateRef.current.selectedEventId,
-        false
-      );
+  // Name management handlers — debounced racer-only rebuild so typing/adding/scrolling stays instant on mobile!
+  const lineupDebounceRef = useRef<number>(0);
+
+  const scheduleFastLineupRebuild = useCallback(
+    (nextNames: string[], nextMax: number) => {
+      if (lineupDebounceRef.current) {
+        window.clearTimeout(lineupDebounceRef.current);
+      }
+      lineupDebounceRef.current = window.setTimeout(() => {
+        lineupDebounceRef.current = 0;
+        if (nextNames.length >= 2) {
+          rebuildLineup(
+            nextNames,
+            nextMax,
+            stateRef.current.randomSampleFromPool,
+            stateRef.current.selectedEventId,
+            false
+          );
+        }
+      }, 110);
     },
     [rebuildLineup]
   );
 
+  useEffect(() => {
+    return () => {
+      if (lineupDebounceRef.current) window.clearTimeout(lineupDebounceRef.current);
+    };
+  }, []);
+
+  const handleChangeNames = useCallback(
+    (nextNames: string[]) => {
+      setState((prev) => ({ ...prev, activeNames: nextNames }));
+      scheduleFastLineupRebuild(nextNames, stateRef.current.maxParticipants);
+    },
+    [scheduleFastLineupRebuild]
+  );
+
   const handleChangeMaxParticipants = useCallback(
     (nextMax: number) => {
-      const safeMax = Math.max(2, Math.min(100, Math.round(nextMax)));
-      // Keep the ref current during rapid slider movement on touch screens.
-      stateRef.current = { ...stateRef.current, maxParticipants: safeMax };
-      setState((prev) => ({ ...prev, maxParticipants: safeMax }));
-      // Rebuild only the racer lineup; rebuilding the entire 3D world for
-      // every slider tick made the control feel unresponsive on mobile.
-      rebuildLineup(
-        stateRef.current.activeNames,
-        safeMax,
-        stateRef.current.randomSampleFromPool,
-        stateRef.current.selectedEventId,
-        false
-      );
+      setState((prev) => ({ ...prev, maxParticipants: nextMax }));
+      scheduleFastLineupRebuild(stateRef.current.activeNames, nextMax);
     },
-    [rebuildLineup]
+    [scheduleFastLineupRebuild]
   );
 
   const handleSaveList = useCallback((title: string, listNames: string[]) => {
@@ -682,7 +761,7 @@ export default function App() {
           ? 'Tuning holiday & everyday orchestras…'
           : loadingProgress < 96
             ? `Preparing all ${RACE_EVENTS.length} 3D race worlds…`
-            : 'Waiting for your device graphics to finish…';
+            : 'Opening the starting gate!';
 
   const handleToggleMusic = useCallback(() => {
     raceAudio.unlock();
@@ -794,7 +873,7 @@ export default function App() {
             ))}
           </div>
 
-          <div className="hero-entrance relative z-10 my-auto flex w-full max-w-md flex-col items-center rounded-3xl border border-[#ffe08a]/35 bg-[#090d16]/94 px-6 py-8 shadow-[0_32px_90px_rgba(0,0,0,0.9)]">
+          <div className="hero-entrance relative z-10 my-auto flex w-full max-w-md flex-col items-center rounded-3xl border border-[#ffe08a]/35 bg-[#090d16]/94 px-4 py-6 sm:px-6 sm:py-8 shadow-[0_32px_90px_rgba(0,0,0,0.9)]">
             <div className="relative h-[clamp(7.75rem,21dvh,10.5rem)] w-[clamp(7.75rem,21dvh,10.5rem)] shrink-0 overflow-hidden rounded-3xl border-[1.5px] border-[#ffe08a] bg-[#0e131e] shadow-[0_22px_58px_rgba(0,0,0,0.92),0_0_32px_rgba(245,210,122,0.24)]">
               <img
                 src={`${import.meta.env.BASE_URL}images/crest-trophy.jpg`}
@@ -814,15 +893,17 @@ export default function App() {
             </p>
 
             <div className="mt-6 w-full max-w-[23rem]">
-              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#fff2d4]">
+              <div className="mb-2.5 flex items-center justify-between text-xs sm:text-sm font-semibold text-[#fff2d4]">
                 <span className="truncate pr-3 text-left">{loadingStageLabel}</span>
-                <span className="font-mono-tabular font-bold text-[#ffe08a]">{loadingProgress}%</span>
+                <span className="font-mono-tabular shrink-0 text-sm sm:text-base font-extrabold text-[#ffe08a]">{loadingProgress}%</span>
               </div>
-              <div className="relative h-3 w-full overflow-hidden rounded-lg border border-[#ffe08a]/40 bg-[#121723] shadow-[inset_0_1px_4px_rgba(0,0,0,0.75)]">
+              <div className="relative h-4 w-full overflow-hidden rounded-full border border-[#ffe08a]/55 bg-[#121723] shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
                 <div
-                  className="h-full rounded-lg transition-[width] duration-75"
-                  style={{ width: `${loadingProgress}%`, background: "repeating-linear-gradient(135deg, #c51e32 0px, #c51e32 10px, #fff7e8 10px, #fff7e8 20px)", boxShadow: "0 0 12px rgba(220,35,55,.55)", minWidth: loadingProgress > 0 ? "8px" : "0" }}
-                />
+                  className="loading-gold-rail h-full"
+                  style={{ width: `${Math.max(0, Math.min(100, loadingProgress))}%` }}
+                >
+                  <div className="candy-cane-stripes" />
+                </div>
               </div>
             </div>
 
@@ -847,6 +928,20 @@ export default function App() {
         style={{ opacity: 0 }}
       />
 
+      {/* Quick smooth crossfade veil when switching race worlds */}
+      <div
+        className={`pointer-events-none fixed inset-0 z-[25] flex items-center justify-center bg-[#0a0e16]/85 transition-opacity duration-200 ease-out ${
+          worldTransitioning ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        {worldTransitioning && transitionEventName && (
+          <div className="rounded-2xl border border-[#ffe08a]/55 bg-[#121723]/95 px-6 py-4 text-center shadow-2xl">
+            <div className="font-eyebrow text-[10px] text-[#ffe08a]">Entering Arena</div>
+            <div className="mt-1 font-display text-lg font-extrabold text-[#fffaf2]">{transitionEventName}</div>
+          </div>
+        )}
+      </div>
+
       {/* Subtle top-edge legibility scrim during active races only (title screen stays 100% crystal clear!) */}
       {phase !== 'title' && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 bg-transparent" />
@@ -861,7 +956,7 @@ export default function App() {
 
       {/* CRYSTAL-CLEAR CINEMATIC TITLE SCREEN OVERLAY */}
       {phase === 'title' && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex min-h-0 flex-col justify-start gap-4 overflow-y-auto p-3 sm:p-5 lg:p-8 safe-top safe-bottom">
+        <div className="pointer-events-none absolute inset-0 z-20 flex min-h-0 flex-col justify-start gap-4 overflow-y-auto scroll-clean p-3 sm:p-5 lg:p-8 safe-top safe-bottom safe-x">
           {/* Bottom-only subtle edge legibility gradient — keeps 3D center 100% sharp & bright */}
           <div
             className="pointer-events-none fixed inset-x-0 bottom-0 h-[28vh] -z-10"
@@ -939,27 +1034,29 @@ export default function App() {
                   <Sparkles className="h-4 w-4 text-[#ffd97a]" />
                 )}
                 <span>
-                  {state.lightingMode === 'day' ? 'Day' : 'Night'}
+                  {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto Sky'}
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={handleNextTrack}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-[#ffe7a4] hover:bg-[#192133] transition-colors"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#0d121c]/94 px-3 text-xs font-bold text-[#ffe7a4] hover:bg-[#192133] transition-colors whitespace-nowrap sm:h-11 sm:w-11 sm:px-0"
                 aria-label="Next song"
                 title={`Skip song (${currentTrack.title})`}
               >
-                <SkipForward className="h-4 w-4" />
+                <SkipForward className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">Next Song</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-[#0d121c]/94 text-white hover:bg-[#192133] transition-colors"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#0d121c]/94 px-3 text-xs font-bold text-white hover:bg-[#192133] transition-colors whitespace-nowrap sm:h-11 sm:w-11 sm:px-0"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
               >
-                {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}<span className="text-[10px] font-bold">{isFullscreen ? "Exit Fullscreen" : "Fullscreen"}</span>
+                {isFullscreen ? <Minimize className="h-5 w-5 shrink-0" /> : <Maximize className="h-5 w-5 shrink-0" />}
+                <span className="sm:hidden">{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
               </button>
             </div>
           </div>
@@ -976,39 +1073,29 @@ export default function App() {
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-                  <style>{`
-                    .home-action { position:relative; overflow:hidden; isolation:isolate; border:1px solid rgba(245,210,122,.3); border-radius:16px; letter-spacing:.035em; box-shadow:0 8px 20px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.08); transition:transform .18s ease,box-shadow .18s ease,filter .18s ease; }
-                    .home-action::before { content:"";position:absolute;inset:0;z-index:-1;opacity:.8;background:linear-gradient(115deg,transparent 15%,rgba(255,255,255,.13) 45%,transparent 70%); }
-                    .home-action:hover { transform:translateY(-2px);filter:brightness(1.12);box-shadow:0 13px 26px rgba(0,0,0,.5),0 0 0 1px rgba(245,210,122,.18); }
-                    .home-action:active { transform:translateY(1px) scale(.985); }
-                    .home-action:focus-visible { outline:3px solid #ffe08a;outline-offset:3px; }
-                    .home-action-label { display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;line-height:1.1; }
-                    .home-action-label strong { font-size:clamp(12px,3vw,14px);font-weight:900; }
-                    .home-action-label small { font-size:10px;font-weight:600;opacity:.76;letter-spacing:.01em; }
-                  `}</style>
                   <button
                     type="button"
                     onClick={handleEnterReady}
-                    className="home-action btn-championship flex min-h-[58px] w-full items-center justify-center gap-3 px-4 text-[#fffaf0] sm:min-h-[62px] sm:w-auto sm:px-7"
+                    className="btn-championship flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold text-[#fffaf0] sm:min-h-[54px] sm:w-auto sm:px-7 sm:text-base"
                   >
-                    <Flag className="h-5 w-5 shrink-0" />
-                    <span className="home-action-label"><strong>Open Starting Gate</strong><small>View racers &amp; start your race</small></span>
+                    <Flag className="h-5 w-5" />
+                    Open Starting Gate
                   </button>
                   <button
                     type="button"
                     onClick={() => setNamesOpen(true)}
-                    className="home-action btn-obsidian flex min-h-[58px] w-full items-center justify-center gap-3 px-4 text-[#faf6ee] sm:min-h-[62px] sm:w-auto sm:px-5"
+                    className="btn-obsidian flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold text-[#faf6ee] sm:min-h-[54px] sm:w-auto sm:px-5 sm:text-sm"
                   >
-                    <Users className="h-5 w-5 shrink-0 text-[#ffe08a]" />
-                    <span className="home-action-label"><strong>Racer Names ({state.activeNames.length})</strong><small>Edit your race participants</small></span>
+                    <Users className="h-4 w-4 text-[#ffe08a]" />
+                    Names ({state.activeNames.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setEventsOpen(true)}
-                    className="home-action btn-gold flex min-h-[58px] w-full items-center justify-center gap-3 px-5 text-sm font-extrabold sm:min-h-[62px] sm:w-auto"
+                    className="btn-gold flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold whitespace-nowrap sm:min-h-[54px] sm:w-auto"
                   >
-                    <Sparkles className="h-5 w-5 shrink-0" />
-                    <span className="home-action-label"><strong>Choose Your Arena</strong><small>Browse all {RACE_EVENTS.length} racing worlds</small></span>
+                    <Sparkles className="h-4 w-4" />
+                    All {RACE_EVENTS.length} Events
                   </button>
                 </div>
               </div>
@@ -1041,7 +1128,7 @@ export default function App() {
                     <button
                       key={ev.id}
                       type="button"
-                      onClick={() => handleSelectEvent(ev.id)}
+                      onClick={() => handleSelectEvent(ev, false)}
                       className={`group relative h-[74px] w-[140px] sm:h-[82px] sm:w-[158px] shrink-0 overflow-hidden rounded-xl border-2 text-left transition-all duration-200 hover:-translate-y-1 ${
                         active
                           ? 'border-[#ffe08a] shadow-[0_0_0_2px_rgba(255,224,138,0.45),0_12px_28px_rgba(0,0,0,0.78)]'
@@ -1082,7 +1169,7 @@ export default function App() {
           {/* Top Bar */}
           <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-2 safe-top safe-x sm:flex-nowrap">
             {/* Top-left Brand & Event */}
-            <div className="pointer-events-auto order-1 min-w-0 max-w-[60%] sm:max-w-[260px] flex flex-col gap-0.5 rounded-xl border border-[#f5d27a]/35 bg-[#12161f]/90 px-2.5 sm:px-3 py-1.5 sm:py-2 shadow-lg">
+            <div className="pointer-events-auto order-1 min-w-0 max-w-[58%] sm:max-w-[260px] flex flex-col gap-0.5 overflow-hidden rounded-xl border border-[#f5d27a]/35 bg-[#12161f]/90 px-2.5 sm:px-3 py-1.5 sm:py-2 shadow-lg">
               <button
                 type="button"
                 onClick={() => {
@@ -1090,7 +1177,7 @@ export default function App() {
                   setPhase('title');
                   engineRef.current?.setPhase('title');
                 }}
-                className="text-left"
+                className="w-full min-w-0 text-left"
                 title="Back to title"
               >
                 <BrandMark size="compact" />
@@ -1123,9 +1210,18 @@ export default function App() {
                   />
                 </div>
               </div>
-              {phase === 'racing' && leaderName && (
-                <div className="mt-1 rounded-md border border-[#f5d27a]/30 bg-[#12161f]/88 px-2.5 py-0.5 text-[10.5px] sm:text-[11px] font-semibold text-[#ffe08a] max-w-[160px] sm:max-w-[200px] truncate">
-                  Front: {leaderName}
+              {phase === 'racing' && (leaderName || lapInfo) && (
+                <div className="mt-1 flex items-center gap-1.5">
+                  {lapInfo && (
+                    <div className="rounded-md border border-[#f5d27a]/45 bg-[#291912]/92 px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-[#ffd97a] font-mono-tabular whitespace-nowrap">
+                      {lapInfo.current === lapInfo.total ? 'FINAL LAP' : `LAP ${lapInfo.current}/${lapInfo.total}`}
+                    </div>
+                  )}
+                  {leaderName && (
+                    <div className="rounded-md border border-[#f5d27a]/30 bg-[#12161f]/88 px-2.5 py-0.5 text-[10.5px] sm:text-[11px] font-semibold text-[#ffe08a] max-w-[140px] sm:max-w-[190px] truncate">
+                      Front: {leaderName}
+                    </div>
+                  )}
                 </div>
               )}
               {phase === 'paused' && (
@@ -1136,21 +1232,21 @@ export default function App() {
             </div>
 
             {/* Top-right Utility Controls */}
-            <div className="race-top-toolbar pointer-events-auto order-3 flex w-full items-center justify-end gap-1.5 sm:w-auto sm:gap-2">
+            <div className="pointer-events-auto order-3 grid w-full grid-cols-6 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:gap-2">
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
-                className="race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Choose or preview music"
                 title="Open Music & Preview menu"
               >
-                <Music className="h-4 w-4" />
-                <span >Songs</span>
+                <Music className="h-4 w-4 shrink-0" />
+                <span className="hidden lg:inline">Songs</span>
               </button>
               <button
                 type="button"
                 onClick={handleToggleMusic}
-                className={`race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   christmasMusicOn
                     ? 'border-emerald-300/75 bg-emerald-700/90 text-white hover:bg-emerald-600/90'
                     : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
@@ -1158,13 +1254,13 @@ export default function App() {
                 aria-label={christmasMusicOn ? 'Turn music off' : 'Turn music on'}
                 title={christmasMusicOn ? `Music On (${currentTrack.title})` : 'Turn music on'}
               >
-                {christmasMusicOn ? <Volume2 className="h-4 w-4 text-emerald-200" /> : <VolumeX className="h-4 w-4 text-slate-300" />}
-                <span >{christmasMusicOn ? 'Music On' : 'Music Off'}</span>
+                {christmasMusicOn ? <Volume2 className="h-4 w-4 shrink-0 text-emerald-200" /> : <VolumeX className="h-4 w-4 shrink-0 text-slate-300" />}
+                <span className="hidden sm:inline">{christmasMusicOn ? 'Music On' : 'Music Off'}</span>
               </button>
               <button
                 type="button"
                 onClick={handleToggleSfx}
-                className={`race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   !sfxMuted
                     ? 'border-sky-300/75 bg-sky-700/90 text-white hover:bg-sky-600/90'
                     : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
@@ -1172,13 +1268,13 @@ export default function App() {
                 aria-label={sfxMuted ? 'Turn race sounds on' : 'Turn race sounds off'}
                 title={sfxMuted ? 'Turn race sounds on (M)' : 'Turn race sounds off (M)'}
               >
-                {!sfxMuted ? <Bell className="h-4 w-4 text-sky-200" /> : <BellOff className="h-4 w-4 text-slate-300" />}
-                <span >{!sfxMuted ? 'SFX On' : 'SFX Off'}</span>
+                {!sfxMuted ? <Bell className="h-4 w-4 shrink-0 text-sky-200" /> : <BellOff className="h-4 w-4 shrink-0 text-slate-300" />}
+                <span className="hidden sm:inline">{!sfxMuted ? 'SFX On' : 'SFX Off'}</span>
               </button>
               <button
                 type="button"
                 onClick={handleCycleLightingMode}
-                className={`race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   state.lightingMode === 'day'
                     ? 'border-amber-300/80 bg-amber-600/90 text-white hover:bg-amber-500/90'
                     : state.lightingMode === 'night'
@@ -1189,11 +1285,11 @@ export default function App() {
                 title="Switch Day / Night lighting (L)"
               >
                 {state.lightingMode === 'day' ? (
-                  <Sun className="h-4 w-4 text-amber-100" />
+                  <Sun className="h-4 w-4 shrink-0 text-amber-100" />
                 ) : state.lightingMode === 'night' ? (
-                  <Moon className="h-4 w-4 text-indigo-200" />
+                  <Moon className="h-4 w-4 shrink-0 text-indigo-200" />
                 ) : (
-                  <Sparkles className="h-4 w-4 text-[#ffe08a]" />
+                  <Sparkles className="h-4 w-4 shrink-0 text-[#ffe08a]" />
                 )}
                 <span className="hidden md:inline">
                   {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto'}
@@ -1202,36 +1298,36 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCycleCamera}
-                className="race-top-control flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-2 sm:min-w-[44px] sm:px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Switch camera view"
                 title="Switch camera (C)"
               >
-                <Camera className="h-4 w-4 text-[#ffe08a]" />
-                <span >{activeCameraLabel} View</span>
+                <Camera className="h-4 w-4 shrink-0 text-[#ffe08a]" />
+                <span className="hidden md:inline">{activeCameraLabel}</span>
               </button>
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="race-top-control race-top-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/14 bg-[#12161f]/90 text-white hover:bg-[#1e2634] transition-colors"
+                className="flex h-11 min-w-0 items-center justify-center rounded-xl border border-white/14 bg-[#12161f]/90 text-white hover:bg-[#1e2634] transition-colors sm:w-11 sm:shrink-0"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
                 title="Fullscreen (F)"
               >
-                {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
+                {isFullscreen ? <Minimize className="h-5 w-5 shrink-0" /> : <Maximize className="h-5 w-5 shrink-0" />}
               </button>
             </div>
           </div>
 
           {/* 3-2-1-GO Countdown Overlay */}
           {countdownNum !== null && (
-            <div className="pointer-events-none fixed inset-0 z-30 flex flex-col items-center justify-center">
+            <div className="pointer-events-none fixed inset-0 z-30 flex flex-col items-center justify-center px-4 text-center">
               <div
                 key={countdownNum}
-                className="animate-countdown-beat font-display text-hero-title text-[7.5rem] sm:text-[10.5rem] font-black leading-none text-[#fff8ed]"
+                className="animate-countdown-beat font-display text-hero-title text-[clamp(4.8rem,22vw,10.5rem)] font-black leading-none text-[#fff8ed]"
               >
                 {countdownNum === 0 ? 'GO!' : countdownNum}
               </div>
               {countdownNum === 0 && (
-                <div className="mt-3 rounded-xl border border-[#ffe08a]/55 bg-[#080c16]/90 px-5 py-2 font-display text-xl sm:text-2xl font-extrabold text-[#ffe08a] text-hud-crisp shadow-2xl">
+                <div className="mt-3 max-w-full rounded-xl border border-[#ffe08a]/55 bg-[#080c16]/90 px-4 py-2 sm:px-5 font-display text-lg sm:text-2xl font-extrabold text-[#ffe08a] text-hud-crisp shadow-2xl">
                   {currentEvent.startCallout}
                 </div>
               )}
@@ -1256,7 +1352,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setDockCollapsed((c) => !c)}
-                className="pointer-events-auto mb-1 flex h-8 items-center gap-1 rounded-t-lg border border-b-0 border-white/12 bg-[#12161e]/92 px-3 text-[11px] font-medium text-slate-200 hover:bg-[#1e2634] transition-colors"
+                className="pointer-events-auto mb-1 flex min-h-[36px] sm:h-8 items-center gap-1 rounded-t-lg border border-b-0 border-white/12 bg-[#12161e]/92 px-4 text-[11px] font-medium text-slate-200 hover:bg-[#1e2634] transition-colors"
                 aria-label={dockCollapsed ? 'Show race controls' : 'Hide race controls'}
               >
                 {dockCollapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -1265,55 +1361,95 @@ export default function App() {
 
               {!dockCollapsed && (
                 <div className="pointer-events-auto w-full max-w-[980px] rounded-2xl border border-[#f5d27a]/30 bg-[#12161e]/95 p-2.5 sm:p-4 shadow-[0_20px_56px_rgba(0,0,0,0.62)]">
-                  {/* Optional inline custom duration bar */}
+                  {/* Optional inline race duration bar: 30s, 1m, 2m, 5m, 10m, 15m, 30m + Custom */}
                   {showCustomDuration && (
-                    <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2 border-b border-white/10 pb-2.5">
-                      <span className="text-xs text-slate-300">Preset duration:</span>
-                      {DURATION_PRESETS.map((sec) => (
+                    <div className="mb-2.5 space-y-2.5 border-b border-white/10 pb-2.5">
+                      <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+                        {DURATION_PRESETS.map((sec) => (
+                          <button
+                            key={sec}
+                            type="button"
+                            onClick={() => {
+                              handleDurationSelect(sec);
+                              setShowCustomInputs(false);
+                            }}
+                            className={`min-h-[40px] min-w-[46px] rounded-xl px-2.5 sm:px-3 text-xs font-bold font-mono-tabular active:scale-95 transition-all ${
+                              state.durationSec === sec && !showCustomInputs
+                                ? 'bg-[#f5d27a] text-[#14171f] shadow-[0_4px_12px_rgba(245,210,122,0.35)]'
+                                : 'border border-white/14 bg-white/6 text-white hover:bg-white/14'
+                            }`}
+                          >
+                            {formatDurationLabel(sec)}
+                          </button>
+                        ))}
                         <button
-                          key={sec}
                           type="button"
-                          onClick={() => handleDurationSelect(sec)}
-                          className={`min-h-[38px] rounded-lg px-3 text-xs font-semibold font-mono-tabular transition-colors ${
-                            state.durationSec === sec
-                              ? 'bg-[#f5d27a] text-[#14171f]'
-                              : 'border border-white/12 bg-white/6 text-white hover:bg-white/15'
+                          onClick={() => setShowCustomInputs((v) => !v)}
+                          className={`min-h-[40px] rounded-xl px-3 text-xs font-bold active:scale-95 transition-all ${
+                            showCustomInputs || !DURATION_PRESETS.includes(state.durationSec)
+                              ? 'border border-[#f5d27a] bg-[#362912] text-[#ffe08a]'
+                              : 'border border-white/14 bg-white/6 text-slate-100 hover:bg-white/14'
                           }`}
                         >
-                          {sec < 60 ? `${sec}s` : `${sec / 60} min`}
+                          Custom
                         </button>
-                      ))}
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const val = Number(customDurInput);
-                          if (Number.isFinite(val) && val > 0 && val <= 1440) {
-                            handleDurationSelect(Math.round(val * 60));
-                            setShowCustomDuration(false);
-                          }
-                        }}
-                        className="flex items-center gap-1.5"
-                      >
-                        <span className="text-xs text-slate-300">Custom min</span>
-                        <input
-                          type="number"
-                          min={0.25}
-                          max={1440}
-                          step={0.25}
-                          value={customDurInput}
-                          onChange={(e) => setCustomDurInput(e.target.value)}
-                          className="h-[38px] w-16 rounded-lg border border-white/15 bg-[#0c0f15] px-2 text-center font-mono-tabular text-xs text-white focus:border-[#f5d27a] focus:outline-none"
-                          aria-label="Custom race duration in minutes"
-                        />
-                        <button
-                          type="submit"
-                          className="min-h-[38px] rounded-lg bg-white/12 px-2.5 text-xs font-semibold text-white hover:bg-white/20"
+                      </div>
+
+                      {showCustomInputs && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const mins = Math.max(0, Math.floor(Number(customMinInput) || 0));
+                            const secs = Math.max(0, Math.floor(Number(customSecInput) || 0));
+                            const total = mins * 60 + secs;
+                            if (total >= 5 && total <= 7200) {
+                              handleDurationSelect(total);
+                              setShowCustomInputs(false);
+                              setShowCustomDuration(false);
+                              flashNotice(`Race length set to ${formatDurationLabel(total)}`);
+                            } else {
+                              flashNotice('Enter between 5 seconds and 120 minutes.');
+                            }
+                          }}
+                          className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#0b0f17] px-3 py-2"
                         >
-                          Set
-                        </button>
-                      </form>
-                      <div className="flex items-center gap-2 border-l border-white/15 pl-3">
-                        <span className="text-xs text-slate-300">Vol</span>
+                          <label className="flex items-center gap-1.5 text-xs text-slate-300">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={120}
+                              value={customMinInput}
+                              onChange={(e) => setCustomMinInput(e.target.value)}
+                              className="h-[40px] w-16 rounded-lg border border-white/18 bg-[#121723] px-2 text-center font-mono-tabular text-base sm:text-xs text-white focus:border-[#f5d27a] focus:outline-none"
+                              aria-label="Custom race minutes"
+                            />
+                            <span>min</span>
+                          </label>
+                          <label className="flex items-center gap-1.5 text-xs text-slate-300">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={59}
+                              value={customSecInput}
+                              onChange={(e) => setCustomSecInput(e.target.value)}
+                              className="h-[40px] w-16 rounded-lg border border-white/18 bg-[#121723] px-2 text-center font-mono-tabular text-base sm:text-xs text-white focus:border-[#f5d27a] focus:outline-none"
+                              aria-label="Custom race seconds"
+                            />
+                            <span>sec</span>
+                          </label>
+                          <button
+                            type="submit"
+                            className="btn-gold min-h-[40px] rounded-lg px-4 text-xs font-bold"
+                          >
+                            Set Time
+                          </button>
+                        </form>
+                      )}
+
+                      <div className="flex items-center justify-center gap-2.5 pt-0.5">
+                        <span className="text-xs text-slate-300">Volume</span>
                         <input
                           type="range"
                           min={0}
@@ -1321,32 +1457,34 @@ export default function App() {
                           step={0.05}
                           value={state.audio.volume}
                           onChange={(e) => handleChangeVolume(Number(e.target.value))}
-                          className="h-2 w-20 accent-[#f5d27a] cursor-pointer"
+                          className="h-2.5 w-36 sm:w-32 accent-[#f5d27a] cursor-pointer"
                           aria-label="Master volume"
                         />
+                        <span className="font-mono-tabular w-9 text-xs text-[#ffe08a]">
+                          {Math.round(state.audio.volume * 100)}%
+                        </span>
                       </div>
                     </div>
                   )}
 
-                  {/* Main race controls */}
-                  <p className="mb-1 w-full text-center text-[11px] leading-relaxed text-slate-300">Choose a race world, manage racer names, set race length and soundtrack, then press Start Race. During a race you can pause, restart with a fresh draw, or reset to the starting line.</p>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
+                  {/* Spacious Main Controls Row */}
+                  <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+                    <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start sm:gap-2.5">
                       <button
                         type="button"
                         onClick={() => setEventsOpen(true)}
-                        className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
+                        className="btn-obsidian flex min-h-[46px] max-w-full items-center gap-2 rounded-xl px-3 sm:px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
                       >
-                        <Sparkles className="h-4 w-4 text-[#f5d27a]" />
-                        <span>{currentEvent.shortName}</span>
+                        <Sparkles className="h-4 w-4 shrink-0 text-[#f5d27a]" />
+                        <span className="truncate max-w-[118px] sm:max-w-none">{currentEvent.shortName}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setNamesOpen(true)}
-                        className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
+                        className="btn-obsidian flex min-h-[46px] items-center gap-1.5 sm:gap-2 rounded-xl px-3 sm:px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
                       >
-                        <Users className="h-4 w-4 text-[#f5d27a]" />
+                        <Users className="h-4 w-4 shrink-0 text-[#f5d27a]" />
                         <span className="font-mono-tabular">{activeRacerCount}</span>
                         <span className="hidden sm:inline">Racers</span>
                       </button>
@@ -1354,23 +1492,23 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setShowCustomDuration((s) => !s)}
-                        className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
+                        className="btn-obsidian flex min-h-[46px] items-center gap-1.5 sm:gap-2 rounded-xl px-3 sm:px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
                       >
-                        <SlidersHorizontal className="h-4 w-4 text-[#f5d27a]" />
-                        <span>Race Length</span><span className="font-mono-tabular">{state.durationSec < 60 ? `${state.durationSec}s` : `${Number((state.durationSec / 60).toFixed(2))} min`}</span>
+                        <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#f5d27a]" />
+                        <span className="font-mono-tabular">{formatDurationLabel(state.durationSec)}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setMusicOpen(true)}
-                        className="btn-obsidian flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
+                        className="btn-obsidian flex min-h-[46px] items-center gap-1.5 sm:gap-2 rounded-xl px-3 sm:px-4 text-xs sm:text-sm font-bold text-[#fff9ee] whitespace-nowrap"
                       >
-                        <Music className="h-4 w-4 text-[#f5d27a]" />
+                        <Music className="h-4 w-4 shrink-0 text-[#f5d27a]" />
                         <span className="hidden sm:inline">Songs</span>
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center justify-center gap-2 sm:justify-end sm:gap-2.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -1380,12 +1518,12 @@ export default function App() {
                             stateRef.current.maxParticipants,
                             stateRef.current.randomSampleFromPool,
                             stateRef.current.selectedEventId,
-                            true
+                            false
                           );
                           flashNotice('Lanes randomly reassigned.');
                         }}
                         disabled={phase === 'racing' || phase === 'countdown'}
-                        className="btn-obsidian flex h-11 w-11 items-center justify-center rounded-xl text-[#fff9ee] disabled:opacity-40"
+                        className="btn-obsidian flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#fff9ee] disabled:opacity-40"
                         aria-label="Shuffle lanes"
                         title="Randomly shuffle lanes"
                       >
@@ -1396,7 +1534,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleStartRace(false)}
-                          className="btn-championship flex min-h-[46px] items-center gap-2 rounded-xl px-6 text-sm sm:text-base font-extrabold text-[#fff9ee] active:scale-[0.985] transition-all whitespace-nowrap"
+                          className="btn-championship flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl px-6 text-sm sm:text-base font-extrabold text-[#fff9ee] active:scale-[0.985] transition-all whitespace-nowrap"
                         >
                           <Play className="h-4 w-4 fill-current" />
                           Start Race
@@ -1481,7 +1619,7 @@ export default function App() {
             stateRef.current.maxParticipants,
             stateRef.current.randomSampleFromPool,
             stateRef.current.selectedEventId,
-            true
+            false
           );
         }}
       />
@@ -1491,7 +1629,10 @@ export default function App() {
         open={eventsOpen}
         onClose={() => setEventsOpen(false)}
         selectedEventId={state.selectedEventId}
-        onSelectEvent={(id) => { setEventsOpen(false); window.setTimeout(() => handleSelectEvent(id), 0); }}
+        onSelectEvent={(id) => {
+          const ev = EVENT_MAP[id];
+          if (ev) handleSelectEvent(ev, true);
+        }}
       />
 
       {/* Music & Live Preview Modal */}

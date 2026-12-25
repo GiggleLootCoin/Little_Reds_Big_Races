@@ -81,6 +81,13 @@ export interface TactileTextureSet {
 
 const tactileTexCache = new Map<string, TactileTextureSet>();
 
+function markSharedTactile(set: TactileTextureSet): TactileTextureSet {
+  set.map.userData.sharedAsset = true;
+  set.normalMap.userData.sharedAsset = true;
+  set.roughnessMap.userData.sharedAsset = true;
+  return set;
+}
+
 export type ClothStyle = 'felt' | 'linen' | 'velvet' | 'gingham' | 'stripe' | 'chevron';
 
 /**
@@ -276,7 +283,7 @@ export function createClothTexturePair(
     normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false),
     roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false),
   };
-  tactileTexCache.set(key, set);
+  tactileTexCache.set(key, markSharedTactile(set));
   return set;
 }
 
@@ -352,7 +359,7 @@ export function createKnitTexturePair(
     normalMap: configureTexture(normalCanvas, 2, 1, maxAnisotropy, false),
     roughnessMap: configureTexture(roughC, 2, 1, maxAnisotropy, false),
   };
-  tactileTexCache.set(key, set);
+  tactileTexCache.set(key, markSharedTactile(set));
   return set;
 }
 
@@ -431,7 +438,7 @@ export function createPlushFeatherTexturePair(
     normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false),
     roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false),
   };
-  tactileTexCache.set(key, set);
+  tactileTexCache.set(key, markSharedTactile(set));
   return set;
 }
 
@@ -502,7 +509,7 @@ export function createSouthwestBlanketTexturePair(
     normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false),
     roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false),
   };
-  tactileTexCache.set(key, set);
+  tactileTexCache.set(key, markSharedTactile(set));
   return set;
 }
 
@@ -2256,78 +2263,518 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** High-resolution atmospheric sky dome with glowing sun/moon orb, soft layered clouds, and stars */
+/** Ultra-crisp 1024x512 HD painted spectator face sprite wrapped on sphere UVs (front faces +X -> u = 0.5) */
+export function createSpectatorFaceTexture(variant = 0): THREE.CanvasTexture {
+  const v = ((variant % 4) + 4) % 4;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  // White base so per-instance skin tone tints seamlessly
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // Subtle dimensional face lighting (forehead highlight, temple/jaw contouring)
+  const vShade = ctx.createLinearGradient(0, 0, 0, 512);
+  vShade.addColorStop(0, 'rgba(130,85,68,0.08)');
+  vShade.addColorStop(0.28, 'rgba(255,252,248,0.06)');
+  vShade.addColorStop(0.64, 'rgba(255,255,255,0.0)');
+  vShade.addColorStop(1, 'rgba(102,54,42,0.26)');
+  ctx.fillStyle = vShade;
+  ctx.fillRect(0, 0, 1024, 512);
+
+  const cx = 512;
+  const eyeY = 236;
+  const eyeSep = 82;
+  const irisColors = ['#1f6ec2', '#1d8a55', '#5d3820', '#965e1f'];
+  const irisHex = irisColors[v];
+
+  // Forehead / cheekbone soft warm highlights
+  const fhGrad = ctx.createRadialGradient(cx, 174, 8, cx, 174, 98);
+  fhGrad.addColorStop(0, 'rgba(255,250,242,0.52)');
+  fhGrad.addColorStop(1, 'rgba(255,250,242,0)');
+  ctx.fillStyle = fhGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, 174, 98, 44, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm rosy winter cheeks + subtle freckles on variants 1 & 2
+  for (const s of [-1, 1]) {
+    const chx = cx + s * 116;
+    const ch = ctx.createRadialGradient(chx, 304, 6, chx, 304, 58);
+    ch.addColorStop(0, v === 1 ? 'rgba(235,84,96,0.68)' : 'rgba(232,96,110,0.60)');
+    ch.addColorStop(0.55, 'rgba(232,115,120,0.26)');
+    ch.addColorStop(1, 'rgba(232,115,120,0)');
+    ctx.fillStyle = ch;
+    ctx.beginPath();
+    ctx.ellipse(chx, 304, 58, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (v === 1 || v === 2) {
+      ctx.fillStyle = 'rgba(130,70,48,0.42)';
+      for (const [fx, fy] of [[-18, -6], [0, -10], [16, -3], [-6, 8], [12, 10]]) {
+        ctx.beginPath();
+        ctx.arc(chx + fx, 302 + fy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Bold expressive sculpted eyebrows matching each mood
+  ctx.strokeStyle = '#24140e';
+  ctx.lineWidth = 14.5;
+  ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    const lift = v === 1 ? -18 : v === 3 && s === 1 ? -10 : 0;
+    ctx.beginPath();
+    ctx.moveTo(cx + s * (eyeSep - 34), eyeY - 62 + lift);
+    ctx.quadraticCurveTo(cx + s * eyeSep, eyeY - 86 + lift, cx + s * (eyeSep + 38), eyeY - 56 + lift);
+    ctx.stroke();
+  }
+
+  // Bold crisp realistic eyes (unmistakably readable from broadcast camera distance!)
+  for (const s of [-1, 1]) {
+    const ex = cx + s * eyeSep;
+    const isWink = v === 3 && s === 1;
+    if (isWink) {
+      ctx.strokeStyle = '#180d0a';
+      ctx.lineWidth = 13.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(ex, eyeY + 12, 34, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(84,42,32,0.52)';
+      ctx.beginPath();
+      ctx.moveTo(ex + 36, eyeY + 2);
+      ctx.lineTo(ex + 52, eyeY - 6);
+      ctx.moveTo(ex + 38, eyeY + 14);
+      ctx.lineTo(ex + 54, eyeY + 16);
+      ctx.stroke();
+      continue;
+    }
+
+    // Soft orbital crease shadow
+    ctx.fillStyle = 'rgba(72,38,28,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(ex, eyeY - 2, 42, 48, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp bright sclera with subtle outline so eyes pop against every skin tone
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#241410';
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.ellipse(ex, eyeY, 37, 42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Vivid radial iris with dark outer limbal ring
+    const irisGrad = ctx.createRadialGradient(ex, eyeY + 3, 4, ex, eyeY + 3, 27);
+    irisGrad.addColorStop(0, '#0a0709');
+    irisGrad.addColorStop(0.46, irisHex);
+    irisGrad.addColorStop(0.84, irisHex);
+    irisGrad.addColorStop(1, '#120d0c');
+    ctx.fillStyle = irisGrad;
+    ctx.beginPath();
+    ctx.ellipse(ex, eyeY + 3, 25, 29, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp jet-black pupil
+    ctx.fillStyle = '#090608';
+    ctx.beginPath();
+    ctx.arc(ex, eyeY + 3, 13.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright dual specular catchlights
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex - 8.5, eyeY - 9, 8.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ex + 9.2, eyeY + 10.5, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bold upper & delicate lower lash line
+    ctx.strokeStyle = '#120807';
+    ctx.lineWidth = 10.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(ex, eyeY + 6, 38.5, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(32,18,14,0.48)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(ex, eyeY + 4, 38, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke();
+  }
+
+  // Sculpted nose bridge shading & nostrils complementing the 3D rosy nose
+  ctx.fillStyle = 'rgba(118,64,46,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 18, 300, 9, 6.2, -0.25, 0, Math.PI * 2);
+  ctx.ellipse(cx + 18, 300, 9, 6.2, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(116,60,42,0.52)';
+  ctx.lineWidth = 7.5;
+  ctx.beginPath();
+  ctx.arc(cx, 294, 21, Math.PI * 0.18, Math.PI * 0.82);
+  ctx.stroke();
+
+  // Philtrum crease
+  ctx.strokeStyle = 'rgba(116,62,46,0.30)';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 8, 316);
+  ctx.lineTo(cx - 5, 336);
+  ctx.moveTo(cx + 8, 316);
+  ctx.lineTo(cx + 5, 336);
+  ctx.stroke();
+
+  // Bold unmistakable cheering facial expression mouths!
+  if (v === 1) {
+    // Excited cheering "GO!" open shout
+    ctx.fillStyle = '#6c1420';
+    ctx.beginPath();
+    ctx.ellipse(cx, 376, 44, 46, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(cx - 32, 334, 64, 19, 8);
+    ctx.fill();
+    ctx.fillStyle = '#e86876';
+    ctx.beginPath();
+    ctx.ellipse(cx, 398, 26, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#9c2838';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.ellipse(cx, 376, 45, 47, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (v === 2) {
+    // Warm beaming smile with gleaming teeth & dimples
+    ctx.fillStyle = '#7e1e2d';
+    ctx.beginPath();
+    ctx.moveTo(cx - 70, 344);
+    ctx.quadraticCurveTo(cx, 412, cx + 70, 344);
+    ctx.quadraticCurveTo(cx, 366, cx - 70, 344);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(cx - 52, 350);
+    ctx.quadraticCurveTo(cx, 384, cx + 52, 350);
+    ctx.quadraticCurveTo(cx, 362, cx - 52, 350);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#9c2638';
+    ctx.lineWidth = 9.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 72, 344);
+    ctx.quadraticCurveTo(cx, 414, cx + 72, 344);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(120,58,48,0.52)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx - 80, 342, 13, Math.PI * 0.7, Math.PI * 1.35);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 80, 342, 13, -Math.PI * 0.35, Math.PI * 0.3);
+    ctx.stroke();
+  } else {
+    // Big open joyful laugh / cheering smile (variants 0 & 3)
+    ctx.fillStyle = '#7a1929';
+    ctx.beginPath();
+    ctx.moveTo(cx - 76, 340);
+    ctx.quadraticCurveTo(cx, 428, cx + 76, 340);
+    ctx.quadraticCurveTo(cx, 362, cx - 76, 340);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(cx - 60, 348);
+    ctx.quadraticCurveTo(cx, 372, cx + 60, 348);
+    ctx.quadraticCurveTo(cx, 382, cx - 60, 348);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#eb6c7c';
+    ctx.beginPath();
+    ctx.ellipse(cx, 384, 30, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#9c2838';
+    ctx.lineWidth = 8.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 78, 339);
+    ctx.quadraticCurveTo(cx, 362, cx + 78, 339);
+    ctx.stroke();
+  }
+
+  // Subtle chin highlight
+  const chin = ctx.createRadialGradient(cx, 434, 4, cx, 434, 36);
+  chin.addColorStop(0, 'rgba(255,250,244,0.42)');
+  chin.addColorStop(1, 'rgba(255,250,244,0)');
+  ctx.fillStyle = chin;
+  ctx.beginPath();
+  ctx.ellipse(cx, 434, 36, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Crisp scalloped architectural roof shingle texture with subtle snow frosting option */
+export function createShingleRoofTexture(baseHex: string, snowy = true, maxAnisotropy = 4): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const base = new THREE.Color(baseHex);
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+
+  const rows = 10;
+  const cols = 10;
+  const rh = size / rows;
+  const cw = size / cols;
+
+  for (let r = 0; r < rows + 1; r++) {
+    const off = (r % 2) * (cw * 0.5);
+    const y = r * rh;
+    for (let c = -1; c <= cols; c++) {
+      const x = c * cw + off;
+      const v = (seeded(r * 31 + c * 17) - 0.5) * 0.14;
+      const tileCol = base.clone().offsetHSL(v * 0.08, v * 0.12, v);
+
+      // Soft drop shadow beneath each scalloped shingle
+      ctx.fillStyle = 'rgba(12,16,26,0.34)';
+      ctx.beginPath();
+      ctx.moveTo(x, y + 4);
+      ctx.lineTo(x + cw, y + 4);
+      ctx.lineTo(x + cw, y + rh * 0.7 + 4);
+      ctx.quadraticCurveTo(x + cw * 0.5, y + rh * 1.12 + 4, x, y + rh * 0.7 + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Shingle body
+      const g = ctx.createLinearGradient(x, y, x, y + rh);
+      g.addColorStop(0, `#${tileCol.clone().multiplyScalar(0.84).getHexString()}`);
+      g.addColorStop(0.65, `#${tileCol.getHexString()}`);
+      g.addColorStop(1, `#${tileCol.clone().multiplyScalar(1.12).getHexString()}`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y);
+      ctx.lineTo(x + cw - 1, y);
+      ctx.lineTo(x + cw - 1, y + rh * 0.68);
+      ctx.quadraticCurveTo(x + cw * 0.5, y + rh * 1.08, x + 1, y + rh * 0.68);
+      ctx.closePath();
+      ctx.fill();
+
+      // Fine shingle edge line
+      ctx.strokeStyle = 'rgba(20,16,18,0.28)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Optional crisp snow dusting on upper shingle edges
+      if (snowy && seeded(r * 13 + c * 29) > 0.22) {
+        const sg = ctx.createLinearGradient(x, y + rh * 0.55, x, y + rh * 0.98);
+        sg.addColorStop(0, 'rgba(245,250,255,0)');
+        sg.addColorStop(0.55, 'rgba(244,249,255,0.62)');
+        sg.addColorStop(1, 'rgba(255,255,255,0.9)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(x + cw * 0.5, y + rh * 0.72, cw * 0.44, rh * 0.24, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  return configureTexture(canvas, 2, 2, maxAnisotropy, true);
+}
+
+/** Ultra-crisp HD atmospheric sky dome with sculpted sunlit clouds, radiant sun/moon, Milky Way & stars (ZERO haze!) */
 export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight: boolean): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 1024;
   const ctx = canvas.getContext('2d')!;
-  ctx.scale(2, 2);
-  const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, topHex);
-  grad.addColorStop(0.32, topHex);
-  grad.addColorStop(0.49, horizonHex);
-  grad.addColorStop(1, horizonHex);
+  const w = 2048;
+  const h = 1024;
+
+  const topCol = new THREE.Color(topHex);
+  const horCol = new THREE.Color(horizonHex);
+  const midCol = topCol.clone().lerp(horCol, 0.44);
+
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, `#${topCol.clone().multiplyScalar(isNight ? 0.78 : 0.9).getHexString()}`);
+  grad.addColorStop(0.24, topHex);
+  grad.addColorStop(0.39, `#${midCol.getHexString()}`);
+  grad.addColorStop(0.51, horizonHex);
+  grad.addColorStop(1, `#${horCol.clone().multiplyScalar(0.82).getHexString()}`);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 512);
+  ctx.fillRect(0, 0, w, h);
 
   if (isNight) {
-    const starTints = ['255,250,235', '215,235,255', '255,232,188', '245,225,255'];
-    for (let i = 0; i < 460; i++) {
-      const x = seeded(i * 3) * 1024;
-      const y = seeded(i * 7) * 238;
-      const r = 0.55 + seeded(i * 5) * 1.9;
-      ctx.fillStyle = `rgba(${starTints[i % starTints.length]},${0.32 + seeded(i * 11) * 0.68})`;
+    // Crisp tilted Milky Way diagonal star dust band (very clear, never muddy!)
+    ctx.save();
+    ctx.translate(w * 0.48, h * 0.24);
+    ctx.rotate(-0.22);
+    const mwGrad = ctx.createLinearGradient(0, -140, 0, 140);
+    mwGrad.addColorStop(0, 'rgba(130,175,255,0)');
+    mwGrad.addColorStop(0.5, 'rgba(155,195,255,0.16)');
+    mwGrad.addColorStop(1, 'rgba(130,175,255,0)');
+    ctx.fillStyle = mwGrad;
+    ctx.fillRect(-1200, -140, 2400, 280);
+    ctx.restore();
+
+    // Rich crisp twinkling starfield with diffraction spikes on brightest stars
+    const starTints = ['255,250,238', '205,232,255', '255,226,176', '238,215,255', '255,255,255'];
+    for (let i = 0; i < 1100; i++) {
+      const x = seeded(i * 3.1) * w;
+      const y = seeded(i * 7.3) * (h * 0.47);
+      const sz = seeded(i * 5.7);
+      const r = sz > 0.96 ? 2.6 + seeded(i * 19) * 1.5 : 0.7 + sz * 1.8;
+      const alpha = 0.4 + seeded(i * 11.9) * 0.6;
+      const rgb = starTints[i % starTints.length];
+      ctx.fillStyle = `rgba(${rgb},${alpha})`;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+
+      if (sz > 0.965) {
+        ctx.strokeStyle = `rgba(${rgb},${alpha * 0.65})`;
+        ctx.lineWidth = 1.4;
+        const arm = r * 4.2;
+        ctx.beginPath();
+        ctx.moveTo(x - arm, y);
+        ctx.lineTo(x + arm, y);
+        ctx.moveTo(x, y - arm);
+        ctx.lineTo(x, y + arm);
+        ctx.stroke();
+      }
     }
 
-    const mx = 680;
-    const my = 128;
-    const halo = ctx.createRadialGradient(mx, my, 12, mx, my, 48);
-    halo.addColorStop(0, 'rgba(255,248,218,0.65)');
-    halo.addColorStop(0.3, 'rgba(220,232,255,0.15)');
-    halo.addColorStop(1, 'rgba(220,232,255,0)');
+    // Crisp luminous full moon with subtle Maria craters
+    const mx = 1360;
+    const my = 248;
+    const halo = ctx.createRadialGradient(mx, my, 24, mx, my, 125);
+    halo.addColorStop(0, 'rgba(255,248,220,0.68)');
+    halo.addColorStop(0.28, 'rgba(198,224,255,0.2)');
+    halo.addColorStop(1, 'rgba(198,224,255,0)');
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(mx, my, 48, 0, Math.PI * 2);
+    ctx.arc(mx, my, 125, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#fff8e2';
+    ctx.fillStyle = '#fff9e6';
     ctx.beginPath();
-    ctx.arc(mx, my, 20, 0, Math.PI * 2);
+    ctx.arc(mx, my, 42, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle realistic moon craters
+    ctx.fillStyle = 'rgba(186,182,168,0.22)';
+    for (const [ox, oy, rr] of [
+      [-12, -10, 11],
+      [14, -4, 9],
+      [-6, 14, 13],
+      [11, 16, 7],
+      [-18, 4, 6],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(mx + ox, my + oy, rr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp backlit silver-rimmed night cirrus clouds high above the horizon
+    for (let i = 0; i < 14; i++) {
+      const cx = seeded(i * 11.3) * w;
+      const cy = 260 + seeded(i * 17.7) * 155;
+      const count = 4 + Math.floor(seeded(i * 5.9) * 3);
+      for (let p = 0; p < count; p++) {
+        const px = cx + (p - count * 0.5) * 44;
+        const py = cy - Math.sin((p / Math.max(1, count - 1)) * Math.PI) * 18 + (seeded(i * 7 + p) - 0.5) * 10;
+        const rx = 42 + seeded(i * 19 + p * 3) * 38;
+        const ry = 13 + seeded(i * 23 + p * 5) * 12;
+        const cg = ctx.createLinearGradient(px, py - ry, px, py + ry);
+        cg.addColorStop(0, 'rgba(195,220,255,0.22)');
+        cg.addColorStop(0.55, 'rgba(85,112,165,0.16)');
+        cg.addColorStop(1, 'rgba(30,45,82,0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   } else {
-    const sx = 640;
-    const sy = 152;
-    const sunHalo = ctx.createRadialGradient(sx, sy, 8, sx, sy, 72);
-    sunHalo.addColorStop(0, 'rgba(255,252,226,0.92)');
-    sunHalo.addColorStop(0.28, 'rgba(255,232,168,0.22)');
-    sunHalo.addColorStop(1, 'rgba(255,232,168,0)');
+    // Crisp radiant daytime sun with subtle star-burst corona (NO washed-out haze!)
+    const sx = 1280;
+    const sy = 278;
+    const sunHalo = ctx.createRadialGradient(sx, sy, 18, sx, sy, 165);
+    sunHalo.addColorStop(0, 'rgba(255,253,234,0.96)');
+    sunHalo.addColorStop(0.24, 'rgba(255,232,160,0.34)');
+    sunHalo.addColorStop(0.65, 'rgba(255,220,145,0.06)');
+    sunHalo.addColorStop(1, 'rgba(255,220,145,0)');
     ctx.fillStyle = sunHalo;
     ctx.beginPath();
-    ctx.arc(sx, sy, 72, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fffbe8';
-    ctx.beginPath();
-    ctx.arc(sx, sy, 22, 0, Math.PI * 2);
+    ctx.arc(sx, sy, 165, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle high-altitude crisp clouds keeping the horizon clear
-    for (let i = 0; i < 20; i++) {
-      const cx = seeded(i * 5) * 1024;
-      const cy = 72 + seeded(i * 9) * 88;
-      const rx = 38 + seeded(i * 13) * 76;
-      const ry = 10 + seeded(i * 17) * 15;
-      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-      cg.addColorStop(0, 'rgba(255,255,255,0.18)');
-      cg.addColorStop(0.65, 'rgba(255,250,245,0.07)');
-      cg.addColorStop(1, 'rgba(255,245,235,0)');
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
+    ctx.fillStyle = '#fffdf0';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 44, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sculpted HD cumulus cloud banks with bright crisp sunlit crowns & soft cool undersides
+    const drawCumulus = (baseX: number, baseY: number, scale: number, seedBase: number) => {
+      const puffs = 6;
+      // Soft cool underside shadow puffs first
+      for (let p = 0; p < puffs; p++) {
+        const u = p / (puffs - 1);
+        const px = baseX + (u - 0.5) * 195 * scale;
+        const py = baseY + 12 * scale;
+        const rx = (34 + Math.sin(u * Math.PI) * 32) * scale;
+        const ry = (15 + Math.sin(u * Math.PI) * 11) * scale;
+        const sg = ctx.createRadialGradient(px, py - ry * 0.2, 2, px, py, Math.max(rx, ry));
+        sg.addColorStop(0, 'rgba(170,198,228,0.68)');
+        sg.addColorStop(0.75, 'rgba(182,208,236,0.35)');
+        sg.addColorStop(1, 'rgba(182,208,236,0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Crisp bright white sunlit crown puffs
+      for (let p = 0; p < puffs + 1; p++) {
+        const u = p / puffs;
+        const arch = Math.sin(u * Math.PI);
+        const px = baseX + (u - 0.5) * 185 * scale + (seeded(seedBase + p * 7) - 0.5) * 18 * scale;
+        const py = baseY - arch * (26 + seeded(seedBase + p * 11) * 20) * scale;
+        const r = (24 + arch * 28 + seeded(seedBase + p * 5) * 12) * scale;
+        const cg = ctx.createRadialGradient(px - r * 0.16, py - r * 0.25, r * 0.08, px, py, r);
+        cg.addColorStop(0, 'rgba(255,255,255,0.96)');
+        cg.addColorStop(0.62, 'rgba(248,251,255,0.88)');
+        cg.addColorStop(1, 'rgba(222,235,250,0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    for (let i = 0; i < 16; i++) {
+      const cx = seeded(i * 6.3 + 1.1) * w;
+      const cy = 195 + seeded(i * 9.7 + 2.3) * 185;
+      const sc = 0.68 + seeded(i * 13.1 + 0.7) * 0.72;
+      drawCumulus(cx, cy, sc, i * 37);
+      // Seamless wrap across equirectangular seam
+      if (cx < 220) drawCumulus(cx + w, cy, sc, i * 37);
+      if (cx > w - 220) drawCumulus(cx - w, cy, sc, i * 37);
     }
   }
 
