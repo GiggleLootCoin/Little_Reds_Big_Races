@@ -62,7 +62,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
 
   const commitHeatDraft = () => {
     const parsed = Number(heatDraft.trim());
-    if (!/^\\d+$/.test(heatDraft.trim()) || !Number.isFinite(parsed)) {
+    if (!/^[0-9]+$/.test(heatDraft.trim()) || !Number.isFinite(parsed)) {
       setHeatDraft(String(maxParticipants));
       flash('Enter a whole number from 2 to 100.');
       return;
@@ -288,7 +288,6 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
             </label>
           </div>
         </div>
-            </div>
           )}
         </div>
 
