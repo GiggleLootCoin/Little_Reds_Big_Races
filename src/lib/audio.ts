@@ -106,7 +106,7 @@ class RaceAudioEngine {
     this.muted = muted;
     this.volume = Math.max(0, Math.min(1, volume));
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.04);
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.72, this.ctx.currentTime, 0.08);
     }
     if (this.muted) {
       this.stopAtmosphere();
@@ -463,7 +463,7 @@ class RaceAudioEngine {
       }
       const bedGain = ctx.createGain();
       bedGain.gain.setValueAtTime(0.001, ctx.currentTime);
-      bedGain.gain.linearRampToValueAtTime(profile === 'splash' ? 0.24 : profile === 'engine' ? 0.22 : 0.14, ctx.currentTime + 0.45);
+      bedGain.gain.linearRampToValueAtTime(profile === 'splash' ? 0.13 : profile === 'engine' ? 0.12 : 0.085, ctx.currentTime + 0.45);
       src.connect(filter);
       filter.connect(bedGain);
       bedGain.connect(this.masterGain);
