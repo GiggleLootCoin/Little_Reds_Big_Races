@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Music2, Play, Shuffle, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Music2, Play, ShieldCheck, Shuffle, Square, Volume2, VolumeX, X } from 'lucide-react';
 import { CHRISTMAS_TRACKS, christmasMusic, type MusicTrackInfo } from '../lib/christmasMusic';
 
 interface MusicModalProps {
@@ -11,6 +11,7 @@ interface MusicModalProps {
   selectedTrackSlug: string;
   onToggleMute: () => void;
   onToggleSfx: () => void;
+  onSilenceAll: () => void;
   onChangeVolume: (vol: number) => void;
   onSelectTrack: (track: MusicTrackInfo) => void;
 }
@@ -26,6 +27,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
   selectedTrackSlug,
   onToggleMute,
   onToggleSfx,
+  onSilenceAll,
   onChangeVolume,
   onSelectTrack,
 }) => {
@@ -110,13 +112,13 @@ export const MusicModal: React.FC<MusicModalProps> = ({
         <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#231218] via-[#171b27] to-[#0e131d] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 safe-x sm:px-8 sm:py-6">
           <div className="min-w-0">
             <div className="font-eyebrow text-[11px] text-[#ffe08a]">
-              {holidayCount} Holiday · {allSeasonCount} All-Season Songs
+              {holidayCount} Holiday · {allSeasonCount} All-Season · Original Synth
             </div>
             <h2 className="mt-1 font-display text-2xl sm:text-3xl font-black tracking-[-0.02em] text-[#fffaf2]">
               Soundtrack &amp; Sound Effects
             </h2>
-            <p className="mt-1.5 text-sm text-slate-300">
-              Studio recordings, full-length classic carols, and Auto-DJ shuffle so long live streams stay fresh.
+            <p className="mt-1.5 text-sm text-slate-200">
+              100% original real-time Web Audio synth compositions with Auto-DJ shuffle — zero third-party or commercial recordings.
             </p>
           </div>
           <button
@@ -171,6 +173,23 @@ export const MusicModal: React.FC<MusicModalProps> = ({
               <span>{shuffleOn ? 'Auto-DJ: On' : 'Auto-DJ: Off'}</span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                setPreviewingSlug(null);
+                onSilenceAll();
+              }}
+              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition-all whitespace-nowrap ${
+                muted && sfxMuted
+                  ? 'border-emerald-300/75 bg-emerald-800/70 text-emerald-100'
+                  : 'border-rose-300/50 bg-rose-950/65 text-rose-100 hover:bg-rose-900/75'
+              }`}
+              title="Mute both music and race sound effects for silent capture or adding your own YouTube track"
+            >
+              <VolumeX className="h-4 w-4" />
+              <span>{muted && sfxMuted ? 'All Audio Off' : 'Mute All'}</span>
+            </button>
+
             <div className="flex w-full min-w-0 items-center gap-3 sm:ml-auto sm:w-auto sm:min-w-[200px] sm:flex-1 sm:max-w-[260px]">
               <label htmlFor="music-volume-slider" className="text-xs font-semibold uppercase tracking-wider text-slate-200 whitespace-nowrap">
                 Volume
@@ -189,9 +208,20 @@ export const MusicModal: React.FC<MusicModalProps> = ({
               </span>
             </div>
           </div>
+
+          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-400/25 bg-[#0c1a18] px-3.5 py-2.5 text-xs leading-relaxed text-slate-200">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+            <div>
+              <span className="font-bold text-emerald-200">YouTube Audio Rights Notice:</span>{' '}
+              All 24 unverified MP3s (including the old <em>Silent Night</em> recording) were removed and logged in{' '}
+              <span className="font-mono-tabular text-[#ffe08a]">AUDIO_RIGHTS_REGISTER.md</span>.
+              Music here is original synthesis and SFX use original synthesis or verified CC0 1.0 files.
+              Public-domain songs do not make third-party recordings safe — handle any existing YouTube claim by muting or replacing audio in YouTube Studio.
+            </div>
+          </div>
         </div>
 
-        <div className="scroll-clean flex items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#121620] px-4 py-2.5 safe-x sm:px-8 sm:py-3">
+        <div className="scroll-clean-x flex items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#121620] px-4 py-2.5 safe-x sm:px-8 sm:py-3">
           {CATEGORIES.map((cat) => {
             const count = cat === 'All' ? CHRISTMAS_TRACKS.length : cat === 'Holiday' ? holidayCount : allSeasonCount;
             return (
@@ -247,7 +277,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
                   <p className="text-sm leading-relaxed text-slate-300">
                     {track.description}
                   </p>
-                  <div className="text-xs font-medium text-slate-400 font-mono-tabular">
+                  <div className="text-xs font-medium text-slate-300 font-mono-tabular">
                     {track.sourceTag} · {track.durationLabel} · {track.feel}
                   </div>
                 </div>

@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type {
   CameraMode,
   LightingMode,
+  QualityTier,
   RaceDramaStyle,
   RaceEventDef,
   RacePhase,
@@ -48,6 +51,9 @@ export interface RaceEngineCallbacks {
   onFinalSecondTick: (sec: number) => void;
   onRaceFinished: (result: RaceWinnerResult) => void;
   onLapChange?: (currentLap: number, totalLaps: number) => void;
+  onLoadProgress?: (percent: number, stage: string) => void;
+  onError?: (message: string) => void;
+  onQualityResolved?: (resolved: Exclude<QualityTier, 'auto'>) => void;
 }
 
 // Module-scope reusable math helpers (zero GC inside animation loop)
@@ -68,12 +74,16 @@ export class RaceEngine {
 
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private pmremGenerator: THREE.PMREMGenerator;
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private shadowTex: THREE.CanvasTexture;
   private isSoftwareGl: boolean;
+  private isMobileGpu: boolean;
+  private requestedQuality: QualityTier = 'auto';
+  private resolvedQuality: Exclude<QualityTier, 'auto'> = 'high';
   private maxAnisotropy: number;
 
   private world: WorldHandles | null = null;
@@ -123,49 +133,65 @@ export class RaceEngine {
   private lastUiEmitMs = 0;
   private worldLoadSeq = 0;
   private pageHidden = false;
+  private lastPackFocusX = TRACK_START_X;
+  private frameCounter = 0;
+  private _dampedTarget = new THREE.Vector3(TRACK_START_X + 12, 1.4, 0);
+  private _smoothedDt = 1 / 60;
+  private viewportW = 1;
+  private viewportH = 1;
+  private labelSortIdx: number[] = [];
+  private labelLastState: Array<{ vis: boolean; x: number; y: number; win: boolean }> = [];
+  private labelLayerVis = false;
 
   constructor(
     container: HTMLElement,
     initialEvent: RaceEventDef,
     initialSlots: RacerSlot[],
     callbacks: RaceEngineCallbacks,
-    initialLightingMode: LightingMode = 'auto'
+    initialLightingMode: LightingMode = 'auto',
+    initialQualityTier: QualityTier = 'auto'
   ) {
     this.container = container;
     this.currentEvent = initialEvent;
     this.callbacks = callbacks;
     this.lightingMode = initialLightingMode;
+    this.requestedQuality = initialQualityTier;
+
+    this.callbacks.onLoadProgress?.(14, 'Initializing 3D graphics engine');
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance',
     });
     const gl = this.renderer.getContext();
-    this.isSoftwareGl = (() => {
-      try {
-        if (!gl || typeof gl.getParameter !== 'function') return true;
+    let gpuName = '';
+    try {
+      if (gl && typeof gl.getParameter === 'function') {
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
         const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        const gpu = String(gl.getParameter(param) || '');
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-      } catch {
-        return false;
+        gpuName = String(gl.getParameter(param) || '');
       }
-    })();
+    } catch {
+      gpuName = '';
+    }
+    this.isSoftwareGl = !gl || /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpuName);
+    this.isMobileGpu =
+      /PowerVR|Mali-|Adreno|Apple GPU|Android/i.test(gpuName) ||
+      (typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+    this.resolvedQuality = this.computeResolvedQuality(this.requestedQuality, gpuName);
+    this.callbacks.onQualityResolved?.(this.resolvedQuality);
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
-    const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
-    // Keep GPU memory and fill-rate under control on phones; retain full detail on larger displays.
-    const maxDpr = isSmallScreen ? 1.28 : 2;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
-    // Mobile shadow maps are disproportionately expensive; baked/contact shadows remain visible.
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl && !isSmallScreen;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMappingExposure = 1.16;
+    const pr = this.getTargetPixelRatio();
+    this.renderer.setPixelRatio(pr);
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl && this.resolvedQuality !== 'performance';
+    this.renderer.shadowMap.type = this.resolvedQuality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.renderer.info.autoReset = true;
     this.renderer.sortObjects = true;
-    this.maxAnisotropy = Math.max(1, this.renderer.capabilities.getMaxAnisotropy());
+    const capsMaxAniso = Math.max(1, this.renderer.capabilities.getMaxAnisotropy());
+    this.maxAnisotropy = this.resolvedQuality === 'performance' ? Math.min(2, capsMaxAniso) : this.resolvedQuality === 'balanced' ? Math.min(4, capsMaxAniso) : capsMaxAniso;
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -178,7 +204,7 @@ export class RaceEngine {
     this.scene = new THREE.Scene();
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.pmremGenerator.compileEquirectangularShader();
-    this.scene.environmentIntensity = 0.58;
+    this.scene.environmentIntensity = 0.98;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 650);
     this.camera.position.set(-14, 9.5, 16);
@@ -220,52 +246,11 @@ export class RaceEngine {
     window.visualViewport?.addEventListener('resize', this.handleViewportResize, false);
     document.addEventListener('visibilitychange', this.handleVisibilityChange, false);
 
+    this.callbacks.onLoadProgress?.(36, 'Building track and stadium scenery');
     this.rebuildScene(initialEvent, initialSlots);
 
-    if (!this.isSoftwareGl && gl && !gl.isContextLost()) {
-      const hasHalfFloatRT =
-        this.renderer.capabilities.isWebGL2 &&
-        Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-      if (hasHalfFloatRT) {
-        try {
-          const pr = this.renderer.getPixelRatio();
-          const maxSamples = this.renderer.capabilities.maxSamples ?? 0;
-          const totalPhysicalPixels = width * height * pr * pr;
-          const safeSamples =
-            totalPhysicalPixels > (isSmallScreen ? 1_450_000 : 2_200_000) ? 0 : maxSamples >= 2 && !isSmallScreen ? 2 : 0;
-          const msaaRT = new THREE.WebGLRenderTarget(width, height, {
-            type: THREE.HalfFloatType,
-            samples: safeSamples,
-          });
-          // Probe framebuffer completeness before attaching EffectComposer so invalid RTs never poison GL state
-          this.renderer.setRenderTarget(msaaRT);
-          const fbStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-          this.renderer.setRenderTarget(null);
-          if (fbStatus !== gl.FRAMEBUFFER_COMPLETE) {
-            msaaRT.dispose();
-            throw new Error(`Incomplete HalfFloat framebuffer (0x${fbStatus.toString(16)})`);
-          }
-
-          const composer = new EffectComposer(this.renderer, msaaRT);
-          composer.setPixelRatio(pr);
-          composer.setSize(width, height);
-
-          const renderPass = new RenderPass(this.scene, this.camera);
-          const smaaPass = new SMAAPass();
-          const outputPass = new OutputPass();
-
-          composer.addPass(renderPass);
-          composer.addPass(smaaPass);
-          composer.addPass(outputPass);
-
-          this.composer = composer;
-        } catch (err) {
-          console.warn('Post-processing disabled, falling back to direct render:', err);
-          this.renderer.setRenderTarget(null);
-          this.composer = null;
-        }
-      }
-    }
+    this.callbacks.onLoadProgress?.(82, 'Preparing lighting and shaders');
+    this.configureComposerForTier(width, height);
 
     // Drain any non-fatal GL flag created during extension probing so initial shaders validate cleanly
     if (gl && !gl.isContextLost()) {
@@ -274,9 +259,152 @@ export class RaceEngine {
       }
     }
 
-    requestAnimationFrame(() => this.handleResize());
+    // Paint the first real frame before announcing 100% ready
+    requestAnimationFrame(() => {
+      if (this.disposed) return;
+      this.handleResize();
+      this.callbacks.onLoadProgress?.(100, 'Ready to race');
+    });
     this.lastFrameMs = performance.now();
     this.scheduleNextFrame();
+  }
+
+  private computeResolvedQuality(requested: QualityTier, gpuName = ''): Exclude<QualityTier, 'auto'> {
+    if (this.isSoftwareGl) return 'performance';
+    if (requested !== 'auto') return requested;
+
+    const lowerGpu = gpuName.toLowerCase();
+    // PowerVR GE8320 (Samsung Galaxy A12) and similar entry-level mobile GPUs benefit hugely from performance mode.
+    const isBudgetMobileGpu = /powervr|ge8320|mali-t|mali-4|mali-g3|mali-g5[12]|adreno\s*[345]\d\d|adreno\s*61[0-5]/i.test(lowerGpu);
+    const devMem = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined;
+    const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined;
+    const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
+
+    if (isBudgetMobileGpu || (typeof devMem === 'number' && devMem <= 4)) {
+      return 'performance';
+    }
+    if (this.isMobileGpu || isSmallScreen || (typeof cores === 'number' && cores <= 4)) {
+      return 'balanced';
+    }
+    return 'high';
+  }
+
+  private getTargetPixelRatio(): number {
+    if (this.isSoftwareGl) return 1;
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    if (this.resolvedQuality === 'performance') return 1;
+    if (this.resolvedQuality === 'balanced') return Math.min(dpr, 1.25);
+    return Math.min(dpr, 2);
+  }
+
+  private disposeComposer(): void {
+    if (this.bloomPass) {
+      this.bloomPass.dispose();
+      this.bloomPass = null;
+    }
+    if (this.composer) {
+      this.composer.dispose();
+      this.composer = null;
+    }
+  }
+
+  private configureComposerForTier(width: number, height: number): void {
+    this.disposeComposer();
+    const gl = this.renderer.getContext();
+    // Skip EffectComposer / HalfFloatType / SMAAPass on performance/balanced/mobile GPUs (PowerVR GE8320 stability & FPS)
+    if (this.isSoftwareGl || this.resolvedQuality !== 'high' || this.isMobileGpu || !gl || gl.isContextLost()) {
+      return;
+    }
+    const hasHalfFloatRT =
+      this.renderer.capabilities.isWebGL2 &&
+      Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    if (!hasHalfFloatRT) return;
+
+    try {
+      const pr = this.renderer.getPixelRatio();
+      const maxSamples = this.renderer.capabilities.maxSamples ?? 0;
+      const totalPhysicalPixels = width * height * pr * pr;
+      const safeSamples = totalPhysicalPixels > 2_200_000 ? 0 : maxSamples >= 2 ? 2 : 0;
+      const msaaRT = new THREE.WebGLRenderTarget(width, height, {
+        type: THREE.HalfFloatType,
+        samples: safeSamples,
+      });
+      // Probe framebuffer completeness before attaching EffectComposer so invalid RTs never poison GL state
+      this.renderer.setRenderTarget(msaaRT);
+      const fbStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      this.renderer.setRenderTarget(null);
+      if (fbStatus !== gl.FRAMEBUFFER_COMPLETE) {
+        msaaRT.dispose();
+        throw new Error(`Incomplete HalfFloat framebuffer (0x${fbStatus.toString(16)})`);
+      }
+
+      const composer = new EffectComposer(this.renderer, msaaRT);
+      composer.setPixelRatio(pr);
+      composer.setSize(width, height);
+      composer.addPass(new RenderPass(this.scene, this.camera));
+      const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.24, 0.48, 0.86);
+      this.bloomPass = bloomPass;
+      composer.addPass(bloomPass);
+      composer.addPass(new SMAAPass());
+      composer.addPass(new OutputPass());
+      this.composer = composer;
+    } catch (err) {
+      console.warn('Post-processing disabled, falling back to direct render:', err);
+      this.renderer.setRenderTarget(null);
+      if (this.bloomPass) {
+        this.bloomPass.dispose();
+        this.bloomPass = null;
+      }
+      this.composer = null;
+    }
+  }
+
+  public setQualityTier(tier: QualityTier): void {
+    const prevResolved = this.resolvedQuality;
+    this.requestedQuality = tier;
+    let gpuName = '';
+    try {
+      const gl = this.renderer.getContext();
+      if (gl && typeof gl.getParameter === 'function') {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        gpuName = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+      }
+    } catch {
+      gpuName = '';
+    }
+    this.resolvedQuality = this.computeResolvedQuality(tier, gpuName);
+    this.callbacks.onQualityResolved?.(this.resolvedQuality);
+    if (this.resolvedQuality === prevResolved) return;
+
+    const capsMaxAniso = Math.max(1, this.renderer.capabilities.getMaxAnisotropy());
+    this.maxAnisotropy =
+      this.resolvedQuality === 'performance'
+        ? Math.min(2, capsMaxAniso)
+        : this.resolvedQuality === 'balanced'
+        ? Math.min(4, capsMaxAniso)
+        : capsMaxAniso;
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl && this.resolvedQuality !== 'performance';
+    this.renderer.shadowMap.type = this.resolvedQuality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.handleResize();
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+    this.configureComposerForTier(width, height);
+
+    const seq = ++this.worldLoadSeq;
+    const isStale = () => this.disposed || seq !== this.worldLoadSeq;
+    const nextWorld = buildRaceWorld(
+      this.scene,
+      this.currentEvent,
+      Math.max(2, this.racers.length),
+      this.maxAnisotropy,
+      this.isSoftwareGl,
+      this.lightingMode,
+      this.resolvedQuality
+    );
+    const previousWorld = this.world;
+    this.world = nextWorld;
+    previousWorld?.dispose();
+    this.applyWorldEnvironment(isStale);
   }
 
   public attachLabelsLayer(el: HTMLElement | null): void {
@@ -290,6 +418,13 @@ export class RaceEngine {
 
   private handleContextRestored = (): void => {
     this.handleResize();
+    const seq = ++this.worldLoadSeq;
+    const isStale = () => this.disposed || seq !== this.worldLoadSeq;
+    this.applyWorldEnvironment(isStale);
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+    this.configureComposerForTier(width, height);
+    this.renderer.shadowMap.needsUpdate = true;
   };
 
   private handleOrientationChange = (): void => {
@@ -311,8 +446,9 @@ export class RaceEngine {
     if (this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
-    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.28 : 2);
+    this.viewportW = width;
+    this.viewportH = height;
+    const pr = this.getTargetPixelRatio();
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr);
@@ -349,10 +485,21 @@ export class RaceEngine {
         if (prev) prev.dispose();
       } catch {
         this.renderer.setRenderTarget(null);
+        // RoomEnvironment fallback guarantees realistic IBL reflections even offline or on quirky mobile drivers
+        try {
+          const room = new RoomEnvironment();
+          const fallbackEnv = this.pmremGenerator.fromScene(room, 0.04);
+          this.renderer.setRenderTarget(null);
+          this.envRenderTarget = fallbackEnv;
+          this.scene.environment = fallbackEnv.texture;
+          if (prev) prev.dispose();
+        } catch {
+          this.renderer.setRenderTarget(null);
+        }
       }
     }
-    this.scene.environmentIntensity = this.world.isNight ? 0.68 : 0.78;
-    this.renderer.toneMappingExposure = this.world.isNight ? 1.16 : 1.06;
+    this.scene.environmentIntensity = this.world.isNight ? 0.94 : 1.06;
+    this.renderer.toneMappingExposure = this.world.isNight ? 1.2 : 1.14;
 
     const profile = getWorldAssetProfile(this.currentEvent.id);
     const activeWorld = this.world;
@@ -361,16 +508,16 @@ export class RaceEngine {
       if (isStale() || !this.world || this.world !== activeWorld) return;
       void activeWorld.hydrateAssets(isStale).catch(() => {});
 
-      // Upgrade environment lighting with real PolyHaven HDRI (never dispose cached HDRI RT!)
-      if (!this.isSoftwareGl) {
+      // Upgrade environment lighting with real PolyHaven HDRI on high/balanced tiers (keep performance tier light)
+      if (!this.isSoftwareGl && this.resolvedQuality !== 'performance') {
         void assetManager.loadHdri(this.renderer, profile.hdri, this.pmremGenerator).then((rt) => {
           if (!rt || isStale() || !this.world || this.world !== activeWorld) return;
           const prevOwned = this.envRenderTarget;
           this.envRenderTarget = null;
           this.scene.environment = rt.texture;
           this.scene.environmentIntensity = this.world.isNight
-            ? Math.min(0.65, profile.envIntensity * 1.05)
-            : Math.min(0.82, profile.envIntensity * 1.15);
+            ? Math.min(0.96, Math.max(0.76, profile.envIntensity * 1.32))
+            : Math.min(1.12, Math.max(0.88, profile.envIntensity * 1.38));
           if (prevOwned) prevOwned.dispose();
         }).catch(() => {});
       }
@@ -389,7 +536,8 @@ export class RaceEngine {
       Math.max(2, this.racers.length),
       this.maxAnisotropy,
       this.isSoftwareGl,
-      this.lightingMode
+      this.lightingMode,
+      this.resolvedQuality
     );
     const previousWorld = this.world;
     this.world = nextWorld;
@@ -409,7 +557,8 @@ export class RaceEngine {
       slots.length,
       this.maxAnisotropy,
       this.isSoftwareGl,
-      this.lightingMode
+      this.lightingMode,
+      this.resolvedQuality
     );
     const previousWorld = this.world;
     this.currentEvent = event;
@@ -429,6 +578,13 @@ export class RaceEngine {
     this.resetTrailPool();
     this.rebuildRacers(slots);
     this.resetCameraImmediate();
+    if (!this.isSoftwareGl) {
+      try {
+        this.renderer.compile(this.scene, this.camera);
+      } catch {
+        // Non-fatal fallback
+      }
+    }
   }
 
   private placeRacerAtTrack(r: RacerSimState): void {
@@ -571,6 +727,10 @@ export class RaceEngine {
       this.labelsLayer.appendChild(el);
       this.labelNodes.push(el);
     }
+    this.labelSortIdx = this.racers.map((_, idx) => idx);
+    this.labelLastState = this.racers.map(() => ({ vis: false, x: -9999, y: -9999, win: false }));
+    this.labelLayerVis = false;
+    this.labelsLayer.style.opacity = '0';
   }
 
   /**
@@ -701,7 +861,8 @@ export class RaceEngine {
       _trackSample.y + Math.min(18, 7.5 + hw * 0.45),
       _trackSample.z + Math.min(28, 12 + hw * 0.85)
     );
-    this.camera.lookAt(14, _trackSample.y + 1.4, _trackSample.z);
+    this._dampedTarget.set(14, _trackSample.y + 1.4, _trackSample.z);
+    this.camera.lookAt(this._dampedTarget);
   }
 
   private clearWinnerHalo(): void {
@@ -757,8 +918,13 @@ export class RaceEngine {
     this.winnerBeam.position.set(winner.currentX, winY + 4.8, winZ);
     this.scene.add(this.winnerBeam);
 
-    // Mixed metallic ribbons & bright tumbling confetti burst
-    const count = this.isSoftwareGl ? 70 : 180;
+    // Mixed metallic ribbons & bright tumbling confetti burst scaled by quality tier
+    const count =
+      this.isSoftwareGl || this.resolvedQuality === 'performance'
+        ? 64
+        : this.resolvedQuality === 'balanced'
+        ? 112
+        : 180;
     const sqGeo = new THREE.PlaneGeometry(0.26, 0.18);
     const ribGeo = new THREE.PlaneGeometry(0.48, 0.09);
     this.confettiGeos = [sqGeo, ribGeo];
@@ -844,12 +1010,15 @@ export class RaceEngine {
     const nowMs = performance.now();
     const rawDt = (nowMs - this.lastFrameMs) / 1000;
     this.lastFrameMs = nowMs;
-    const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+    const clampedDt = Math.min(Math.max(rawDt, 0.001), 0.05);
+    this._smoothedDt = THREE.MathUtils.lerp(this._smoothedDt, clampedDt, 0.28);
+    const dt = this._smoothedDt;
     this.globalClock += dt;
 
-    // 1. Update living world animations & ambient particles
+    // 1. Update living world animations & ambient particles (passing-racer crowd wave follows pack!)
+    this.frameCounter++;
     if (this.world) {
-      this.world.update(this.globalClock, dt);
+      this.world.update(this.globalClock, dt, this.lastPackFocusX);
 
       const posAttr = this.world.ambientParticles.geometry.attributes.position as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
@@ -996,7 +1165,15 @@ export class RaceEngine {
         const instSpeed = crossedNewLap
           ? naturalLapSpeed
           : Math.max(0.85 * finishEase, Math.min(1.75, Math.max(naturalLapSpeed * 0.9, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 5.4)));
-        animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, instSpeed, false);
+        const shouldAnimateRig =
+          this.resolvedQuality !== 'performance' ||
+          this.racers.length <= 28 ||
+          r.slot.isWinner ||
+          Math.abs(r.currentX - this.lastPackFocusX) < 16 ||
+          (this.frameCounter + (r.slot.laneIndex % 2)) % 2 === 0;
+        if (shouldAnimateRig) {
+          animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, instSpeed, false);
+        }
 
         if (r.currentX > leadX) {
           leadX = r.currentX;
@@ -1013,7 +1190,7 @@ export class RaceEngine {
         this.resetCameraImmediate();
       }
 
-      if (nowMs - this.lastUiEmitMs > 65 || progress >= 1) {
+      if (nowMs - this.lastUiEmitMs > 100 || progress >= 1) {
         this.lastUiEmitMs = nowMs;
         this.callbacks.onTimerUpdate(remaining, progress, leaderRacer?.slot.name ?? '', currentLap, this.totalLaps);
       }
@@ -1056,16 +1233,16 @@ export class RaceEngine {
         this.callbacks.onRaceFinished(this.activeResult);
       }
     } else if (this.phase === 'title') {
-      // Live showcase parade stays strictly inside the decorated track between start & finish gantries!
-      const loopSpan = TRACK_LENGTH - 2.0;
+      // Smooth continuous back-and-forth showcase glide along the decorated track — zero visible teleport wraps!
+      const t = this.globalClock;
+      const packCenter = TRACK_START_X + 34 + Math.sin(t * 0.2) * 20;
       for (let i = 0; i < this.racers.length; i++) {
         const r = this.racers[i];
         r.prevX = r.currentX;
-        const speedMult = 1.0 + Math.sin(i * 1.7 + this.globalClock * 0.55) * 0.08;
-        const rawProgress = (this.globalClock * 7.2 * speedMult + i * 2.15 + Math.sin(this.globalClock * 0.8 + i) * 1.6) % loopSpan;
-        r.currentX = Math.min(TRACK_FINISH_X - 0.8, TRACK_START_X + 0.5 + rawProgress);
+        const offset = Math.sin(t * 0.62 + i * 1.45) * 4.2 + ((i % 4) - 1.5) * 2.15;
+        r.currentX = Math.max(TRACK_START_X + 4, Math.min(TRACK_FINISH_X - 4, packCenter + offset));
         this.placeRacerAtTrack(r);
-        animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, 1.35 * speedMult, false);
+        animateRacerRig(r.rig, this.currentEvent.id, t, 1.32 + Math.sin(t * 0.7 + i) * 0.14, false);
         if (r.currentX > leadX) {
           leadX = r.currentX;
           leaderRacer = r;
@@ -1098,12 +1275,16 @@ export class RaceEngine {
     // 5. Update dynamic camera with silky exponential damping
     this.updateCamera(dt, leadX, avgX, leaderRacer, winnerRacer);
 
-    // 6. Keep directional key-light shadow frustum centered near the pack
+    // 6. Keep directional key-light shadow frustum & spectator cheer wave centered near the pack
+    const focusX = this.phase === 'finished' && winnerRacer ? winnerRacer.currentX : leadX;
+    this.lastPackFocusX = focusX;
     if (this.world) {
-      const focusX = this.phase === 'finished' && winnerRacer ? winnerRacer.currentX : leadX;
       getTrackProfile(this.currentEvent.id, focusX, _trackSample);
-      this.world.keyLight.position.x = THREE.MathUtils.damp(this.world.keyLight.position.x, focusX + 12, 3.5, dt);
-      this.world.keyLight.target.position.set(focusX, _trackSample.y, _trackSample.z);
+      const smSize = Math.max(256, this.world.keyLight.shadow.mapSize.width || 1024);
+      const texelSize = 44 / smSize;
+      const snappedX = Math.round(focusX / texelSize) * texelSize;
+      this.world.keyLight.position.x = snappedX + 12;
+      this.world.keyLight.target.position.set(snappedX, _trackSample.y, _trackSample.z);
       this.world.keyLight.target.updateMatrixWorld();
     }
 
@@ -1217,50 +1398,60 @@ export class RaceEngine {
     }
 
     const dampLambda = this.phase === 'title' ? 2.4 : 4.5;
+    const targetLambda = this.phase === 'title' ? 3.2 : 6.2;
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camPos.x, dampLambda, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camPos.y, dampLambda, dt);
     this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camPos.z, dampLambda, dt);
+    this._dampedTarget.x = THREE.MathUtils.damp(this._dampedTarget.x, _camTarget.x, targetLambda, dt);
+    this._dampedTarget.y = THREE.MathUtils.damp(this._dampedTarget.y, _camTarget.y, targetLambda, dt);
+    this._dampedTarget.z = THREE.MathUtils.damp(this._dampedTarget.z, _camTarget.z, targetLambda, dt);
     const dampedFov = THREE.MathUtils.damp(this.camera.fov, targetFov, 3.2, dt);
     if (Math.abs(dampedFov - this.camera.fov) > 0.015) {
       this.camera.fov = dampedFov;
       this.camera.updateProjectionMatrix();
     }
-    this.camera.lookAt(_camTarget);
+    this.camera.lookAt(this._dampedTarget);
   }
 
   private updateLabelProjections(): void {
     if (!this.labelsLayer || this.labelNodes.length !== this.racers.length) return;
-    const width = this.container.clientWidth;
-    const height = this.container.clientHeight;
-    if (width === 0 || height === 0) return;
+    const width = this.viewportW;
+    const height = this.viewportH;
+    if (width <= 1 || height <= 1) return;
 
     const showLabels = this.phase !== 'title';
-    this.labelsLayer.style.opacity = showLabels ? '1' : '0';
+    if (showLabels !== this.labelLayerVis) {
+      this.labelLayerVis = showLabels;
+      this.labelsLayer.style.opacity = showLabels ? '1' : '0';
+    }
     if (!showLabels) return;
 
     const hideNonWinners = this.phase === 'finished';
     const isHugePack = this.racers.length > 26;
-    let visibleSet: Set<number> | null = null;
+    let cutoffX = -Infinity;
     if (isHugePack && !hideNonWinners) {
-      visibleSet = new Set(
-        this.racers
-          .map((r, idx) => ({ idx, x: r.currentX }))
-          .sort((a, b) => b.x - a.x)
-          .slice(0, 14)
-          .map((item) => item.idx)
-      );
+      if (this.labelSortIdx.length !== this.racers.length) {
+        this.labelSortIdx = this.racers.map((_, idx) => idx);
+      }
+      const racersRef = this.racers;
+      this.labelSortIdx.sort((a, b) => racersRef[b].currentX - racersRef[a].currentX);
+      cutoffX = racersRef[this.labelSortIdx[Math.min(13, this.labelSortIdx.length - 1)]].currentX;
     }
 
     for (let i = 0; i < this.racers.length; i++) {
       const r = this.racers[i];
       const node = this.labelNodes[i];
-
-      if (hideNonWinners && !r.slot.isWinner) {
-        node.style.opacity = '0';
-        continue;
+      let last = this.labelLastState[i];
+      if (!last) {
+        last = { vis: false, x: -9999, y: -9999, win: false };
+        this.labelLastState[i] = last;
       }
-      if (visibleSet && !visibleSet.has(i)) {
-        node.style.opacity = '0';
+
+      if ((hideNonWinners && !r.slot.isWinner) || (isHugePack && !hideNonWinners && r.currentX < cutoffX)) {
+        if (last.vis) {
+          node.style.opacity = '0';
+          last.vis = false;
+        }
         continue;
       }
 
@@ -1273,7 +1464,10 @@ export class RaceEngine {
 
       // Clip behind camera or outside viewport bounds
       if (_projVec.z > 1 || _projVec.z < -1) {
-        node.style.opacity = '0';
+        if (last.vis) {
+          node.style.opacity = '0';
+          last.vis = false;
+        }
         continue;
       }
 
@@ -1282,17 +1476,29 @@ export class RaceEngine {
       const staggerY = this.racers.length > 14 ? (i % 3 - 1) * 14 : 0;
 
       if (sx < -60 || sx > width + 60 || sy < -30 || sy > height + 30) {
-        node.style.opacity = '0';
+        if (last.vis) {
+          node.style.opacity = '0';
+          last.vis = false;
+        }
         continue;
       }
 
-      node.style.opacity = '1';
-      if (hideNonWinners && r.slot.isWinner) {
-        node.style.borderColor = '#f7d560';
-        node.style.transform = `translate3d(${sx.toFixed(1)}px, ${(sy - 14).toFixed(1)}px, 0) translate(-50%, -100%) scale(1.18)`;
-      } else {
-        node.style.borderColor = r.slot.colorHex;
-        node.style.transform = `translate3d(${sx.toFixed(1)}px, ${(sy + staggerY).toFixed(1)}px, 0) translate(-50%, -100%)`;
+      const isWin = hideNonWinners && r.slot.isWinner;
+      const targetY = isWin ? sy - 14 : sy + staggerY;
+      if (!last.vis) {
+        node.style.opacity = '1';
+        last.vis = true;
+      }
+      if (isWin !== last.win) {
+        node.style.borderColor = isWin ? '#f7d560' : r.slot.colorHex;
+        last.win = isWin;
+      }
+      if (Math.abs(sx - last.x) >= 0.35 || Math.abs(targetY - last.y) >= 0.35) {
+        last.x = sx;
+        last.y = targetY;
+        node.style.transform = isWin
+          ? `translate3d(${sx.toFixed(1)}px, ${targetY.toFixed(1)}px, 0) translate(-50%, -100%) scale(1.18)`
+          : `translate3d(${sx.toFixed(1)}px, ${targetY.toFixed(1)}px, 0) translate(-50%, -100%)`;
       }
     }
   }

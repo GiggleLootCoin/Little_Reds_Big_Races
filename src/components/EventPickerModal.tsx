@@ -72,7 +72,7 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
             {search && <button type="button" onClick={() => setSearch('')} className="px-2 text-xs font-semibold text-[#ffe08a]">Clear</button>}
           </label>
         </header>
-        <nav className="scroll-clean flex shrink-0 items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#0a0e16]/90 px-3 py-3 safe-x sm:px-7" aria-label="Filter events by category">
+        <nav className="scroll-clean-x flex shrink-0 items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#0a0e16]/90 px-3 py-3 safe-x sm:px-7" aria-label="Filter events by category">
           {CATEGORIES.map((cat) => <button key={cat} type="button" onClick={() => setCategory(cat)} aria-pressed={category === cat} className={`min-h-[40px] shrink-0 rounded-xl px-3.5 text-xs font-bold active:scale-95 transition-all whitespace-nowrap sm:px-4 sm:text-sm ${category === cat ? 'btn-gold' : 'border border-white/14 bg-white/6 text-slate-100 hover:border-[#ffe08a]/45 hover:bg-white/12'}`}>{cat}</button>)}
         </nav>
         <div className="scroll-clean flex min-h-0 flex-1 flex-col items-stretch gap-4 overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y p-3 safe-x sm:grid sm:auto-rows-max sm:grid-cols-2 sm:content-start sm:gap-4 sm:p-6 lg:grid-cols-3">

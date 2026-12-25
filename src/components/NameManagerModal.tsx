@@ -203,7 +203,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
         </header>
 
         {/* Compact Navigation Tabs */}
-        <nav className="scroll-clean shrink-0 flex items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#121620] px-4 py-2.5 safe-x sm:px-7">
+        <nav className="scroll-clean-x shrink-0 flex items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#121620] px-4 py-2.5 safe-x sm:px-7">
           {(
             [
               { id: 'list', label: `Names (${names.length})` },

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { LightingMode, RaceEventDef, RaceThemeId } from '../types/race';
+import type { LightingMode, QualityTier, RaceEventDef, RaceThemeId } from '../types/race';
 import {
   createBannerTextTexture,
   createBarkTexture,
@@ -27,6 +27,16 @@ import {
   createTrackTexture,
 } from './textures';
 import { assetManager, getWorldAssetProfile, type ModelId } from './assetManager';
+import {
+  getCloudPuffTexture,
+  getCrossedTuftGeo,
+  getFoliageCrownClusterGeo,
+  getGrassTuftTexture,
+  getLeafSprayTexture,
+  getPineBoughTexture,
+  getPineFrondWhorlGeo,
+  getSculptedBoulderGeo,
+} from './foliage';
 
 export interface WorldHandles {
   group: THREE.Group;
@@ -40,7 +50,7 @@ export interface WorldHandles {
   trackTexture: THREE.CanvasTexture;
   skyTexture: THREE.CanvasTexture;
   isNight: boolean;
-  update: (elapsed: number, dt: number) => void;
+  update: (elapsed: number, dt: number, focusX?: number) => void;
   hydrateAssets: (isStale: () => boolean) => Promise<void>;
   dispose: () => void;
 }
@@ -233,6 +243,14 @@ interface WorldAnimators {
     flapSpeed: number;
     bobAmp: number;
   }>;
+  clouds: Array<{
+    mesh: THREE.Mesh;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    speed: number;
+    span: number;
+  }>;
 }
 
 const _specDummy = new THREE.Object3D();
@@ -277,6 +295,7 @@ function makeAnimators(disposables: Array<{ dispose: () => void }>, theme: RaceT
     blinkChannels,
     spectators: null,
     birds: [],
+    clouds: [],
   };
 }
 
@@ -424,7 +443,7 @@ function createFlaredTrunkGeo(topR: number, baseR: number, height: number, segs 
   return geo;
 }
 
-/** Multi-tiered evergreen tree with sculpted bark, buttress roots & organic feathered boughs */
+/** Multi-tiered evergreen tree with sculpted bark, buttress roots & feathered alpha-cutout pine bough whorls */
 function addDecoratedTree(
   parent: THREE.Group,
   x: number,
@@ -444,51 +463,57 @@ function addDecoratedTree(
 
   const barkTex = createBarkTexture(2);
   const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94 });
-  const tintBase = new THREE.Color(foliageHex).offsetHSL(0, 0.06, 0.14);
-  const leafDark = new THREE.MeshStandardMaterial({ color: tintBase, vertexColors: true, roughness: 0.84 });
-  const leafMid = new THREE.MeshStandardMaterial({
-    color: tintBase.clone().offsetHSL(0.012, 0.03, 0.06),
-    vertexColors: true,
+  const pineTex = getPineBoughTexture(foliageHex, true, 4);
+  const frondMat = new THREE.MeshStandardMaterial({
+    map: pineTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
     roughness: 0.8,
+    metalness: 0.02,
   });
+  const innerCol = new THREE.Color(foliageHex).multiplyScalar(0.72);
+  const coreMat = new THREE.MeshStandardMaterial({ color: innerCol, roughness: 0.92 });
   const starMat = new THREE.MeshStandardMaterial({
-    color: '#ffe17a',
-    emissive: new THREE.Color('#e8ab24'),
-    emissiveIntensity: 1.0,
-    roughness: 0.18,
-    metalness: 0.88,
+    color: '#ffe994',
+    emissive: new THREE.Color('#ffbe2e'),
+    emissiveIntensity: 2.15,
+    roughness: 0.14,
+    metalness: 0.85,
+    toneMapped: false,
   });
   const baubleColors = ['#e02d3a', '#f7d054', '#3896d4', '#e868a6'];
 
-  const trunkGeo = createFlaredTrunkGeo(0.22, 0.44, 2.35, 22);
-  const bough1 = createOrganicBoughGeo(2.65, 2.45, 38, true);
-  const bough2 = createOrganicBoughGeo(2.24, 2.25, 36, true);
-  const bough3 = createOrganicBoughGeo(1.82, 2.02, 34, true);
-  const bough4 = createOrganicBoughGeo(1.38, 1.78, 32, true);
-  const bough5 = createOrganicBoughGeo(0.96, 1.52, 28, true);
-  const bough6 = createOrganicBoughGeo(0.58, 1.24, 24, true);
+  const trunkGeo = createFlaredTrunkGeo(0.2, 0.42, 6.2, 18);
+  const coreGeo = new THREE.ConeGeometry(0.92, 5.2, 12);
   const starGeo = new THREE.OctahedronGeometry(0.42, 1);
-  const bGeo = new THREE.SphereGeometry(0.2, 18, 14);
-  disposables.push(barkTex, trunkMat, leafDark, leafMid, starMat, trunkGeo, bough1, bough2, bough3, bough4, bough5, bough6, starGeo, bGeo);
+  const bGeo = new THREE.SphereGeometry(0.2, 16, 12);
+  disposables.push(trunkMat, frondMat, coreMat, starMat, trunkGeo, coreGeo, starGeo, bGeo);
 
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.castShadow = true;
   trunk.receiveShadow = true;
+  g.add(trunk);
 
-  const tiers = [
-    { geo: bough1, y: 2.15, rot: 0.2, mat: leafDark },
-    { geo: bough2, y: 3.15, rot: 0.95, mat: leafMid },
-    { geo: bough3, y: 4.1, rot: 1.75, mat: leafDark },
-    { geo: bough4, y: 4.98, rot: 2.55, mat: leafMid },
-    { geo: bough5, y: 5.76, rot: 3.35, mat: leafDark },
-    { geo: bough6, y: 6.45, rot: 4.1, mat: leafMid },
+  // Subtle dark shadowed inner evergreen core so whorls look lush and deep from every angle
+  const core = new THREE.Mesh(coreGeo, coreMat);
+  core.position.y = 4.2;
+  g.add(core);
+
+  const whorlSpecs = [
+    { r: 2.65, droop: 0.65, fronds: 8, y: 2.2, rot: 0.15 },
+    { r: 2.32, droop: 0.58, fronds: 8, y: 2.95, rot: 0.65 },
+    { r: 1.98, droop: 0.52, fronds: 7, y: 3.7, rot: 1.25 },
+    { r: 1.65, droop: 0.46, fronds: 7, y: 4.42, rot: 1.85 },
+    { r: 1.32, droop: 0.38, fronds: 6, y: 5.08, rot: 2.45 },
+    { r: 0.96, droop: 0.3, fronds: 6, y: 5.7, rot: 3.05 },
+    { r: 0.64, droop: 0.22, fronds: 5, y: 6.25, rot: 3.65 },
   ];
 
-  g.add(trunk);
-  for (const t of tiers) {
-    const m = new THREE.Mesh(t.geo, t.mat);
-    m.position.y = t.y;
-    m.rotation.y = t.rot;
+  for (const w of whorlSpecs) {
+    const wGeo = getPineFrondWhorlGeo(w.r, w.droop, w.fronds);
+    const m = new THREE.Mesh(wGeo, frondMat);
+    m.position.y = w.y;
+    m.rotation.y = w.rot;
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);
@@ -496,7 +521,7 @@ function addDecoratedTree(
 
   if (ornamented) {
     const star = new THREE.Mesh(starGeo, starMat);
-    star.position.y = 7.36;
+    star.position.y = 7.12;
     anim.spinners.push({ obj: star, axis: 'y', speed: 1.35 });
     g.add(star);
 
@@ -508,10 +533,10 @@ function addDecoratedTree(
       const bMat = new THREE.MeshStandardMaterial({
         color: col,
         emissive: new THREE.Color(col),
-        emissiveIntensity: 0.38,
-        roughness: 0.12,
-        metalness: 0.86,
-        envMapIntensity: 1.35,
+        emissiveIntensity: 0.72,
+        roughness: 0.1,
+        metalness: 0.88,
+        envMapIntensity: 1.55,
       });
       disposables.push(bMat);
       const b = new THREE.Mesh(bGeo, bMat);
@@ -532,7 +557,7 @@ function addDecoratedTree(
   parent.add(g);
 }
 
-/** Instanced lush multi-tier evergreen forest with frosted boughs conforming to curved track corridors */
+/** Instanced lush feathered pine bough forest conforming to curved track corridors */
 function addPineForest(
   parent: THREE.Group,
   theme: RaceThemeId,
@@ -543,26 +568,40 @@ function addPineForest(
 ): void {
   const isSnowy = ['snowman', 'santa', 'sleigh', 'reindeer', 'elf', 'caroler', 'train', 'market', 'penguin', 'polarbear', 'tree', 'gifts', 'turkey', 'nutcracker'].includes(theme);
   const barkTex = createBarkTexture(2);
-  const trunkGeo = createFlaredTrunkGeo(0.22, 0.42, 2.35, 18);
+  const trunkGeo = createFlaredTrunkGeo(0.18, 0.4, 5.8, 12);
   const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94 });
-  const tier1Geo = createOrganicBoughGeo(2.58, 2.48, 32, isSnowy);
-  const tier2Geo = createOrganicBoughGeo(2.12, 2.24, 30, isSnowy);
-  const tier3Geo = createOrganicBoughGeo(1.64, 1.98, 28, isSnowy);
-  const tier4Geo = createOrganicBoughGeo(1.16, 1.72, 26, isSnowy);
-  const tier5Geo = createOrganicBoughGeo(0.68, 1.38, 22, isSnowy);
-  const foliageMat = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.82 });
-  disposables.push(barkTex, trunkGeo, trunkMat, tier1Geo, tier2Geo, tier3Geo, tier4Geo, tier5Geo, foliageMat);
+  const pineTex = getPineBoughTexture(foliageHex, isSnowy, 4);
+  const frondMat = new THREE.MeshStandardMaterial({
+    map: pineTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.82,
+    metalness: 0.02,
+  });
+
+  const innerCol = new THREE.Color(foliageHex).multiplyScalar(0.58);
+  const coreGeo = new THREE.ConeGeometry(1.18, 5.4, 9);
+  const coreMat = new THREE.MeshStandardMaterial({ color: innerCol, roughness: 0.94 });
+
+  const tier1Geo = getPineFrondWhorlGeo(2.82, 0.66, 8);
+  const tier2Geo = getPineFrondWhorlGeo(2.38, 0.58, 7);
+  const tier3Geo = getPineFrondWhorlGeo(1.94, 0.5, 7);
+  const tier4Geo = getPineFrondWhorlGeo(1.5, 0.42, 6);
+  const tier5Geo = getPineFrondWhorlGeo(1.06, 0.32, 6);
+  const tier6Geo = getPineFrondWhorlGeo(0.64, 0.2, 5);
+  disposables.push(trunkGeo, trunkMat, frondMat, coreGeo, coreMat);
 
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
-  const tier1s = new THREE.InstancedMesh(tier1Geo, foliageMat, count);
-  const tier2s = new THREE.InstancedMesh(tier2Geo, foliageMat, count);
-  const tier3s = new THREE.InstancedMesh(tier3Geo, foliageMat, count);
-  const tier4s = new THREE.InstancedMesh(tier4Geo, foliageMat, count);
-  const tier5s = new THREE.InstancedMesh(tier5Geo, foliageMat, count);
+  const cores = new THREE.InstancedMesh(coreGeo, coreMat, count);
+  const tier1s = new THREE.InstancedMesh(tier1Geo, frondMat, count);
+  const tier2s = new THREE.InstancedMesh(tier2Geo, frondMat, count);
+  const tier3s = new THREE.InstancedMesh(tier3Geo, frondMat, count);
+  const tier4s = new THREE.InstancedMesh(tier4Geo, frondMat, count);
+  const tier5s = new THREE.InstancedMesh(tier5Geo, frondMat, count);
+  const tier6s = new THREE.InstancedMesh(tier6Geo, frondMat, count);
 
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
-  const baseBright = new THREE.Color(foliageHex).offsetHSL(0, 0.04, 0.16);
   const prof: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
 
   for (let i = 0; i < count; i++) {
@@ -571,7 +610,7 @@ function addPineForest(
     getTrackProfile(theme, x, prof);
     const lateral = side * (halfWidth + 8.5 + rng(i * 5.7) * 38);
     const z = prof.z + lateral;
-    const scale = 0.78 + rng(i * 7.3) * 0.96;
+    const scale = 0.8 + rng(i * 7.3) * 0.98;
     const baseRot = rng(i * 11.1) * Math.PI * 2;
     const tiltX = (rng(i * 13.7) - 0.5) * 0.055;
     const tiltZ = (rng(i * 17.3) - 0.5) * 0.055;
@@ -583,9 +622,13 @@ function addPineForest(
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
 
-    const tierHeights = [2.25, 3.3, 4.3, 5.2, 5.95];
-    const tierMeshes = [tier1s, tier2s, tier3s, tier4s, tier5s];
-    tint.copy(baseBright).offsetHSL((rng(i * 2.9) - 0.5) * 0.04, (rng(i * 4.3) - 0.5) * 0.08, (rng(i * 6.7) - 0.5) * 0.1);
+    dummy.position.y = groundY + 3.85 * scale;
+    dummy.updateMatrix();
+    cores.setMatrixAt(i, dummy.matrix);
+
+    const tierHeights = [1.95, 2.85, 3.75, 4.62, 5.42, 6.08];
+    const tierMeshes = [tier1s, tier2s, tier3s, tier4s, tier5s, tier6s];
+    tint.setRGB(1, 1, 1).offsetHSL((rng(i * 2.9) - 0.5) * 0.025, 0, (rng(i * 6.7) - 0.5) * 0.12);
 
     for (let t = 0; t < tierMeshes.length; t++) {
       dummy.position.y = groundY + tierHeights[t] * scale;
@@ -596,9 +639,139 @@ function addPineForest(
     }
   }
 
-  for (const im of [trunks, tier1s, tier2s, tier3s, tier4s, tier5s]) {
+  for (const im of [trunks, cores, tier1s, tier2s, tier3s, tier4s, tier5s, tier6s]) {
     im.computeBoundingSphere();
     parent.add(im);
+  }
+}
+
+/** Instanced trackside boulders, lush grass tufts, wildflowers & low leafy shrubs for rich ground-level depth */
+function addTracksideFloraAndRocks(
+  parent: THREE.Group,
+  theme: RaceThemeId,
+  halfWidth: number,
+  maxAnisotropy: number,
+  disposables: Array<{ dispose: () => void }>,
+  resolvedTier: Exclude<QualityTier, 'auto'>
+): void {
+  // Skip indoor grand hall / pure ice rink tracks where grass tufts would look unnatural
+  if (theme === 'nutcracker') return;
+
+  const isDesert = theme === 'donkey';
+  const isSnowy = ['snowman', 'santa', 'sleigh', 'reindeer', 'elf', 'caroler', 'train', 'market', 'penguin', 'polarbear', 'tree', 'gifts', 'turkey'].includes(theme);
+  const isCandy = theme === 'gingerbread' || theme === 'candy' || theme === 'cake';
+  const isUnicorn = theme === 'unicorn';
+
+  const density = resolvedTier === 'high' ? 1.0 : resolvedTier === 'balanced' ? 0.65 : 0.35;
+  const rockCount = Math.round(36 * density);
+  const tuftCount = Math.round((isCandy ? 0 : isSnowy ? 48 : 96) * density);
+  const prof: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
+  const dummy = new THREE.Object3D();
+  const tint = new THREE.Color();
+
+  // Grounded multi-octave sculpted boulders flanking track verges & hillsides
+  const rockGeo = getSculptedBoulderGeo(0);
+  const rockColor = isDesert ? '#b57b52' : isSnowy ? '#7e8fa0' : isCandy ? '#d4b8a6' : '#6c7270';
+  const rockMat = new THREE.MeshStandardMaterial({ color: rockColor, roughness: 0.92, metalness: 0.04 });
+  disposables.push(rockMat);
+  const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
+  for (let i = 0; i < rockCount; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = -18 + rng(i * 4.3 + 9.1) * (TRACK_LENGTH + 48);
+    getTrackProfile(theme, x, prof);
+    const lat = side * (halfWidth + 2.6 + rng(i * 7.1 + 2.3) * 20);
+    const scX = 0.55 + rng(i * 5.3) * 1.35;
+    const scY = 0.35 + rng(i * 6.7) * 0.72;
+    const scZ = 0.55 + rng(i * 8.9) * 1.15;
+    const groundY = prof.y + Math.max(0, (Math.abs(lat) - (halfWidth + 8)) * 0.09) - 0.14;
+    dummy.position.set(x, groundY, prof.z + lat);
+    dummy.rotation.set(0, rng(i * 11.7) * Math.PI * 2, 0);
+    dummy.scale.set(scX, scY, scZ);
+    dummy.updateMatrix();
+    rocks.setMatrixAt(i, dummy.matrix);
+    tint.setRGB(1, 1, 1).offsetHSL(0, 0, (rng(i * 3.3) - 0.5) * 0.16);
+    rocks.setColorAt(i, tint);
+  }
+  rocks.computeBoundingSphere();
+  parent.add(rocks);
+
+  // Alpha-cutout lush grass / desert sage / frosted winter reed & wildflower tufts
+  if (tuftCount > 0) {
+    const tuftGeo = getCrossedTuftGeo(1.05, isSnowy ? 0.62 : 0.78);
+    const baseHex = isDesert ? '#6d7f4b' : isSnowy ? '#5c7c6d' : isUnicorn ? '#32a866' : '#2d7a36';
+    const tipHex = isDesert ? '#a9b574' : isSnowy ? '#cfe4ea' : isUnicorn ? '#84f0a8' : '#85d65c';
+    const flowerHex = isUnicorn ? '#ff72c6' : isDesert ? '#f2c14e' : !isSnowy ? '#fff08a' : null;
+    const grassTex = getGrassTuftTexture(baseHex, tipHex, flowerHex, maxAnisotropy);
+    const grassMat = new THREE.MeshStandardMaterial({
+      map: grassTex,
+      alphaTest: 0.36,
+      side: THREE.DoubleSide,
+      roughness: 0.84,
+      metalness: 0.0,
+    });
+    disposables.push(grassMat);
+
+    const tufts = new THREE.InstancedMesh(tuftGeo, grassMat, tuftCount);
+    for (let i = 0; i < tuftCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = -14 + rng(i * 2.7 + 15.3) * (TRACK_LENGTH + 42);
+      getTrackProfile(theme, x, prof);
+      const lat = side * (halfWidth + 1.55 + rng(i * 6.3 + 4.1) * 14);
+      const sc = 0.75 + rng(i * 9.7) * 0.95;
+      const groundY = prof.y + Math.max(0, (Math.abs(lat) - (halfWidth + 8)) * 0.09) - 0.04;
+      dummy.position.set(x, groundY, prof.z + lat);
+      dummy.rotation.set(0, rng(i * 12.1) * Math.PI * 2, 0);
+      dummy.scale.set(sc * 1.15, sc, sc * 1.15);
+      dummy.updateMatrix();
+      tufts.setMatrixAt(i, dummy.matrix);
+      tint.setRGB(1, 1, 1).offsetHSL((rng(i * 5.1) - 0.5) * 0.04, 0, (rng(i * 8.3) - 0.5) * 0.14);
+      tufts.setColorAt(i, tint);
+    }
+    tufts.computeBoundingSphere();
+    parent.add(tufts);
+  }
+}
+
+/** Soft drifting volumetric cumulus cloud deck floating high across the horizon sky */
+function addVolumetricClouds(
+  parent: THREE.Group,
+  isNight: boolean,
+  disposables: Array<{ dispose: () => void }>,
+  anim: WorldAnimators,
+  resolvedTier: Exclude<QualityTier, 'auto'>
+): void {
+  const count = resolvedTier === 'high' ? 16 : resolvedTier === 'balanced' ? 10 : 6;
+  const cloudTex = getCloudPuffTexture(isNight);
+  const cloudGeo = new THREE.PlaneGeometry(58, 28);
+  const cloudMat = new THREE.MeshBasicMaterial({
+    map: cloudTex,
+    transparent: true,
+    opacity: isNight ? 0.55 : 0.86,
+    depthWrite: false,
+    fog: false,
+    side: THREE.DoubleSide,
+  });
+  disposables.push(cloudGeo, cloudMat);
+
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(cloudGeo, cloudMat);
+    const baseX = -110 + (i / count) * 320 + (rng(i * 7.7) - 0.5) * 28;
+    const baseY = 58 + rng(i * 3.9) * 46;
+    const side = i % 2 === 0 ? -1 : 1;
+    const baseZ = side * (96 + rng(i * 5.3) * 95);
+    const sc = 0.72 + rng(i * 11.1) * 1.15;
+    m.position.set(baseX, baseY, baseZ);
+    m.scale.set(sc * (1.1 + rng(i * 2.1) * 0.5), sc, 1);
+    m.lookAt(TRACK_LENGTH * 0.5, baseY * 0.65, 0);
+    parent.add(m);
+    anim.clouds.push({
+      mesh: m,
+      baseX,
+      baseY,
+      baseZ,
+      speed: 0.75 + rng(i * 13.3) * 1.15,
+      span: 340,
+    });
   }
 }
 
@@ -997,14 +1170,17 @@ function addTracksideSpectators(
   halfWidth: number,
   theme: RaceThemeId,
   disposables: Array<{ dispose: () => void }>,
-  anim: WorldAnimators
+  anim: WorldAnimators,
+  qualityTier: Exclude<QualityTier, 'auto'> = 'high'
 ): void {
-  // Scale the instanced crowd to the actual viewport: preserve a visible audience on phones
-  // without forcing hundreds of detailed instanced people through a small mobile GPU.
-  const compactViewport = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
-  const count = compactViewport
-    ? (theme === 'car' ? 84 : 64)
-    : (theme === 'car' ? 216 : 144);
+  // Scale the instanced crowd by resolved quality tier so phones keep a lively visible audience
+  // without stalling a budget mobile GPU (e.g. Samsung Galaxy A12 PowerVR GE8320).
+  const count =
+    qualityTier === 'performance'
+      ? (theme === 'car' ? 56 : 42)
+      : qualityTier === 'balanced'
+      ? (theme === 'car' ? 108 : 84)
+      : (theme === 'car' ? 216 : 144);
   const faceTextures = [0, 1, 2, 3].map((v) => createSpectatorFaceTexture(v));
 
   // Tailored layered winter parka / stadium jacket (shoulder slope, cinched waist, flared skirt hem, collar)
@@ -1240,32 +1416,34 @@ function addTracksideSpectators(
     map: crowdCloth.map,
     normalMap: crowdCloth.normalMap,
     roughnessMap: crowdCloth.roughnessMap,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    roughness: 0.88,
-    metalness: 0.01,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    roughness: 0.78,
+    metalness: 0.03,
+    envMapIntensity: 1.15,
   });
-  const coatTrimMat = new THREE.MeshStandardMaterial({ color: '#f3ede2', roughness: 0.94 });
+  const coatTrimMat = new THREE.MeshStandardMaterial({ color: '#f8f3ea', roughness: 0.88, envMapIntensity: 1.05 });
   const headMats = faceTextures.map(
-    (tex) => new THREE.MeshStandardMaterial({ map: tex, color: '#ffffff', roughness: 0.5 })
+    (tex) => new THREE.MeshStandardMaterial({ map: tex, color: '#ffffff', roughness: 0.42, envMapIntensity: 1.15 })
   );
-  const earMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.54 });
-  const noseMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.46 });
-  const glassesMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.25, metalness: 0.65 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82, side: THREE.DoubleSide });
-  const hatMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86 });
-  const pomMat = new THREE.MeshStandardMaterial({ color: '#faf6ef', roughness: 0.94 });
+  const earMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.46, envMapIntensity: 1.1 });
+  const noseMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.38, envMapIntensity: 1.15 });
+  const glassesMat = new THREE.MeshStandardMaterial({ color: '#e6eef8', roughness: 0.14, metalness: 0.86, envMapIntensity: 1.65 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72, side: THREE.DoubleSide, envMapIntensity: 1.1 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82, envMapIntensity: 1.05 });
+  const pomMat = new THREE.MeshStandardMaterial({ color: '#fcf8f2', roughness: 0.9, envMapIntensity: 1.0 });
   const scarfMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     map: crowdKnit.map,
     normalMap: crowdKnit.normalMap,
     roughnessMap: crowdKnit.roughnessMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughness: 0.9,
+    normalScale: new THREE.Vector2(0.62, 0.62),
+    roughness: 0.84,
+    envMapIntensity: 1.12,
   });
-  const legMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
-  const poleMat = new THREE.MeshStandardMaterial({ color: '#6b472d', roughness: 0.68 });
-  const flagMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, side: THREE.DoubleSide });
+  const legMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.76, envMapIntensity: 1.08 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.34, metalness: 0.14, envMapIntensity: 1.38 });
+  const poleMat = new THREE.MeshStandardMaterial({ color: '#6b472d', roughness: 0.58, envMapIntensity: 1.15 });
+  const flagMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.48, side: THREE.DoubleSide, envMapIntensity: 1.12 });
 
   disposables.push(
     ...faceTextures,
@@ -1861,6 +2039,206 @@ function addTracksideFences(
   posts.computeBoundingSphere();
   finials.computeBoundingSphere();
   parent.add(posts, finials);
+
+  // Add warm glowing post lanterns & snow caps on winter/village/bakery tracks matching event card artwork!
+  const isSnowyFence = ['snowman', 'santa', 'sleigh', 'reindeer', 'elf', 'caroler', 'train', 'market', 'penguin', 'polarbear', 'tree', 'gifts', 'turkey', 'gingerbread', 'candy', 'cake'].includes(theme);
+  if (isSnowyFence) {
+    const lanternGlassMat = new THREE.MeshStandardMaterial({
+      color: '#fff4cc',
+      emissive: new THREE.Color('#ffaf32'),
+      emissiveIntensity: 2.35,
+      roughness: 0.16,
+      toneMapped: false,
+    });
+    const capMat = new THREE.MeshStandardMaterial({
+      color: theme === 'gingerbread' || theme === 'candy' || theme === 'cake' ? '#fff7f0' : '#f2f8ff',
+      roughness: 0.78,
+      metalness: 0.04,
+      envMapIntensity: 1.15,
+    });
+    const lanternGeo = new THREE.CylinderGeometry(0.11, 0.095, 0.24, 8);
+    const lanternCapGeo = new THREE.ConeGeometry(0.155, 0.12, 8);
+    const snowCapGeo = new THREE.SphereGeometry(0.19, 10, 8);
+    snowCapGeo.scale(1.12, 0.52, 1.12);
+    disposables.push(lanternGlassMat, capMat, lanternGeo, lanternCapGeo, snowCapGeo);
+
+    const lanternCount = postPositions.filter((_, i) => i % 2 === 0).length * 2;
+    const lanternMeshes = new THREE.InstancedMesh(lanternGeo, lanternGlassMat, lanternCount);
+    const lanternCaps = new THREE.InstancedMesh(lanternCapGeo, postMat, lanternCount);
+    const snowCaps = new THREE.InstancedMesh(snowCapGeo, capMat, postPositions.length * 2 - lanternCount);
+
+    let lIdx = 0;
+    let sIdx = 0;
+    for (const side of [-1, 1]) {
+      for (let pi = 0; pi < postPositions.length; pi++) {
+        const x = postPositions[pi];
+        getTrackProfile(theme, x, prof);
+        const lat = side * (halfWidth + 0.68);
+        const py = prof.y + lat * Math.sin(prof.bank);
+        const pz = prof.z + lat * Math.cos(prof.bank);
+        _specDummy.rotation.set(0, 0, 0);
+        _specDummy.scale.setScalar(1);
+        if (pi % 2 === 0) {
+          _specDummy.position.set(x, py + 1.18, pz);
+          _specDummy.updateMatrix();
+          lanternMeshes.setMatrixAt(lIdx, _specDummy.matrix);
+          _specDummy.position.set(x, py + 1.35, pz);
+          _specDummy.updateMatrix();
+          lanternCaps.setMatrixAt(lIdx, _specDummy.matrix);
+          lIdx++;
+        } else {
+          _specDummy.position.set(x, py + 1.09, pz);
+          _specDummy.updateMatrix();
+          snowCaps.setMatrixAt(sIdx, _specDummy.matrix);
+          sIdx++;
+        }
+      }
+    }
+    lanternMeshes.computeBoundingSphere();
+    lanternCaps.computeBoundingSphere();
+    snowCaps.computeBoundingSphere();
+    parent.add(lanternMeshes, lanternCaps, snowCaps);
+  }
+}
+
+/** Dramatic themed trackside corridor framing: glacier ice canyons, red-rock cliffs & sandstone arch, and candy gumdrop banks */
+function addTracksideCorridorDetails(
+  parent: THREE.Group,
+  theme: RaceThemeId,
+  halfWidth: number,
+  isNight: boolean,
+  disposables: Array<{ dispose: () => void }>,
+  resolvedTier: Exclude<QualityTier, 'auto'>
+): void {
+  if (theme === 'nutcracker') return;
+  const prof: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
+
+  if (theme === 'penguin' || theme === 'polarbear' || theme === 'reindeer') {
+    // Translucent glowing blue glacier canyon walls matching penguin HD artwork
+    const iceMat = new THREE.MeshPhysicalMaterial({
+      color: theme === 'reindeer' ? '#a6e6ff' : '#80dcff',
+      emissive: new THREE.Color(isNight ? '#0a3a66' : '#125a94'),
+      emissiveIntensity: isNight ? 0.42 : 0.28,
+      roughness: 0.14,
+      metalness: 0.08,
+      transmission: 0.0,
+      transparent: true,
+      opacity: 0.9,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.55,
+    });
+    const frostMat = new THREE.MeshStandardMaterial({ color: '#eff8ff', roughness: 0.72, envMapIntensity: 1.15 });
+    const wallCount = resolvedTier === 'performance' ? 24 : 42;
+    const iceGeo = createFacetedIcebergGeo(3.6, 10.5);
+    const iceWalls = new THREE.InstancedMesh(iceGeo, iceMat, wallCount);
+    const capGeo = new THREE.DodecahedronGeometry(2.6, 1);
+    const iceCaps = new THREE.InstancedMesh(capGeo, frostMat, wallCount);
+    disposables.push(iceMat, frostMat, iceGeo, capGeo);
+
+    for (let i = 0; i < wallCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = -14 + (i / wallCount) * (TRACK_LENGTH + 38) + (rng(i * 4.7) - 0.5) * 4;
+      getTrackProfile(theme, x, prof);
+      const lat = side * (halfWidth + 5.8 + rng(i * 7.1) * 5.2);
+      const hScale = 0.68 + rng(i * 5.3) * 0.88;
+      const wScale = 0.85 + rng(i * 9.7) * 0.65;
+      _specDummy.position.set(x, prof.y + hScale * 2.1 - 1.2, prof.z + lat);
+      _specDummy.rotation.set((rng(i * 2.3) - 0.5) * 0.18, rng(i * 3.9) * Math.PI * 2, side * (0.08 + rng(i * 1.7) * 0.14));
+      _specDummy.scale.set(wScale, hScale, wScale * 0.92);
+      _specDummy.updateMatrix();
+      iceWalls.setMatrixAt(i, _specDummy.matrix);
+
+      _specDummy.position.set(x, prof.y + hScale * 6.4 - 1.2, prof.z + lat);
+      _specDummy.scale.set(wScale * 0.92, 0.34, wScale * 0.82);
+      _specDummy.updateMatrix();
+      iceCaps.setMatrixAt(i, _specDummy.matrix);
+    }
+    iceWalls.computeBoundingSphere();
+    iceCaps.computeBoundingSphere();
+    parent.add(iceWalls, iceCaps);
+  } else if (theme === 'donkey') {
+    // Warm sunlit red-rock canyon cliffs & iconic canyon sandstone arch matching donkey HD artwork
+    const rockMat = new THREE.MeshStandardMaterial({ color: '#c45e32', roughness: 0.88, envMapIntensity: 1.02 });
+    const rockDarkMat = new THREE.MeshStandardMaterial({ color: '#9c4320', roughness: 0.92, envMapIntensity: 0.95 });
+    const cliffGeo = new THREE.DodecahedronGeometry(3.8, 1);
+    const cliffCount = resolvedTier === 'performance' ? 24 : 38;
+    const cliffs = new THREE.InstancedMesh(cliffGeo, rockMat, cliffCount);
+    disposables.push(rockMat, rockDarkMat, cliffGeo);
+
+    for (let i = 0; i < cliffCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = -18 + (i / cliffCount) * (TRACK_LENGTH + 48);
+      getTrackProfile(theme, x, prof);
+      const lat = side * (halfWidth + 7.2 + rng(i * 6.1) * 6.5);
+      const sx = 1.05 + rng(i * 4.3) * 0.95;
+      const sy = 0.85 + rng(i * 8.1) * 1.45;
+      const sz = 0.8 + rng(i * 2.9) * 0.7;
+      _specDummy.position.set(x, prof.y + sy * 2.4 - 1.4, prof.z + lat);
+      _specDummy.rotation.set(0, rng(i * 5.7) * Math.PI * 2, side * -0.08);
+      _specDummy.scale.set(sx, sy, sz);
+      _specDummy.updateMatrix();
+      cliffs.setMatrixAt(i, _specDummy.matrix);
+    }
+    cliffs.computeBoundingSphere();
+    parent.add(cliffs);
+
+    // Dramatic red-rock natural arch framing mid-course sunset view
+    const archProf = getTrackProfile(theme, TRACK_LENGTH * 0.52);
+    const archGeo = new THREE.TorusGeometry(halfWidth + 6.4, 2.25, 14, 30, Math.PI);
+    disposables.push(archGeo);
+    const archMesh = new THREE.Mesh(archGeo, rockDarkMat);
+    archMesh.position.set(TRACK_LENGTH * 0.52, archProf.y - 0.5, archProf.z);
+    archMesh.rotation.y = Math.PI / 2 + archProf.yaw;
+    archMesh.scale.set(1.0, 0.82, 1.35);
+    archMesh.castShadow = true;
+    archMesh.receiveShadow = true;
+    parent.add(archMesh);
+  } else if (theme === 'gingerbread' || theme === 'candy' || theme === 'cake') {
+    // Glossy sugar-dusted gumdrop banks & striped peppermint discs flanking the bakery track
+    const gumColors = ['#ff365c', '#22d97b', '#ffd026', '#ff7b24', '#9e54ff'];
+    const gumGeo = new THREE.SphereGeometry(0.68, 16, 12);
+    gumGeo.scale(1.0, 1.25, 1.0);
+    const icingMat = new THREE.MeshPhysicalMaterial({ color: '#fff9f2', roughness: 0.42, clearcoat: 0.55, envMapIntensity: 1.15 });
+    const frostGeo = new THREE.TorusGeometry(0.56, 0.14, 8, 14);
+    frostGeo.rotateX(Math.PI / 2);
+    disposables.push(gumGeo, icingMat, frostGeo);
+
+    const perColor = resolvedTier === 'performance' ? 4 : 7;
+    gumColors.forEach((hex, ci) => {
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: hex,
+        emissive: new THREE.Color(hex),
+        emissiveIntensity: 0.18,
+        roughness: 0.22,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.12,
+        envMapIntensity: 1.35,
+      });
+      disposables.push(mat);
+      const im = new THREE.InstancedMesh(gumGeo, mat, perColor);
+      const ring = new THREE.InstancedMesh(frostGeo, icingMat, perColor);
+      for (let i = 0; i < perColor; i++) {
+        const idx = ci * perColor + i;
+        const side = idx % 2 === 0 ? -1 : 1;
+        const x = -8 + (idx / (perColor * gumColors.length)) * (TRACK_LENGTH + 20);
+        getTrackProfile(theme, x, prof);
+        const lat = side * (halfWidth + 2.3 + rng(idx * 3.7) * 2.4);
+        const sc = 0.72 + rng(idx * 5.9) * 0.75;
+        _specDummy.position.set(x, prof.y + 0.5 * sc, prof.z + lat);
+        _specDummy.rotation.set(0, 0, 0);
+        _specDummy.scale.setScalar(sc);
+        _specDummy.updateMatrix();
+        im.setMatrixAt(i, _specDummy.matrix);
+        _specDummy.position.y = prof.y + 0.08 * sc;
+        _specDummy.updateMatrix();
+        ring.setMatrixAt(i, _specDummy.matrix);
+      }
+      im.computeBoundingSphere();
+      ring.computeBoundingSphere();
+      parent.add(im, ring);
+    });
+  }
 }
 
 function addFestoonStringLights(
@@ -2080,9 +2458,10 @@ function addVillageCottage(
   // Warm illuminated 3D multi-pane windows with hinged shutters & window boxes
   const winGlowMat = new THREE.MeshStandardMaterial({
     color: '#fff6d0',
-    emissive: new THREE.Color('#ffae38'),
-    emissiveIntensity: 1.55,
-    roughness: 0.18,
+    emissive: new THREE.Color('#ffaa28'),
+    emissiveIntensity: 2.25,
+    roughness: 0.14,
+    toneMapped: false,
   });
   const winPaneGeo = makeRoundedBoxGeo(0.92, 1.05, 0.12, 0.05, 4);
   const winFrameGeo = makeRoundedBoxGeo(1.12, 1.22, 0.14, 0.05, 4);
@@ -2153,15 +2532,49 @@ function addVillageCottage(
   cottage.add(plinth, body, roof, ridgeBeam, chim, chimCap, pot, doorFrame, door, knob, wreath, bow, step);
 
   if (snowy) {
-    const eaveSnowMat = new THREE.MeshStandardMaterial({ color: '#eef6fc', roughness: 0.88 });
-    const eaveGeo = new THREE.CylinderGeometry(0.2, 0.24, width + 1.05, 16);
+    const eaveSnowMat = new THREE.MeshStandardMaterial({ color: '#f4f9ff', roughness: 0.82, envMapIntensity: 1.15 });
+    const eaveGeo = new THREE.CylinderGeometry(0.28, 0.34, width + 1.15, 16);
     eaveGeo.rotateZ(Math.PI / 2);
-    disposables.push(eaveSnowMat, eaveGeo);
+    const ridgeSnowGeo = new THREE.CylinderGeometry(0.24, 0.28, width + 1.1, 14);
+    ridgeSnowGeo.rotateZ(Math.PI / 2);
+    disposables.push(eaveSnowMat, eaveGeo, ridgeSnowGeo);
     for (const s of [-1, 1]) {
       const eave = new THREE.Mesh(eaveGeo, eaveSnowMat);
-      eave.position.set(0, 0.48 + height - 0.1, s * 2.95);
+      eave.position.set(0, 0.48 + height - 0.08, s * 2.98);
       cottage.add(eave);
     }
+    const ridgeSnow = new THREE.Mesh(ridgeSnowGeo, eaveSnowMat);
+    ridgeSnow.position.set(0, 0.48 + height + roofPeak - 0.02, 0);
+    cottage.add(ridgeSnow);
+  }
+
+  // Carved timber balcony railing under the front dormer + draped warm fairy lights across eaves
+  const railBar = new THREE.Mesh(makeRoundedBoxGeo(2.05, 0.1, 0.12, 0.03, 2), beamMat);
+  railBar.position.set(-width * 0.18, 0.48 + height + 0.62, 2.38);
+  const balusterGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.62, 8);
+  disposables.push(railBar.geometry, balusterGeo);
+  cottage.add(railBar);
+  for (let bi = -2; bi <= 2; bi++) {
+    const bal = new THREE.Mesh(balusterGeo, beamMat);
+    bal.position.set(-width * 0.18 + bi * 0.42, 0.48 + height + 0.31, 2.38);
+    cottage.add(bal);
+  }
+  const fairyBulbGeo = new THREE.SphereGeometry(0.09, 8, 6);
+  const fairyBulbMat = new THREE.MeshStandardMaterial({
+    color: '#fff3c4',
+    emissive: new THREE.Color('#ffbd3a'),
+    emissiveIntensity: 2.3,
+    toneMapped: false,
+  });
+  disposables.push(fairyBulbGeo, fairyBulbMat);
+  const bulbCount = 9;
+  for (let bi = 0; bi < bulbCount; bi++) {
+    const t = bi / (bulbCount - 1);
+    const bx = (t - 0.5) * (width + 0.4);
+    const sag = Math.sin(t * Math.PI) * 0.24;
+    const bulb = new THREE.Mesh(fairyBulbGeo, fairyBulbMat);
+    bulb.position.set(bx, 0.48 + height - 0.36 - sag, 3.04);
+    cottage.add(bulb);
   }
 
   addChimneySmoke(cottage, width * 0.28, 0.48 + height + 3.65, -0.92, disposables, anim);
@@ -2508,7 +2921,7 @@ function addGrandstand(
   parent.add(g);
 }
 
-/** Multi-branched autumn maple or blossom deciduous tree with curved TubeGeometry limbs & lush organic canopy clusters */
+/** Multi-branched deciduous or blossom tree with curved TubeGeometry limbs & airy alpha-cutout leaf spray crowns */
 function addOrganicDeciduousTree(
   parent: THREE.Group,
   x: number,
@@ -2523,19 +2936,24 @@ function addOrganicDeciduousTree(
   g.position.set(x, y, z);
   g.scale.setScalar(scale);
 
-  const trunkGeo = createFlaredTrunkGeo(0.22, 0.46, 3.15, 18);
-  const clusterGeo = new THREE.SphereGeometry(1.48, 24, 18);
-  const cPos = clusterGeo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < cPos.count; i++) {
-    const px = cPos.getX(i);
-    const py = cPos.getY(i);
-    const pz = cPos.getZ(i);
-    const ang = Math.atan2(pz, px);
-    const wave = 1 + 0.14 * Math.sin(ang * 5 + py * 1.9) + 0.08 * Math.cos(px * 3.1 - pz * 2.4);
-    cPos.setXYZ(i, px * wave, py * wave * 0.88, pz * wave);
-  }
-  clusterGeo.computeVertexNormals();
-  disposables.push(trunkGeo, clusterGeo);
+  const trunkGeo = createFlaredTrunkGeo(0.22, 0.46, 3.15, 16);
+  const clusterGeo = getFoliageCrownClusterGeo();
+
+  // Derive a rich botanical leaf-spray alpha-cutout material matching canopyMat's color tint
+  const baseCol = canopyMat.color.clone();
+  const hexBase = `#${baseCol.getHexString()}`;
+  const hexTip = `#${baseCol.clone().offsetHSL(0.025, 0.04, 0.18).getHexString()}`;
+  const hexShadow = `#${baseCol.clone().multiplyScalar(0.55).getHexString()}`;
+  const isBlossom = baseCol.r > 0.7 && baseCol.b > 0.45 && baseCol.g < 0.75;
+  const leafTex = getLeafSprayTexture(hexBase, hexTip, hexShadow, 4, isBlossom);
+  const leafMat = new THREE.MeshStandardMaterial({
+    map: leafTex,
+    alphaTest: 0.4,
+    side: THREE.DoubleSide,
+    roughness: 0.78,
+    metalness: 0.0,
+  });
+  disposables.push(trunkGeo, leafMat);
 
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.castShadow = true;
@@ -2543,24 +2961,24 @@ function addOrganicDeciduousTree(
   g.add(trunk);
 
   const branches = [
-    { tip: new THREE.Vector3(1.15, 4.1, 0.55), mid: new THREE.Vector3(0.45, 3.2, 0.2), cr: [1.14, 0.86, 1.02] },
-    { tip: new THREE.Vector3(-1.12, 3.95, -0.58), mid: new THREE.Vector3(-0.42, 3.15, -0.22), cr: [1.05, 0.84, 0.98] },
-    { tip: new THREE.Vector3(-0.35, 4.35, 1.1), mid: new THREE.Vector3(-0.15, 3.4, 0.42), cr: [0.98, 0.82, 0.96] },
-    { tip: new THREE.Vector3(0.18, 5.25, -0.14), mid: new THREE.Vector3(0.06, 4.1, -0.08), cr: [1.28, 0.96, 1.22] },
-    { tip: new THREE.Vector3(0.75, 4.55, -0.95), mid: new THREE.Vector3(0.32, 3.55, -0.38), cr: [0.96, 0.8, 0.92] },
+    { tip: new THREE.Vector3(1.18, 4.15, 0.56), mid: new THREE.Vector3(0.45, 3.2, 0.2), cr: [1.18, 1.05, 1.1] },
+    { tip: new THREE.Vector3(-1.14, 3.98, -0.58), mid: new THREE.Vector3(-0.42, 3.15, -0.22), cr: [1.12, 1.0, 1.06] },
+    { tip: new THREE.Vector3(-0.36, 4.38, 1.12), mid: new THREE.Vector3(-0.15, 3.4, 0.42), cr: [1.05, 0.96, 1.02] },
+    { tip: new THREE.Vector3(0.18, 5.28, -0.14), mid: new THREE.Vector3(0.06, 4.1, -0.08), cr: [1.32, 1.15, 1.28] },
+    { tip: new THREE.Vector3(0.76, 4.58, -0.96), mid: new THREE.Vector3(0.32, 3.55, -0.38), cr: [1.02, 0.95, 0.98] },
   ];
 
   branches.forEach((b, i) => {
     const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 2.35, 0), b.mid, b.tip]);
-    const bGeo = new THREE.TubeGeometry(curve, 12, 0.12, 8, false);
+    const bGeo = new THREE.TubeGeometry(curve, 10, 0.12, 7, false);
     disposables.push(bGeo);
     const br = new THREE.Mesh(bGeo, trunkMat);
     g.add(br);
 
-    const cl = new THREE.Mesh(clusterGeo, canopyMat);
-    cl.position.copy(b.tip).add(new THREE.Vector3(0, 0.22, 0));
+    const cl = new THREE.Mesh(clusterGeo, leafMat);
+    cl.position.copy(b.tip).add(new THREE.Vector3(0, 0.24, 0));
     cl.scale.set(b.cr[0], b.cr[1], b.cr[2]);
-    cl.rotation.y = i * 1.2 + x;
+    cl.rotation.y = i * 1.25 + x;
     cl.castShadow = true;
     cl.receiveShadow = true;
     g.add(cl);
@@ -2872,20 +3290,23 @@ function addSpectatorSnowman(
   const g = new THREE.Group();
   g.position.set(x, baseY, z);
   g.rotation.y = rotY;
-  const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84 });
-  const coalMat = new THREE.MeshStandardMaterial({ color: '#1b1f26', roughness: 0.36 });
-  const scarfMat = new THREE.MeshStandardMaterial({ color: scarfColor, roughness: 0.78 });
-  const hatMat = new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.52 });
-  const carrotMat = new THREE.MeshStandardMaterial({ color: '#ee6b17', roughness: 0.48 });
-  const twigMat = new THREE.MeshStandardMaterial({ color: '#5c3c24', roughness: 0.92 });
-  const cheekMat = new THREE.MeshStandardMaterial({ color: '#ee828f', roughness: 0.75 });
+  const snowMat = new THREE.MeshPhysicalMaterial({ color: '#f7fbff', roughness: 0.72, clearcoat: 0.24, clearcoatRoughness: 0.48, envMapIntensity: 1.18 });
+  const coalMat = new THREE.MeshPhysicalMaterial({ color: '#141820', roughness: 0.18, clearcoat: 0.88, clearcoatRoughness: 0.08, envMapIntensity: 1.5 });
+  const glintMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const mouthInMat = new THREE.MeshStandardMaterial({ color: '#2b1015', roughness: 0.55 });
+  const tongueMat = new THREE.MeshStandardMaterial({ color: '#f06282', roughness: 0.38 });
+  const scarfMat = new THREE.MeshStandardMaterial({ color: scarfColor, roughness: 0.78, envMapIntensity: 1.08 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.46, envMapIntensity: 1.16 });
+  const carrotMat = new THREE.MeshStandardMaterial({ color: '#f27018', roughness: 0.42, envMapIntensity: 1.15 });
+  const twigMat = new THREE.MeshStandardMaterial({ color: '#5c3c24', roughness: 0.9 });
+  const cheekMat = new THREE.MeshStandardMaterial({ color: '#f27e90', roughness: 0.65 });
 
-  const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.68, 20, 16), snowMat);
+  const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.68, 22, 18), snowMat);
   b1.position.y = 0.62;
   b1.castShadow = true;
-  const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.49, 20, 16), snowMat);
+  const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.49, 22, 18), snowMat);
   b2.position.y = 1.48;
-  const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 16), snowMat);
+  const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.35, 22, 18), snowMat);
   b3.position.y = 2.15;
   const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.095, 10, 20), scarfMat);
   scarf.rotation.x = Math.PI / 2;
@@ -2894,30 +3315,34 @@ function addSpectatorSnowman(
   scarfTail.position.set(0.28, 1.62, 0.24);
   scarfTail.rotation.set(0.28, 0, -0.25);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.38, 12), carrotMat);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.064, 0.38, 12), carrotMat);
   nose.rotation.z = -Math.PI / 2;
   nose.position.set(0.42, 2.14, 0);
 
-  // Expressive coal eyes, pebble smile, rosy cheeks & coat buttons
-  const dotGeo = new THREE.SphereGeometry(0.042, 10, 8);
-  const eyeL = new THREE.Mesh(dotGeo, coalMat);
-  eyeL.position.set(0.31, 2.24, 0.12);
-  const eyeR = new THREE.Mesh(dotGeo, coalMat);
-  eyeR.position.set(0.31, 2.24, -0.12);
-  const cheekL = new THREE.Mesh(dotGeo, cheekMat);
-  cheekL.scale.set(0.55, 0.9, 1.25);
-  cheekL.position.set(0.32, 2.12, 0.2);
-  const cheekR = new THREE.Mesh(dotGeo, cheekMat);
-  cheekR.scale.set(0.55, 0.9, 1.25);
-  cheekR.position.set(0.32, 2.12, -0.2);
-  g.add(eyeL, eyeR, cheekL, cheekR);
-
-  for (let i = -2; i <= 2; i++) {
-    const sm = new THREE.Mesh(dotGeo, coalMat);
-    sm.scale.setScalar(0.52);
-    sm.position.set(0.325, 2.02 + Math.abs(i) * 0.022, i * 0.055);
-    g.add(sm);
+  // Expressive glossy corneal eyes with crisp white catchlights, joyful open smile & rosy cheeks
+  const eyeGeo = new THREE.SphereGeometry(0.052, 12, 10);
+  const glintGeo = new THREE.SphereGeometry(0.019, 8, 6);
+  const dotGeo = new THREE.SphereGeometry(0.045, 10, 8);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, coalMat);
+    eye.position.set(0.305, 2.25, s * 0.125);
+    const glint = new THREE.Mesh(glintGeo, glintMat);
+    glint.position.set(0.348, 2.272, s * 0.112);
+    const cheek = new THREE.Mesh(dotGeo, cheekMat);
+    cheek.scale.set(0.55, 0.85, 1.3);
+    cheek.position.set(0.315, 2.11, s * 0.205);
+    g.add(eye, glint, cheek);
   }
+  const smileGeo = new THREE.CircleGeometry(0.11, 16, Math.PI, Math.PI);
+  const smile = new THREE.Mesh(smileGeo, mouthInMat);
+  smile.rotation.y = Math.PI / 2;
+  smile.position.set(0.335, 2.04, 0);
+  const tongueGeo = new THREE.SphereGeometry(0.045, 10, 8);
+  const tongue = new THREE.Mesh(tongueGeo, tongueMat);
+  tongue.scale.set(0.38, 0.65, 1.1);
+  tongue.position.set(0.342, 1.985, 0);
+  g.add(smile, tongue);
+
   for (let i = 0; i < 3; i++) {
     const btn = new THREE.Mesh(dotGeo, coalMat);
     btn.scale.setScalar(1.15);
@@ -2947,9 +3372,9 @@ function addSpectatorSnowman(
   brim.position.y = 2.39;
 
   disposables.push(
-    snowMat, coalMat, scarfMat, hatMat, carrotMat, twigMat, cheekMat,
+    snowMat, coalMat, glintMat, mouthInMat, tongueMat, scarfMat, hatMat, carrotMat, twigMat, cheekMat,
     b1.geometry, b2.geometry, b3.geometry, scarf.geometry, scarfTail.geometry,
-    nose.geometry, dotGeo, armGeo, mittGeo, hat.geometry, hatBand.geometry, brim.geometry
+    nose.geometry, eyeGeo, glintGeo, dotGeo, smileGeo, tongueGeo, armGeo, mittGeo, hat.geometry, hatBand.geometry, brim.geometry
   );
   g.add(b1, b2, b3, scarf, scarfTail, nose, armL, mittL, armR, mittR, hat, hatBand, brim);
   parent.add(g);
@@ -3237,10 +3662,10 @@ function addWorldScenery(
 
       const stemGeo = new THREE.CylinderGeometry(0.035, 0.045, 1.5, 6);
       const headGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.36, 7);
-      const rockGeo = new THREE.IcosahedronGeometry(0.84, 2);
+      const rockGeo = getSculptedBoulderGeo(1);
       const padGeo = new THREE.CylinderGeometry(0.72, 0.72, 0.06, 14);
       const bloomGeo = new THREE.ConeGeometry(0.28, 0.3, 8);
-      disposables.push(stemGeo, headGeo, rockGeo, padGeo, bloomGeo);
+      disposables.push(stemGeo, headGeo, padGeo, bloomGeo);
 
       for (let x = -8; x <= TRACK_LENGTH + 14; x += 3.5) {
         sampleAt(x);
@@ -3411,12 +3836,17 @@ function addWorldScenery(
       hayGeo.rotateZ(Math.PI / 2);
       const cactusBodyGeo = new THREE.CapsuleGeometry(0.28, 3.0, 6, 10);
       const cactusArmGeo = new THREE.CapsuleGeometry(0.18, 1.1, 6, 8);
-      const shrubGeo = new THREE.IcosahedronGeometry(0.75, 2);
+      const sageTex = getGrassTuftTexture('#5f7344', '#a4b276', '#f2cf66', maxAnisotropy);
+      sageMat.map = sageTex;
+      sageMat.alphaTest = 0.38;
+      sageMat.side = THREE.DoubleSide;
+      sageMat.color.set('#ffffff');
+      const shrubGeo = getCrossedTuftGeo(1.45, 1.1);
       const potGeo = new THREE.CylinderGeometry(0.62, 0.44, 1.0, 18);
       const postGeo = new THREE.CylinderGeometry(0.1, 0.12, 3.2, 10);
       const lampGeo = new THREE.SphereGeometry(0.24, 12, 10);
       const mesaGeo = new THREE.CylinderGeometry(11, 18, 22, 28);
-      disposables.push(hayGeo, cactusBodyGeo, cactusArmGeo, shrubGeo, potGeo, postGeo, lampGeo, mesaGeo);
+      disposables.push(hayGeo, cactusBodyGeo, cactusArmGeo, potGeo, postGeo, lampGeo, mesaGeo);
 
       for (let x = -6; x <= TRACK_LENGTH + 12; x += 6.0) {
         sampleAt(x);
@@ -3444,8 +3874,9 @@ function addWorldScenery(
             parent.add(body, armL, armR);
           } else {
             const bush = new THREE.Mesh(shrubGeo, sageMat);
-            bush.scale.set(1.2, 0.65, 1.1);
-            bush.position.set(x, tp.y + 0.35, z);
+            bush.scale.set(1.15, 0.92, 1.15);
+            bush.position.set(x, tp.y - 0.04, z);
+            bush.rotation.y = seed * 6.28;
             parent.add(bush);
           }
           if (Math.round(x) % 12 === 0) {
@@ -3966,13 +4397,21 @@ function addWorldScenery(
       const marbleMat = new THREE.MeshStandardMaterial({ color: '#faf6f2', roughness: 0.22, metalness: 0.14 });
       const barkTex = createBarkTexture(maxAnisotropy, '#6d4c3b', '#9b745d');
       const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.88 });
-      const cloudMat = new THREE.MeshStandardMaterial({ color: '#fff9fc', roughness: 0.9 });
+      const cloudTex = getCloudPuffTexture(false);
+      const cloudMat = new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide });
+      const cloudCardGeo = new THREE.PlaneGeometry(11.5, 5.8);
       const crownColors = ['#2dd4bf', '#60a5fa', '#f472b6', '#fbbf24', '#c084fc'];
       const flowerColors = ['#ff1777', '#ffd600', '#00e5ff', '#ff6a00', '#b347ff'];
-      const flowerGeo = new THREE.SphereGeometry(0.28, 8, 6);
-      disposables.push(marbleMat, barkTex, trunkMat, cloudMat, flowerGeo);
+      const flowerGeo = getCrossedTuftGeo(0.95, 0.72);
+      const flowerMats = flowerColors.map((hex) => {
+        const tex = getGrassTuftTexture('#2c9952', '#7be882', hex, maxAnisotropy);
+        const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.7 });
+        disposables.push(m);
+        return m;
+      });
+      disposables.push(marbleMat, trunkMat, cloudMat, cloudCardGeo);
 
-      // Soft luminescent spectral rainbow anchored in fluffy clouds
+      // Soft luminescent spectral rainbow anchored in fluffy cloud puffs
       const rainbowCols = ['#ff3b6b', '#ff9e3b', '#ffea54', '#2de392', '#38bdf8', '#b066ff'];
       rainbowCols.forEach((hex, idx) => {
         const rGeo = new THREE.TorusGeometry(35 - idx * 1.08, 0.58, 12, 64, Math.PI);
@@ -3992,22 +4431,21 @@ function addWorldScenery(
       });
       for (const endX of [TRACK_LENGTH * 0.58 - 32, TRACK_LENGTH * 0.58 + 32]) {
         for (let cl = 0; cl < 3; cl++) {
-          const cf = new THREE.Mesh(new THREE.SphereGeometry(2.6 + cl * 0.4, 14, 12), cloudMat);
-          cf.scale.set(1.6, 0.75, 1.2);
-          cf.position.set(endX + (cl - 1) * 2.4, 1.2, -halfWidth - 30 + (cl % 2) * 1.2);
-          disposables.push(cf.geometry);
+          const cf = new THREE.Mesh(cloudCardGeo, cloudMat);
+          cf.scale.set(1.25 + cl * 0.2, 1.05 + cl * 0.14, 1);
+          cf.position.set(endX + (cl - 1) * 3.0, 2.2 + (cl % 2) * 0.9, -halfWidth - 29 + (cl % 2) * 1.5);
+          cf.rotation.y = (cl - 1) * 0.2;
           parent.add(cf);
         }
       }
 
-      for (let x = -6; x <= TRACK_LENGTH + 14; x += 2.8) {
+      for (let x = -6; x <= TRACK_LENGTH + 14; x += 3.2) {
         sampleAt(x);
         for (const side of [-1, 1]) {
           const z = tp.z + side * (halfWidth + 2.0 + rng(x * 2.1 + side) * 3.8);
-          const fMat = new THREE.MeshStandardMaterial({ color: flowerColors[Math.abs(Math.round(x * 3 + side)) % flowerColors.length], roughness: 0.45 });
-          disposables.push(fMat);
-          const fl = new THREE.Mesh(flowerGeo, fMat);
-          fl.position.set(x, tp.y + 0.25, z);
+          const fl = new THREE.Mesh(flowerGeo, flowerMats[Math.abs(Math.round(x * 3 + side)) % flowerMats.length]);
+          fl.position.set(x, tp.y - 0.03, z);
+          fl.rotation.y = rng(x + side) * Math.PI * 2;
           parent.add(fl);
         }
       }
@@ -4030,11 +4468,12 @@ function addWorldScenery(
         cap.position.set(x, tp.y + 5.75, tp.z + side * (halfWidth + 2.4));
         anim.spinners.push({ obj: cap, axis: 'y', speed: 1.5 });
         anim.bobbers.push({ obj: cap, baseY: tp.y + 5.75, amp: 0.25, speed: 2.2, phase: i });
-        const cloud = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 10), cloudMat);
-        cloud.scale.set(1.8, 0.65, 1.2);
-        cloud.position.set(x + 3.8, tp.y + 0.7, tp.z + side * (halfWidth + 5.8));
-        anim.bobbers.push({ obj: cloud, baseY: tp.y + 0.7, amp: 0.12, speed: 1.1, phase: i * 0.7 });
-        disposables.push(col.geometry, cap.geometry, capMat, cloud.geometry);
+        const cloud = new THREE.Mesh(cloudCardGeo, cloudMat);
+        cloud.scale.set(0.65, 0.65, 1);
+        cloud.position.set(x + 3.8, tp.y + 1.45, tp.z + side * (halfWidth + 5.8));
+        cloud.rotation.y = side > 0 ? Math.PI : 0;
+        anim.bobbers.push({ obj: cloud, baseY: tp.y + 1.45, amp: 0.14, speed: 1.1, phase: i * 0.7 });
+        disposables.push(col.geometry, cap.geometry, capMat);
         parent.add(col, cap, cloud);
       }
 
@@ -4791,14 +5230,17 @@ function addWorldScenery(
       break;
     }
 
+    case 'train':
     default: {
       // 'train' Railway Express
       const stationTex = createCottageWallTexture('#7a3228', maxAnisotropy, true);
       const signalMat = new THREE.MeshStandardMaterial({ color: '#242933', roughness: 0.38, metalness: 0.72 });
       const greenGlow = new THREE.MeshStandardMaterial({ color: '#4aff96', emissive: new THREE.Color('#19c462'), emissiveIntensity: 1.7 });
+      const amberGlow = new THREE.MeshStandardMaterial({ color: '#ffd166', emissive: new THREE.Color('#e69a1a'), emissiveIntensity: 1.45 });
       const woodMat = new THREE.MeshStandardMaterial({ color: '#5c3c22', roughness: 0.9 });
-      disposables.push(stationTex, signalMat, greenGlow, woodMat);
+      disposables.push(stationTex, signalMat, greenGlow, amberGlow, woodMat);
       anim.flickerMats.push({ mat: greenGlow, base: 1.7, amp: 0.35, phase: 0.3, speed: 2.2 });
+      anim.flickerMats.push({ mat: amberGlow, base: 1.4, amp: 0.3, phase: 1.6, speed: 1.6 });
 
       const st22 = sampleAt(22);
       addVillageCottage(parent, 22, st22.y, st22.z - halfWidth - 10.5, st22.yaw, 1.25, stationTex, '#2b3545', disposables, anim, 8.8, 4.2);
@@ -4815,15 +5257,20 @@ function addWorldScenery(
       disposables.push(wt.geometry, wtRoof.geometry, wtLegs.geometry);
       parent.add(wt, wtRoof, wtLegs);
 
+      // Dual-aspect railway signal masts + crossbars along the line
       for (let x = 12; x < TRACK_LENGTH; x += 22) {
         sampleAt(x);
         for (const side of [-1, 1]) {
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.6, 8), signalMat);
-          pole.position.set(x, tp.y + 2.3, tp.z + side * (halfWidth + 1.8));
-          const light = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), greenGlow);
-          light.position.set(x, tp.y + 4.3, tp.z + side * (halfWidth + 1.8));
-          disposables.push(pole.geometry, light.geometry);
-          parent.add(pole, light);
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.8, 8), signalMat);
+          pole.position.set(x, tp.y + 2.4, tp.z + side * (halfWidth + 1.8));
+          const housing = new THREE.Mesh(makeRoundedBoxGeo(0.42, 0.96, 0.36, 0.06, 2), signalMat);
+          housing.position.set(x, tp.y + 4.25, tp.z + side * (halfWidth + 1.8));
+          const topLight = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), greenGlow);
+          topLight.position.set(x - 0.18, tp.y + 4.46, tp.z + side * (halfWidth + 1.8));
+          const lowLight = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), amberGlow);
+          lowLight.position.set(x - 0.18, tp.y + 4.02, tp.z + side * (halfWidth + 1.8));
+          disposables.push(pole.geometry, housing.geometry, topLight.geometry, lowLight.geometry);
+          parent.add(pole, housing, topLight, lowLight);
         }
       }
       // Curved stone alpine viaduct arch bridge sweeping across the winter valley backdrop
@@ -4889,39 +5336,44 @@ export function buildRaceWorld(
   laneCount: number,
   maxAnisotropy: number,
   isSoftwareGl: boolean,
-  lightingMode: LightingMode = 'auto'
+  lightingMode: LightingMode = 'auto',
+  qualityTier: Exclude<QualityTier, 'auto'> = 'high'
 ): WorldHandles {
   const disposables: Array<{ dispose: () => void }> = [];
   const anim = makeAnimators(disposables, event.id);
   const group = new THREE.Group();
   scene.add(group);
 
+  const resolvedTier: Exclude<QualityTier, 'auto'> = isSoftwareGl ? 'performance' : qualityTier;
+  const enableShadows = !isSoftwareGl && resolvedTier !== 'performance';
+  const shadowSize = resolvedTier === 'high' ? 2048 : 1024;
+
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
   const defaultNight = ['reindeer', 'penguin', 'polarbear', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market', 'turkey', 'nutcracker'].includes(event.id);
   const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : defaultNight;
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
-  // Zero fog / atmospheric haze — razor-sharp full-depth visibility to the horizon
-  scene.fog = null;
+  // Subtle horizon-matched atmospheric depth fog separates distant mountain ranges while keeping track & racers razor sharp
+  scene.fog = new THREE.FogExp2(skyHorizonHex, isNight ? 0.0021 : 0.0019);
   scene.background = new THREE.Color(skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(skyTopHex, skyHorizonHex, isNight);
-  const skyGeo = new THREE.SphereGeometry(360, 44, 24);
+  const skyGeo = new THREE.SphereGeometry(360, resolvedTier === 'performance' ? 28 : 44, resolvedTier === 'performance' ? 16 : 24);
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
-  disposables.push(skyTex, skyGeo, skyMat);
+  disposables.push(skyGeo, skyMat);
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
   skyDome.position.set(TRACK_LENGTH * 0.5, 0, 0);
   group.add(skyDome);
 
-  // Calibrated 4-point Studio Day/Night lighting rig with crisp contrast and zero ambient haze
-  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.62 : 0.85);
+  // Calibrated Warm-Key vs Cool-Shadow 4-point storybook lighting rig matching event artwork contrast
+  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.68 : 0.92);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(isNight ? '#f4f8ff' : '#fff6e3', isNight ? 2.42 : 2.88);
+  const keyLight = new THREE.DirectionalLight(isNight ? '#cfe4ff' : '#ffe4b0', isNight ? 2.62 : 3.22);
   keyLight.position.set(22, 34, 24);
-  keyLight.castShadow = !isSoftwareGl;
-  keyLight.shadow.mapSize.width = isSoftwareGl ? 512 : 2048;
-  keyLight.shadow.mapSize.height = isSoftwareGl ? 512 : 2048;
+  keyLight.castShadow = enableShadows;
+  keyLight.shadow.mapSize.width = shadowSize;
+  keyLight.shadow.mapSize.height = shadowSize;
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 115;
   keyLight.shadow.camera.left = -22;
@@ -4930,33 +5382,41 @@ export function buildRaceWorld(
   keyLight.shadow.camera.bottom = -20;
   keyLight.shadow.bias = -0.00024;
   keyLight.shadow.normalBias = 0.018;
-  keyLight.shadow.radius = 2.6;
+  keyLight.shadow.radius = resolvedTier === 'high' ? 2.8 : 1.6;
   group.add(keyLight);
   group.add(keyLight.target);
 
-  // Crisp camera-side bounce fill light so plush fabrics & faces stay clear without washing out contrast
-  const fillLight = new THREE.DirectionalLight(isNight ? '#8fc0ff' : '#e8f5ff', isNight ? 0.56 : 0.62);
+  // Warm village bounce fill on cozy night tracks, cool arctic sky bounce on glacier/day tracks
+  const isGlacier = event.id === 'penguin' || event.id === 'polarbear' || event.id === 'reindeer';
+  const fillLight = new THREE.DirectionalLight(
+    isNight ? (isGlacier ? '#80b8ff' : '#ffa85c') : '#9bd0ff',
+    isNight ? 0.68 : 0.78
+  );
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
 
   const rimLight = new THREE.DirectionalLight(
-    event.id === 'reindeer' || event.id === 'penguin' || event.id === 'polarbear' ? '#40ffd6'
-    : event.id === 'unicorn' || event.id === 'candy' || event.id === 'cake' ? '#ff8ad6'
-    : event.id === 'car' || event.id === 'nutcracker' ? '#ffd659'
-    : '#ffe1b5',
-    isNight ? 1.62 : 1.34
+    isGlacier ? '#50ffe0'
+    : event.id === 'unicorn' || event.id === 'candy' || event.id === 'cake' ? '#ff94dc'
+    : event.id === 'car' || event.id === 'nutcracker' ? '#ffda62'
+    : '#ffd89a',
+    isNight ? 2.35 : 1.95
   );
   rimLight.position.set(-22, 18, -28);
   group.add(rimLight);
 
   const finishProf = getTrackProfile(event.id, TRACK_FINISH_X + 4);
-  const finishGlow = new THREE.PointLight('#ffd97a', isNight ? 3.8 : 1.9, 30, 1.4);
+  const finishGlow = new THREE.PointLight('#ffd97a', isNight ? 4.8 : 2.4, 34, 1.35);
   finishGlow.position.set(TRACK_FINISH_X + 4, finishProf.y + 8, finishProf.z);
   group.add(finishGlow);
 
-  // Sculpted organic undulating terrain + distant horizon mountain ring + curved 3D track curbs
+  // Sculpted organic undulating terrain + distant horizon mountain ring + volumetric drifting clouds + trackside flora & boulders
   addSculptedTerrain(group, event.id, trackHalfWidth, maxAnisotropy, disposables);
   addDistantHorizon(group, event.id, isNight, disposables);
+  if (event.id !== 'nutcracker') {
+    addVolumetricClouds(group, isNight, disposables, anim, resolvedTier);
+  }
+  addTracksideFloraAndRocks(group, event.id, trackHalfWidth, maxAnisotropy, disposables, resolvedTier);
   addTrackCurbs(group, event.id, trackHalfWidth, maxAnisotropy, disposables);
 
   // Sculpted curved & banked track ribbon preserving crisp lane, bump & true normal relief
@@ -5019,14 +5479,15 @@ export function buildRaceWorld(
 
   addVictoryPodium(group, event, disposables, anim);
   addTracksideFences(group, trackHalfWidth, event.id, maxAnisotropy, disposables);
+  addTracksideCorridorDetails(group, event.id, trackHalfWidth, isNight, disposables, resolvedTier);
   addFestoonStringLights(group, trackHalfWidth, event.id, disposables, anim);
-  addTracksideSpectators(group, trackHalfWidth, event.id, disposables, anim);
+  addTracksideSpectators(group, trackHalfWidth, event.id, disposables, anim, resolvedTier);
   addWorldScenery(group, trackHalfWidth, event, isNight, maxAnisotropy, disposables, anim);
   addSkyBirds(group, event.id, isNight, disposables, anim);
   flushBlinkBulbs(group, anim, disposables, 0.18);
 
-  // Light crisp ambient flakes/sparkles with zero hazy curtain obscuring depth
-  const particleCount = isSoftwareGl ? 60 : 120;
+  // Light crisp ambient flakes/sparkles scaled cleanly by quality tier
+  const particleCount = resolvedTier === 'performance' ? 42 : resolvedTier === 'balanced' ? 84 : 128;
   const pGeo = new THREE.BufferGeometry();
   const positions = new Float32Array(particleCount * 3);
   const velocities = new Float32Array(particleCount * 3);
@@ -5087,7 +5548,10 @@ export function buildRaceWorld(
   ambientParticles.frustumCulled = false;
   group.add(ambientParticles);
 
-  const update = (elapsed: number, dt: number): void => {
+  const specUpdateInterval = resolvedTier === 'performance' ? 0.055 : resolvedTier === 'balanced' ? 0.032 : 0;
+  let specUpdateAccum = specUpdateInterval; // update on first frame immediately
+
+  const update = (elapsed: number, dt: number, focusX?: number): void => {
     for (let i = 0; i < anim.spinners.length; i++) {
       const s = anim.spinners[i];
       s.obj.rotation[s.axis] += s.speed * dt;
@@ -5132,7 +5596,9 @@ export function buildRaceWorld(
         ch.mat.emissiveIntensity = ch.baseIntensity * 0.8 + (Math.sin(wave) * 0.5 + 0.5) * ch.ampIntensity;
       }
     }
-    if (anim.spectators) {
+    specUpdateAccum += dt;
+    if (anim.spectators && (specUpdateInterval === 0 || specUpdateAccum >= specUpdateInterval)) {
+      specUpdateAccum = 0;
       const {
         bodies,
         coatTrims,
@@ -5166,12 +5632,16 @@ export function buildRaceWorld(
       for (let i = 0; i < count; i++) {
         const sc = scales[i];
         const side = sides[i];
-        const wave = elapsed * 3.6 + phases[i];
-        const bounce = Math.abs(Math.sin(wave)) * 0.16;
-        const sway = Math.sin(wave * 0.65) * 0.065;
         const bx = basePos[i * 3];
-        const by = basePos[i * 3 + 1] + bounce;
+        const byBase = basePos[i * 3 + 1];
         const bz = basePos[i * 3 + 2];
+        // Passing-racer excitement wave: crowd surges higher & waves faster near the racing pack
+        const distToPack = focusX !== undefined ? Math.abs(bx - focusX) : 999;
+        const excitement = distToPack < 16 ? 1 + (1 - distToPack / 16) * 1.15 : 1.0;
+        const wave = elapsed * (3.4 + (excitement - 1) * 1.8) + phases[i];
+        const bounce = Math.abs(Math.sin(wave)) * (0.15 * excitement);
+        const sway = Math.sin(wave * 0.65) * (0.062 * excitement);
+        const by = byBase + bounce;
         const faceYaw = side > 0 ? Math.PI / 2 : -Math.PI / 2;
         const cosY = Math.cos(faceYaw);
         const sinY = Math.sin(faceYaw);
@@ -5197,7 +5667,7 @@ export function buildRaceWorld(
         _specDummy.updateMatrix();
         legs.setMatrixAt(i, _specDummy.matrix);
 
-        _specDummy.position.set(bx, basePos[i * 3 + 1] - 0.71 * sc, bz);
+        _specDummy.position.set(bx, byBase - 0.71 * sc, bz);
         _specDummy.rotation.set(0, faceYaw, 0);
         _specDummy.updateMatrix();
         boots.setMatrixAt(i, _specDummy.matrix);
@@ -5208,22 +5678,12 @@ export function buildRaceWorld(
         hair.setMatrixAt(i, _specDummy.matrix);
         ears.setMatrixAt(i, _specDummy.matrix);
         noses.setMatrixAt(i, _specDummy.matrix);
+        // Only update the spectator's active head expression mesh (inactive heads stay parked at scale 0.0001)
         const myExpr = exprIdx[i];
-        for (let e = 0; e < 4; e++) {
-          _specDummy.scale.setScalar(e === myExpr ? sc : 0.0001);
-          _specDummy.updateMatrix();
-          heads[e].setMatrixAt(i, _specDummy.matrix);
-        }
-        _specDummy.scale.setScalar(i % 4 === 2 ? sc : 0.0001);
-        _specDummy.updateMatrix();
-        glasses.setMatrixAt(i, _specDummy.matrix);
-        _specDummy.scale.setScalar(i % 5 === 1 ? sc : 0.0001);
-        _specDummy.updateMatrix();
-        beards.setMatrixAt(i, _specDummy.matrix);
-        _specDummy.scale.setScalar(i % 3 === 2 ? sc : 0.0001);
-        _specDummy.updateMatrix();
-        ponytails.setMatrixAt(i, _specDummy.matrix);
-        _specDummy.scale.setScalar(sc);
+        heads[myExpr].setMatrixAt(i, _specDummy.matrix);
+        if (i % 4 === 2) glasses.setMatrixAt(i, _specDummy.matrix);
+        if (i % 5 === 1) beards.setMatrixAt(i, _specDummy.matrix);
+        if (i % 3 === 2) ponytails.setMatrixAt(i, _specDummy.matrix);
 
         put(0, 0.79, 0);
         _specDummy.updateMatrix();
@@ -5244,8 +5704,9 @@ export function buildRaceWorld(
         scarfTails.setMatrixAt(i, _specDummy.matrix);
 
         // Enthusiastic cheering arm wave with sculpted 5-finger hands & flags locked exactly to sleeve wrists!
-        const armSwingL = Math.sin(wave * 1.15) * 0.38;
-        const armSwingR = Math.cos(wave * 1.05) * 0.42;
+        const armAmp = 0.36 * Math.min(1.55, excitement);
+        const armSwingL = Math.sin(wave * 1.15) * armAmp;
+        const armSwingR = Math.cos(wave * 1.05) * (armAmp * 1.1);
         const rxL = -2.35 + armSwingL;
         const rxR = 2.22 + armSwingR;
         const armLen = 0.4;
@@ -5274,13 +5735,13 @@ export function buildRaceWorld(
         _specDummy.updateMatrix();
         gloveRs.setMatrixAt(i, _specDummy.matrix);
 
-        const hasFlag = i % 4 === 0;
-        put(0.02, wRy, wRz);
-        _specDummy.rotation.set(0.18 + Math.sin(wave * 1.4) * 0.22, faceYaw, 0.12);
-        _specDummy.scale.setScalar(hasFlag ? sc : 0.0001);
-        _specDummy.updateMatrix();
-        flagPoles.setMatrixAt(i, _specDummy.matrix);
-        flags.setMatrixAt(i, _specDummy.matrix);
+        if (i % 4 === 0) {
+          put(0.02, wRy, wRz);
+          _specDummy.rotation.set(0.18 + Math.sin(wave * 1.4) * (0.22 * excitement), faceYaw, 0.12);
+          _specDummy.updateMatrix();
+          flagPoles.setMatrixAt(i, _specDummy.matrix);
+          flags.setMatrixAt(i, _specDummy.matrix);
+        }
       }
 
       for (const im of [
@@ -5327,6 +5788,13 @@ export function buildRaceWorld(
       b.wingL.rotation.x = flap;
       b.wingR.rotation.x = -flap;
     }
+
+    for (let i = 0; i < anim.clouds.length; i++) {
+      const c = anim.clouds[i];
+      const offset = ((elapsed * c.speed + i * 31) % c.span) - c.span * 0.5;
+      c.mesh.position.x = TRACK_LENGTH * 0.5 + offset;
+      c.mesh.position.y = c.baseY + Math.sin(elapsed * 0.14 + i) * 1.4;
+    }
   };
 
   const hydrateAssets = async (isStale: () => boolean): Promise<void> => {
@@ -5371,7 +5839,7 @@ export function buildRaceWorld(
     }
 
     // Subtle real PBR roughness/normal detail applied onto ground mesh when available
-    if (!isSoftwareGl && profile.groundPbr) {
+    if (resolvedTier !== 'performance' && profile.groundPbr) {
       assetManager.loadPbrBase(profile.groundPbr, maxAnisotropy).then((set) => {
         if (!set || isStale()) return;
         const cloned = assetManager.clonePbrWithRepeat(set, 18, 18);
@@ -5390,11 +5858,12 @@ export function buildRaceWorld(
       }).catch(() => {});
     }
 
-    if (placements.length === 0) return;
+    // Keep RAM & draw calls light on performance tier (e.g. Samsung Galaxy A12) while keeping sculpted procedural world props
+    if (resolvedTier === 'performance' || placements.length === 0) return;
     const sample: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
     const loaded = await Promise.all(
       placements.map(async (p) => {
-        const inst = await assetManager.instantiateModel(p.id, p.h, isSoftwareGl, true);
+        const inst = await assetManager.instantiateModel(p.id, p.h, isSoftwareGl || !enableShadows, enableShadows);
         if (!inst) return null;
         getTrackProfile(event.id, p.x, sample);
         inst.position.set(p.x, sample.y + (p.yOff ?? 0), sample.z + p.zOff);
@@ -5431,7 +5900,11 @@ export function buildRaceWorld(
     hydrateAssets,
     dispose: () => {
       scene.remove(group);
-      disposables.forEach((d) => d.dispose());
+      disposables.forEach((d) => {
+        const maybeShared = d as { userData?: { sharedAsset?: boolean }; dispose: () => void };
+        if (maybeShared?.userData?.sharedAsset) return;
+        maybeShared.dispose();
+      });
     },
   };
 }

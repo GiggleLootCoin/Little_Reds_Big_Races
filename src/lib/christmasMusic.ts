@@ -8,31 +8,12 @@
 import type { RaceThemeId } from '../types/race';
 import { HOLIDAY_CAROL_SCORES, midiToHz, type HolidayCarolScore } from './holidayCarols';
 
-type MusicMasterId =
-  | 'music_deck_halls'
-  | 'music_silent_night'
-  | 'music_sugar_plum'
-  | 'music_winter_magic'
-  | 'music_wish_box';
-
-// STRICT 1:1 mapping — every single studio MP3 master has its own unique title (NO duplicate songs!)
-const TRACK_MASTER_MAP: Record<string, MusicMasterId> = {
-  'deck-the-halls-master': 'music_deck_halls',
-  'silent-night-master': 'music_silent_night',
-  'sugar-plum-master': 'music_sugar_plum',
-  'winter-magic-master': 'music_winter_magic',
-  'wish-box-master': 'music_wish_box',
-};
-
-const ALL_MASTER_IDS: MusicMasterId[] = [
-  'music_deck_halls',
-  'music_silent_night',
-  'music_sugar_plum',
-  'music_winter_magic',
-  'music_wish_box',
-];
-
-const musicBaseUrl = () => (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
+/**
+ * Copyright-Safe Original Web Audio Orchestral Sequencer.
+ * All music is synthesized in real time via Web Audio API — zero external MP3s,
+ * zero commercial recordings, zero third-party Content ID masters.
+ * See /AUDIO_RIGHTS_REGISTER.md for full provenance documentation.
+ */
 
 export interface MusicTrackInfo {
   id: number;
@@ -43,7 +24,7 @@ export interface MusicTrackInfo {
   feel: string;
   description: string;
   durationLabel?: string;
-  sourceTag?: 'Studio Recording' | 'Full Carol Arrangement' | 'Original Orchestral';
+  sourceTag?: 'Original Synth' | 'PD Melody · Original Synth' | 'Full Carol Arrangement' | 'Original Orchestral';
   tempo: number;
   beatsPerBar: number;
   style:
@@ -136,7 +117,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     category: 'Holiday',
     isHoliday: true,
     feel: '3/4 sparkling celesta & holiday strings',
-    description: 'Sweet, glittering patisserie Christmas recording crafted for the Christmas Cupcake Cup.',
+    description: 'Sweet, glittering patisserie Christmas arrangement crafted for the Christmas Cupcake Cup.',
     tempo: 122,
     beatsPerBar: 3,
     style: 'bakery',
@@ -322,17 +303,17 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     beatsPerBar: 4,
     style: 'speedway',
   },
-  // ========== 5 AUTHENTIC STUDIO RECORDINGS (1:1 UNIQUE MASTERS) ==========
+  // ========== 5 ORIGINAL SYNTHESIZED HOLIDAY SUITES (ZERO EXTERNAL RECORDINGS) ==========
   {
     id: 21,
     slug: 'deck-the-halls-master',
-    title: 'Deck the Halls (Studio Master)',
+    title: 'Fireside Promenade (Original Synth)',
     category: 'Holiday',
     isHoliday: true,
-    durationLabel: '2:30 auto-cycle',
-    sourceTag: 'Studio Recording',
-    feel: '4/4 lively live orchestra recording',
-    description: 'Authentic full-orchestra studio recording of Deck the Halls — warm strings, bells & crisp percussion.',
+    durationLabel: 'Continuous loop',
+    sourceTag: 'Original Synth',
+    feel: '4/4 lively strings, harp & bells',
+    description: 'Original real-time Web Audio orchestral arrangement — warm strings, chimes & crisp sleigh percussion.',
     tempo: 124,
     beatsPerBar: 4,
     style: 'promenade',
@@ -340,13 +321,13 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
   {
     id: 22,
     slug: 'silent-night-master',
-    title: 'Silent Night (Studio Master)',
+    title: 'Winter Star Lullaby (Original Synth)',
     category: 'Cozy',
     isHoliday: true,
-    durationLabel: '2:30 auto-cycle',
-    sourceTag: 'Studio Recording',
-    feel: '3/4 peaceful candlelit studio recording',
-    description: 'Rich, soothing concert studio recording of Silent Night — warm strings & gentle chimes.',
+    durationLabel: 'Continuous loop',
+    sourceTag: 'Original Synth',
+    feel: '3/4 peaceful candlelit synth carol',
+    description: '100% original gentle procedural lullaby replacing any external Silent Night recording — safe for YouTube monetisation.',
     tempo: 88,
     beatsPerBar: 3,
     style: 'carol',
@@ -354,13 +335,13 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
   {
     id: 23,
     slug: 'sugar-plum-master',
-    title: 'Dance of the Sugar Plum (Studio)',
+    title: 'Toyland Celesta Suite (Original Synth)',
     category: 'Playful',
     isHoliday: true,
-    durationLabel: '2:00 auto-cycle',
-    sourceTag: 'Studio Recording',
-    feel: '4/4 sparkling celesta studio recording',
-    description: 'Playful real studio recording of the Nutcracker classic — twinkling celesta & strings.',
+    durationLabel: 'Continuous loop',
+    sourceTag: 'Original Synth',
+    feel: '4/4 sparkling celesta music box',
+    description: 'Original playful real-time celesta & pizzicato arrangement inspired by classic winter ballets.',
     tempo: 122,
     beatsPerBar: 4,
     style: 'musicbox',
@@ -368,13 +349,13 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
   {
     id: 24,
     slug: 'winter-magic-master',
-    title: 'Winter Magic Waltz (Studio)',
+    title: 'Winter Magic Waltz (Original Synth)',
     category: 'Holiday',
     isHoliday: true,
-    durationLabel: '2:15 auto-cycle',
-    sourceTag: 'Studio Recording',
-    feel: '3/4 cinematic holiday studio recording',
-    description: 'Sweeping orchestral studio recording brimming with cozy fireplace & snowfall magic.',
+    durationLabel: 'Continuous loop',
+    sourceTag: 'Original Synth',
+    feel: '3/4 cinematic holiday synth waltz',
+    description: 'Original sweeping real-time waltz brimming with cozy fireplace & snowfall atmosphere.',
     tempo: 112,
     beatsPerBar: 3,
     style: 'waltz',
@@ -382,13 +363,13 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
   {
     id: 25,
     slug: 'wish-box-master',
-    title: 'Holiday Music Box (Studio)',
+    title: 'Holiday Music Box (Original Synth)',
     category: 'Cozy',
     isHoliday: true,
-    durationLabel: '2:10 auto-cycle',
-    sourceTag: 'Studio Recording',
-    feel: '3/4 delicate chimes studio recording',
-    description: 'Authentic shimmering holiday music-box recording for calm waiting rooms & intros.',
+    durationLabel: 'Continuous loop',
+    sourceTag: 'Original Synth',
+    feel: '3/4 delicate chimes & harp',
+    description: 'Original shimmering real-time music-box lullaby for calm waiting rooms & intros.',
     tempo: 96,
     beatsPerBar: 3,
     style: 'lullaby',
@@ -799,13 +780,6 @@ class ChristmasMusicEngine {
   private activeBus: SessionBus | null = null;
   private softBrushBuffer: AudioBuffer | null = null;
 
-  private masterBufferCache = new Map<MusicMasterId, AudioBuffer>();
-  private masterInflight = new Map<MusicMasterId, Promise<AudioBuffer | null>>();
-  private activeBufferSource: AudioBufferSourceNode | null = null;
-  private activeBufferRotateTimer = 0;
-  private htmlAudio: HTMLAudioElement | null = null;
-  private htmlAudioId: MusicMasterId | null = null;
-
   private schedulerTimer = 0;
   private nextStepTime = 0;
   private stepIndex = 0;
@@ -870,13 +844,6 @@ class ChristmasMusicEngine {
 
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
-    if (this.htmlAudio) {
-      try {
-        this.htmlAudio.volume = Math.max(0, Math.min(1, this.previewing ? Math.max(0.55, this.volume) : this.volume));
-      } catch {
-        // ignore iOS read-only volume
-      }
-    }
     if (this.masterGain && this.ctx && this.playing && !this.previewing) {
       this.masterGain.gain.setTargetAtTime(Math.max(0.0001, this.volume * 0.96), this.ctx.currentTime, 0.05);
     }
@@ -1002,10 +969,6 @@ class ChristmasMusicEngine {
           prev = prev * 0.55 + w * 0.45;
           d[i] = prev;
         }
-        // Preload all 5 real studio MP3 masters right away for instant playback
-        for (const id of ALL_MASTER_IDS) {
-          void this.loadMasterBuffer(id);
-        }
       } catch {
         this.ctx = null;
         this.masterGain = null;
@@ -1018,56 +981,7 @@ class ChristmasMusicEngine {
     return this.ctx;
   }
 
-  private async loadMasterBuffer(id: MusicMasterId): Promise<AudioBuffer | null> {
-    const cached = this.masterBufferCache.get(id);
-    if (cached) return cached;
-    const inflight = this.masterInflight.get(id);
-    if (inflight) return inflight;
-    if (!this.ctx || typeof fetch !== 'function') return null;
-
-    const ctx = this.ctx;
-    const p = (async () => {
-      try {
-        const res = await fetch(`${musicBaseUrl()}assets/audio/${id}.mp3`);
-        if (!res.ok) return null;
-        const arr = await res.arrayBuffer();
-        const decoded = await ctx.decodeAudioData(arr);
-        this.masterBufferCache.set(id, decoded);
-        return decoded;
-      } catch {
-        return null;
-      } finally {
-        this.masterInflight.delete(id);
-      }
-    })();
-    this.masterInflight.set(id, p);
-    return p;
-  }
-
   private retireActiveBus(): void {
-    if (this.activeBufferRotateTimer) {
-      window.clearTimeout(this.activeBufferRotateTimer);
-      this.activeBufferRotateTimer = 0;
-    }
-    if (this.htmlAudio) {
-      try {
-        this.htmlAudio.pause();
-      } catch {
-        // ignore
-      }
-    }
-    if (this.activeBufferSource) {
-      const oldSrc = this.activeBufferSource;
-      this.activeBufferSource = null;
-      window.setTimeout(() => {
-        try {
-          oldSrc.stop();
-          oldSrc.disconnect();
-        } catch {
-          // ignore
-        }
-      }, 95);
-    }
 
     if (!this.activeBus || !this.ctx) return;
     const oldBus = this.activeBus;
@@ -1138,8 +1052,6 @@ class ChristmasMusicEngine {
     if (!isPreview) this.playedHistory.add(idx);
 
     const targetGain = isPreview ? Math.max(0.68, this.volume) * 1.15 : Math.max(0.12, this.volume) * 1.05;
-    const info = CHRISTMAS_TRACKS[idx];
-    const masterId = TRACK_MASTER_MAP[info.slug];
 
     // Resume Web Audio synchronously inside user gesture!
     try {
@@ -1149,53 +1061,6 @@ class ChristmasMusicEngine {
     } catch {
       // ignore
     }
-
-    // Primary studio MP3 path via HTMLAudioElement so music plays even when iOS silent switch is ON!
-    const tryHtmlAudioMaster = (id: MusicMasterId): boolean => {
-      if (typeof Audio === 'undefined') return false;
-      try {
-        if (!this.htmlAudio) {
-          this.htmlAudio = new Audio();
-          this.htmlAudio.preload = 'auto';
-          this.htmlAudio.loop = true;
-          (this.htmlAudio as unknown as { playsInline?: boolean }).playsInline = true;
-        }
-        const el = this.htmlAudio;
-        const srcUrl = `${musicBaseUrl()}assets/audio/${id}.mp3`;
-        if (this.htmlAudioId !== id || !el.src.endsWith(`${id}.mp3`)) {
-          el.pause();
-          el.src = srcUrl;
-          this.htmlAudioId = id;
-        }
-        if (el.readyState > 0) {
-          el.currentTime = 0;
-        }
-        el.volume = Math.max(0, Math.min(1, isPreview ? Math.max(0.62, this.volume) : Math.max(0.1, this.volume)));
-        const playPromise = el.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(() => {
-            if (!this.playing || this.sessionSeq !== seq) return;
-            // Fallback to Web Audio decoded buffer if media element is blocked
-            void this.loadMasterBuffer(id).then((buf) => {
-              if (!this.playing || this.sessionSeq !== seq) return;
-              if (buf) launchWebAudio(buf);
-              else launchSchedulerOnly();
-            });
-          });
-        }
-        if (!isPreview) {
-          this.activeBufferRotateTimer = window.setTimeout(() => {
-            if (this.playing && !this.previewing && this.sessionSeq === seq) {
-              this.nextTrack();
-            }
-          }, 150000); // Rotate every 2.5 minutes for fresh live streams
-        }
-        this.onTrackChange?.(this.getCurrentTrack());
-        return true;
-      } catch {
-        return false;
-      }
-    };
 
     const launchSchedulerOnly = () => {
       if (!this.playing || this.sessionSeq !== seq || !this.ctx || !this.masterGain) return;
@@ -1209,47 +1074,6 @@ class ChristmasMusicEngine {
       this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 25);
       this.onTrackChange?.(this.getCurrentTrack());
     };
-
-    const launchWebAudio = (buf?: AudioBuffer) => {
-      if (!this.playing || this.sessionSeq !== seq || !this.ctx || !this.masterGain) return;
-      const bus = this.createSessionBus();
-      this.activeBus = bus;
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(targetGain, now, 0.04);
-
-      if (buf && bus) {
-        try {
-          const src = this.ctx.createBufferSource();
-          src.buffer = buf;
-          src.loop = true;
-          src.playbackRate.value = 1.0;
-          const mGain = this.ctx.createGain();
-          mGain.gain.setValueAtTime(0.0001, now);
-          mGain.gain.linearRampToValueAtTime(0.95, now + 0.35);
-          src.connect(mGain);
-          mGain.connect(bus.dry);
-          src.start(now);
-          this.activeBufferSource = src;
-          if (!isPreview) {
-            this.activeBufferRotateTimer = window.setTimeout(() => {
-              if (this.playing && !this.previewing && this.sessionSeq === seq) {
-                this.nextTrack();
-              }
-            }, 150000);
-          }
-          this.onTrackChange?.(this.getCurrentTrack());
-        } catch {
-          launchSchedulerOnly();
-        }
-      } else {
-        launchSchedulerOnly();
-      }
-    };
-
-    if (masterId && tryHtmlAudioMaster(masterId)) {
-      return true;
-    }
 
     if (ctx.state === 'suspended') {
       ctx.resume().then(launchSchedulerOnly).catch(launchSchedulerOnly);
@@ -1333,13 +1157,6 @@ class ChristmasMusicEngine {
     if (this.schedulerTimer) {
       window.clearInterval(this.schedulerTimer);
       this.schedulerTimer = 0;
-    }
-    if (this.htmlAudio) {
-      try {
-        this.htmlAudio.pause();
-      } catch {
-        // ignore
-      }
     }
     this.retireActiveBus();
     if (this.masterGain && this.ctx) {

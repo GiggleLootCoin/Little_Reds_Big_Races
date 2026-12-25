@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Flag,
+  Gauge,
   Maximize,
   Minimize,
   Moon,
@@ -37,6 +38,7 @@ import type {
   CameraMode,
   LightingMode,
   PersistedState,
+  QualityTier,
   RaceEventDef,
   RaceHistoryItem,
   RacePhase,
@@ -51,6 +53,13 @@ const CAMERA_MODES: Array<{ id: CameraMode; label: string }> = [
   { id: 'drone', label: 'Overhead' },
   { id: 'side', label: 'Side Rail' },
   { id: 'hero', label: 'Lead Cam' },
+];
+
+const QUALITY_TIERS: Array<{ id: QualityTier; label: string }> = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'high', label: 'High' },
+  { id: 'balanced', label: 'Balanced' },
+  { id: 'performance', label: 'Mobile' },
 ];
 
 function buildRacerSlots(
@@ -98,6 +107,9 @@ export default function App() {
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
   const [loadingExiting, setLoadingExiting] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
+  const [loadingStage, setLoadingStage] = useState('Starting 3D graphics engine…');
+  const [engineError, setEngineError] = useState<string | null>(null);
+  const [resolvedQuality, setResolvedQuality] = useState<Exclude<QualityTier, 'auto'> | null>(null);
   const [engineReady, setEngineReady] = useState(false);
   const [christmasMusicOn, setChristmasMusicOn] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<MusicTrackInfo>(() => christmasMusic.getCurrentTrack());
@@ -152,36 +164,20 @@ export default function App() {
     setLoadingExiting(true);
     window.setTimeout(() => {
       setShowOpeningScreen(false);
-    }, 440);
+    }, 260);
   }, []);
 
-  // Loading progress follows real engine initialization; it never declares the track ready on a timer.
+  // Loading progress strictly mirrors real RaceEngine initialization milestones (no fake timers).
   useEffect(() => {
     if (!showOpeningScreen) return;
     setLoadingExiting(false);
-    if (engineReady) {
+    if (engineReady && !engineError) {
       setLoadingProgress(100);
-      const finishTimer = window.setTimeout(() => dismissOpeningScreen(), 260);
+      setLoadingStage('Ready to race');
+      const finishTimer = window.setTimeout(() => dismissOpeningScreen(), 70);
       return () => window.clearTimeout(finishTimer);
     }
-
-    setLoadingProgress(0);
-    const startedAt = performance.now();
-    let rafId = 0;
-    let lastPct = -1;
-    const step = (now: number) => {
-      const elapsed = Math.max(0, now - startedAt);
-      // Ease toward 92% while the real 3D world is being built; reserve 100% for readiness.
-      const pct = Math.min(92, Math.floor(92 * (1 - Math.exp(-elapsed / 2200))));
-      if (pct !== lastPct) {
-        lastPct = pct;
-        setLoadingProgress(pct);
-      }
-      rafId = requestAnimationFrame(step);
-    };
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [showOpeningScreen, engineReady, dismissOpeningScreen]);
+  }, [showOpeningScreen, engineReady, engineError, dismissOpeningScreen]);
 
   // Persist settings/lists/history to localStorage
   useEffect(() => {
@@ -302,6 +298,16 @@ export default function App() {
               flashNotice(currentLap === totalLaps ? 'Final Lap! Sprint to the Trophy!' : `Lap ${currentLap} of ${totalLaps}`);
             }
           },
+          onLoadProgress: (pct, stage) => {
+            setLoadingProgress(pct);
+            setLoadingStage(stage);
+          },
+          onError: (msg) => {
+            setEngineError(msg);
+          },
+          onQualityResolved: (resolved) => {
+            setResolvedQuality(resolved);
+          },
           onFinalSecondTick: () => {
             raceAudio.playFinalTick();
           },
@@ -329,7 +335,7 @@ export default function App() {
               history: [item, ...prev.history].slice(0, 20),
             }));
           },
-        }, stateRef.current.lightingMode);
+        }, stateRef.current.lightingMode, stateRef.current.qualityTier);
 
         engine.setCameraMode(stateRef.current.cameraMode);
         engine.setDuration(stateRef.current.durationSec);
@@ -337,13 +343,15 @@ export default function App() {
           engine.attachLabelsLayer(labelsMountRef.current);
         }
         engineRef.current = engine;
+        setEngineError(null);
         setEngineReady(true);
       } catch (err) {
         console.error('3D engine failed to start:', err);
-        setEngineReady(true);
-        flashNotice('3D graphics could not start on this device. Try reloading or closing extra tabs.');
+        setEngineError('3D graphics could not start on this device. Close extra tabs or reload the page.');
+        setEngineReady(false);
+        flashNotice('3D graphics could not start on this device.');
       }
-    }, 90);
+    }, 16);
 
     return () => {
       cancelled = true;
@@ -363,6 +371,11 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setLightingMode(state.lightingMode);
   }, [state.lightingMode]);
+
+  // Apply Android/desktop rendering quality tier immediately
+  useEffect(() => {
+    engineRef.current?.setQualityTier(state.qualityTier);
+  }, [state.qualityTier]);
 
   const rebuildLineup = useCallback(
     (
@@ -443,9 +456,9 @@ export default function App() {
           } catch (err) {
             console.error('Failed to switch race world:', err);
           } finally {
-            window.setTimeout(() => setWorldTransitioning(false), 120);
+            setWorldTransitioning(false);
           }
-        }, 45);
+        }, 16);
       });
     },
     [christmasMusicOn]
@@ -591,6 +604,27 @@ export default function App() {
   }, [flashNotice]);
 
   const handleToggleMute = handleToggleSfx;
+
+  const handleSilenceAllAudio = useCallback(() => {
+    christmasMusic.stop();
+    raceAudio.stopAtmosphere();
+    setChristmasMusicOn(false);
+    raceAudio.setSettings(true, stateRef.current.audio.volume);
+    setState((prev) => ({
+      ...prev,
+      audio: { ...prev.audio, musicMuted: true, sfxMuted: true, muted: true },
+    }));
+    flashNotice('All audio muted (YouTube-safe silent capture)');
+  }, [flashNotice]);
+
+  const handleCycleQualityTier = useCallback(() => {
+    setState((prev) => {
+      const idx = QUALITY_TIERS.findIndex((q) => q.id === prev.qualityTier);
+      const next = QUALITY_TIERS[(idx + 1) % QUALITY_TIERS.length];
+      flashNotice(`Graphics: ${next.label}`);
+      return { ...prev, qualityTier: next.id };
+    });
+  }, [flashNotice]);
 
   const handleToggleFullscreen = useCallback(async () => {
     raceAudio.unlock();
@@ -745,16 +779,11 @@ export default function App() {
   }, []);
   const isFinalWarning = phase === 'racing' && remainingSec <= 5;
   const activeRacerCount = Math.min(state.activeNames.length, state.maxParticipants);
-  const loadingStageLabel =
-    loadingProgress < 25
-      ? 'Carving curved tracks & alpine scenery…'
-      : loadingProgress < 50
-        ? 'Sculpting racers, polar bears & fjords…'
-        : loadingProgress < 76
-          ? 'Tuning holiday & everyday orchestras…'
-          : loadingProgress < 96
-            ? `Preparing all ${RACE_EVENTS.length} 3D race worlds…`
-            : 'Opening the starting gate!';
+  const loadingStageLabel = loadingStage;
+  const activeQualityLabel =
+    state.qualityTier === 'auto'
+      ? `Auto${resolvedQuality ? ` (${resolvedQuality === 'performance' ? 'Mob' : resolvedQuality === 'balanced' ? 'Bal' : 'Hi'})` : ''}`
+      : QUALITY_TIERS.find((q) => q.id === state.qualityTier)?.label ?? 'Auto';
 
   const handleToggleMusic = useCallback(() => {
     raceAudio.unlock();
@@ -829,7 +858,7 @@ export default function App() {
       {/* Refined Opening Loading Screen with Smooth Eased Transition */}
       {showOpeningScreen && (
         <div
-          className={`fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#070a11] px-4 py-6 text-center transition-all duration-500 ease-out safe-top safe-bottom ${
+          className={`fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#070a11] px-4 py-6 text-center transition-[opacity,transform] duration-250 ease-out safe-top safe-bottom ${
             loadingExiting ? 'pointer-events-none scale-[1.02] opacity-0' : 'opacity-100'
           }`}
           role="status"
@@ -839,7 +868,7 @@ export default function App() {
             src={`${import.meta.env.BASE_URL}images/banner-sleds.jpg`}
             alt=""
             aria-hidden="true"
-            className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+            className={`${loadingExiting ? '' : 'ken-burns '}pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35`}
           />
           <div
             className="pointer-events-none absolute inset-0"
@@ -849,22 +878,24 @@ export default function App() {
             }}
           />
 
-          {/* Subtle ambient falling snow */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            {Array.from({ length: 10 }, (_, i) => (
-              <span
-                key={i}
-                className="snow-flake absolute top-[-14px] rounded-full"
-                style={{
-                  left: `${(i * 39 + 9) % 100}%`,
-                  width: `${3 + (i % 3) * 1.4}px`,
-                  height: `${3 + (i % 3) * 1.4}px`,
-                  animationDelay: `${(i % 7) * -0.8}s`,
-                  animationDuration: `${5.8 + (i % 4) * 1.1}s`,
-                }}
-              />
-            ))}
-          </div>
+          {/* Subtle ambient falling snow (unmounts immediately during fade-out for silky transition) */}
+          {!loadingExiting && (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+              {Array.from({ length: 10 }, (_, i) => (
+                <span
+                  key={i}
+                  className="snow-flake absolute top-[-14px] rounded-full"
+                  style={{
+                    left: `${(i * 39 + 9) % 100}%`,
+                    width: `${3 + (i % 3) * 1.4}px`,
+                    height: `${3 + (i % 3) * 1.4}px`,
+                    animationDelay: `${(i % 7) * -0.8}s`,
+                    animationDuration: `${5.8 + (i % 4) * 1.1}s`,
+                  }}
+                />
+              ))}
+            </div>
+          )}
 
           <div className="hero-entrance relative z-10 my-auto flex w-full max-w-md flex-col items-center rounded-3xl border border-[#ffe08a]/35 bg-[#090d16]/94 px-4 py-6 sm:px-6 sm:py-8 shadow-[0_32px_90px_rgba(0,0,0,0.9)]">
             <div className="relative h-[clamp(7.75rem,21dvh,10.5rem)] w-[clamp(7.75rem,21dvh,10.5rem)] shrink-0 overflow-hidden rounded-3xl border-[1.5px] border-[#ffe08a] bg-[#0e131e] shadow-[0_22px_58px_rgba(0,0,0,0.92),0_0_32px_rgba(245,210,122,0.24)]">
@@ -882,31 +913,48 @@ export default function App() {
               Little Red&apos;s Big Races
             </h1>
             <p className="mt-2 text-xs sm:text-sm font-semibold text-[#f3e6c8]">
-              {RACE_EVENTS.length} Sculpted 3D Worlds · Up to 100 Racers · {CHRISTMAS_TRACKS.length} Orchestral Songs
+              {RACE_EVENTS.length} 3D Race Worlds · Up to 100 Racers · Original Synth Soundtrack
             </p>
 
-            <div className="mt-6 w-full max-w-[23rem]">
-              <div className="mb-2.5 flex items-center justify-between text-xs sm:text-sm font-semibold text-[#fff2d4]">
-                <span className="truncate pr-3 text-left">{loadingStageLabel}</span>
-                <span className="font-mono-tabular shrink-0 text-sm sm:text-base font-extrabold text-[#ffe08a]">{loadingProgress}%</span>
-              </div>
-              <div className="relative h-4 w-full overflow-hidden rounded-full border border-[#ffe08a]/55 bg-[#121723] shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
-                <div
-                  className="loading-gold-rail h-full"
-                  style={{ width: `${Math.max(0, Math.min(100, loadingProgress))}%` }}
+            {engineError ? (
+              <div className="mt-6 w-full max-w-[23rem] rounded-2xl border border-rose-400/50 bg-rose-950/75 p-4 text-center">
+                <p className="text-sm font-semibold text-rose-100">{engineError}</p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="btn-gold mt-4 min-h-[44px] rounded-xl px-6 text-sm font-bold"
                 >
-                  <div className="candy-cane-stripes" />
-                </div>
+                  Reload App
+                </button>
               </div>
-            </div>
+            ) : (
+              <>
+                <div className="mt-6 w-full max-w-[23rem]">
+                  <div className="mb-2.5 flex items-center justify-between text-xs sm:text-sm font-semibold text-[#fff2d4]">
+                    <span className="truncate pr-3 text-left">{loadingStageLabel}</span>
+                    <span className="font-mono-tabular shrink-0 text-sm sm:text-base font-extrabold text-[#ffe08a]">{loadingProgress}%</span>
+                  </div>
+                  <div className="relative h-4 w-full overflow-hidden rounded-full border border-[#ffe08a]/55 bg-[#121723] shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
+                    <div
+                      className="loading-gold-rail h-full"
+                      style={{ width: `${Math.max(0, Math.min(100, loadingProgress))}%` }}
+                    >
+                      <div className="candy-cane-stripes" />
+                    </div>
+                  </div>
+                </div>
 
-            <button
-              type="button"
-              onClick={dismissOpeningScreen}
-              className="btn-obsidian mt-6 min-h-[44px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#faf6ee]"
-            >
-              Skip Intro
-            </button>
+                {engineReady && (
+                  <button
+                    type="button"
+                    onClick={dismissOpeningScreen}
+                    className="btn-obsidian mt-6 min-h-[44px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#faf6ee]"
+                  >
+                    Enter Race
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
       )}
@@ -1114,7 +1162,7 @@ export default function App() {
                   Space Start · R Reset · C Camera · F Fullscreen
                 </div>
               </div>
-              <div className="scroll-clean flex max-w-full items-stretch gap-2.5 overflow-x-auto pb-2">
+              <div className="scroll-clean-x flex max-w-full items-stretch gap-2.5 overflow-x-auto pb-2">
                 {featuredEvents.slice(0, 8).map((ev) => {
                   const active = ev.id === state.selectedEventId;
                   return (
@@ -1225,13 +1273,13 @@ export default function App() {
             </div>
 
             {/* Top-right Utility Controls */}
-            <div className="pointer-events-auto order-3 grid w-full grid-cols-6 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:gap-2">
+            <div className="pointer-events-auto order-3 grid w-full grid-cols-7 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:gap-2">
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
                 className="flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Choose or preview music"
-                title="Open Music & Preview menu"
+                title="Open Music & Audio Rights menu"
               >
                 <Music className="h-4 w-4 shrink-0" />
                 <span className="hidden lg:inline">Songs</span>
@@ -1263,6 +1311,20 @@ export default function App() {
               >
                 {!sfxMuted ? <Bell className="h-4 w-4 shrink-0 text-sky-200" /> : <BellOff className="h-4 w-4 shrink-0 text-slate-300" />}
                 <span className="hidden sm:inline">{!sfxMuted ? 'SFX On' : 'SFX Off'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCycleQualityTier}
+                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                  state.qualityTier === 'performance'
+                    ? 'border-emerald-300/75 bg-emerald-800/90 text-emerald-100 hover:bg-emerald-700/90'
+                    : 'border-white/14 bg-[#12161f]/90 text-[#ffe08a] hover:bg-[#1e2634]'
+                }`}
+                aria-label="Switch graphics quality"
+                title={`Graphics Quality: ${activeQualityLabel} (click to cycle)`}
+              >
+                <Gauge className="h-4 w-4 shrink-0" />
+                <span className="hidden lg:inline">{activeQualityLabel}</span>
               </button>
               <button
                 type="button"
@@ -1638,6 +1700,7 @@ export default function App() {
         selectedTrackSlug={state.audio.selectedTrackId || getRecommendedTrackSlug(state.selectedEventId)}
         onToggleMute={handleToggleMusic}
         onToggleSfx={handleToggleSfx}
+        onSilenceAll={handleSilenceAllAudio}
         onChangeVolume={handleChangeVolume}
         onSelectTrack={handleSelectMusicTrack}
       />

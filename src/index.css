@@ -92,7 +92,13 @@
 .scroll-clean {
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-y pan-x;
+  touch-action: pan-y;
+}
+
+.scroll-clean-x {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
 }
 
 .scroll-clean::-webkit-scrollbar {

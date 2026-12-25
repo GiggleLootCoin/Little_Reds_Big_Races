@@ -24,9 +24,9 @@ export function getDefaultState(): PersistedState {
     audio: {
       muted: false,
       sfxMuted: false,
-      musicMuted: false,
+      musicMuted: true,
       volume: 0.78,
-      selectedTrackId: 'deck-the-halls-master',
+      selectedTrackId: 'snowglobe-waltz',
     },
     history: [],
   };
@@ -88,7 +88,7 @@ export function loadPersistedState(): PersistedState {
           : fallback.audio.volume,
         selectedTrackId: typeof parsed.audio?.selectedTrackId === 'string' && parsed.audio.selectedTrackId.length > 0
           ? parsed.audio.selectedTrackId
-          : 'deck-the-halls-master',
+          : 'snowglobe-waltz',
       },
       history: Array.isArray(parsed.history) ? parsed.history.slice(0, 25) : [],
     };
