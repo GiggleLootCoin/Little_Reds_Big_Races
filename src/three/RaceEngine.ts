@@ -956,7 +956,11 @@ export class RaceEngine {
         // Increase actual race travel speed on every timer setting. Longer races still
         // scale the course proportionally, so changing the timer never slows racers.
         const courseLength = Math.max(1, TRACK_FINISH_X - TRACK_START_X);
-        r.currentX = TRACK_START_X + startOffset + fraction * courseLength;
+        // Physical finish barrier: no racer may travel beyond the trophy approach.
+        // The championship trophy is at TRACK_FINISH_X + 7.5, so keep every
+        // vehicle safely before it even if a race animation overshoots its fraction.
+        const finishSafetyLimit = TRACK_FINISH_X + 3.0;
+        r.currentX = Math.min(finishSafetyLimit, TRACK_START_X + startOffset + fraction * courseLength);
         this.placeRacerAtTrack(r);
 
         const instSpeed = Math.max(0.2, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 6.5);
