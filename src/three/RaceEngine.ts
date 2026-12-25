@@ -912,10 +912,6 @@ export class RaceEngine {
       this.elapsedRaceSec += dt;
       const progress = Math.min(1, this.elapsedRaceSec / this.durationSec);
       const remaining = Math.max(0, this.durationSec - this.elapsedRaceSec);
-      // Longer event timers should feel like a lively race, not slow-motion.
-      // Keep the chosen finish time intact while scaling runner animation pace
-      // and race-position variation for extended races.
-      const longRacePace = THREE.MathUtils.clamp(Math.sqrt(this.durationSec / 600), 1, 2.8);
 
       // Final 5-second tension audio cues
       const ceilRem = Math.ceil(remaining);
@@ -932,9 +928,9 @@ export class RaceEngine {
 
         const targetBase = r.finalFraction * progress;
         const osc =
-          (Math.sin(progress * Math.PI * 2 * r.waveFreq1 * longRacePace + r.wavePhase1) * 0.65 +
-            Math.sin(progress * Math.PI * 2 * r.waveFreq2 * longRacePace + r.wavePhase2) * 0.35) *
-          r.waveAmp * longRacePace;
+          (Math.sin(progress * Math.PI * 2 * r.waveFreq1 + r.wavePhase1) * 0.65 +
+            Math.sin(progress * Math.PI * 2 * r.waveFreq2 + r.wavePhase2) * 0.35) *
+          r.waveAmp;
 
         const earlyWave = r.earlyBias * Math.sin(Math.PI * Math.min(1, progress * 1.15));
         const surge = r.surgePeak * Math.exp(-Math.pow((progress - r.surgeCenter) / 0.14, 2));
@@ -956,7 +952,7 @@ export class RaceEngine {
         this.placeRacerAtTrack(r);
 
         const instSpeed = Math.max(0.2, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 6.5);
-        animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, instSpeed * longRacePace, false);
+        animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, instSpeed, false);
 
         if (r.currentX > leadX) {
           leadX = r.currentX;
