@@ -59,7 +59,7 @@ function buildRacerSlots(
   randomSampleFromPool: boolean
 ): RacerSlot[] {
   const capped = Math.max(2, Math.min(100, maxParticipants));
-  const working = poolNames.length > 0 ? poolNames.slice() : ['Racer 1', 'Racer 2'];
+  const working = poolNames.filter((name) => typeof name === 'string' && name.trim().length > 0);
   const selected =
     randomSampleFromPool && working.length > capped
       ? secureShuffle(working).slice(0, capped)
@@ -546,17 +546,14 @@ export default function App() {
   const handleChangeNames = useCallback(
     (nextNames: string[]) => {
       setState((prev) => ({ ...prev, activeNames: nextNames }));
-      if (nextNames.length > 0) {
-        // Keep the visible lineup in sync even while the roster is being entered
-        // one name at a time. The race-start guard still requires two racers.
-        rebuildLineup(
-          nextNames,
-          stateRef.current.maxParticipants,
-          stateRef.current.randomSampleFromPool,
-          stateRef.current.selectedEventId,
-          true
-        );
-      }
+      // Always sync the visible lineup, including when the roster is cleared.
+      rebuildLineup(
+        nextNames,
+        stateRef.current.maxParticipants,
+        stateRef.current.randomSampleFromPool,
+        stateRef.current.selectedEventId,
+        true
+      );
     },
     [rebuildLineup]
   );
