@@ -847,7 +847,7 @@ class ChristmasMusicEngine {
         mGain.gain.setValueAtTime(0.0001, tNow);
         mGain.gain.linearRampToValueAtTime(0.78, tNow + 0.12);
         src.connect(mGain);
-        mGain.connect(this.masterGain);
+        mGain.connect(this.masterGain!);
         src.start(tNow);
         this.activeBufferSource = src;
 
