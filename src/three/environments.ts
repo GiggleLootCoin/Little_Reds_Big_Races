@@ -889,6 +889,10 @@ function addTracksideSpectators(
   const pupilGeo = new THREE.SphereGeometry(0.025, 8, 6);
   const noseGeo = new THREE.SphereGeometry(0.045, 12, 10);
   const mouthGeo = new THREE.SphereGeometry(0.034, 12, 8);
+  const legGeo = new THREE.CapsuleGeometry(0.115, 0.38, 7, 12);
+  const handGeo = new THREE.SphereGeometry(0.105, 12, 10);
+  const hatGeo = new THREE.CylinderGeometry(0.19, 0.22, 0.22, 14);
+  const hatTopGeo = new THREE.SphereGeometry(0.17, 12, 8);
   const torsoMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.62, metalness: 0.02 });
   const skinMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
   const neckMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
@@ -899,7 +903,10 @@ function addTracksideSpectators(
   const pupilMat = new THREE.MeshStandardMaterial({ color: '#211b1a', roughness: 0.24 });
   const noseMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
   const mouthMat = new THREE.MeshStandardMaterial({ color: '#713b38', roughness: 0.7 });
-  disposables.push(torsoGeo, headGeo, neckGeo, armGeo, hairGeo, scarfGeo, eyeGeo, pupilGeo, noseGeo, mouthGeo, torsoMat, skinMat, neckMat, armMat, hairMat, scarfMat, eyeMat, pupilMat, noseMat, mouthMat);
+  const trousersMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82 });
+  const handMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.68 });
+  disposables.push(torsoGeo, headGeo, neckGeo, armGeo, hairGeo, scarfGeo, eyeGeo, pupilGeo, noseGeo, mouthGeo, legGeo, handGeo, hatGeo, hatTopGeo, torsoMat, skinMat, neckMat, armMat, hairMat, scarfMat, eyeMat, pupilMat, noseMat, mouthMat, trousersMat, handMat, hatMat);
 
   const torsos = new THREE.InstancedMesh(torsoGeo, torsoMat, count);
   const heads = new THREE.InstancedMesh(headGeo, skinMat, count);
@@ -911,6 +918,10 @@ function addTracksideSpectators(
   const pupils = new THREE.InstancedMesh(pupilGeo, pupilMat, count * 2);
   const noses = new THREE.InstancedMesh(noseGeo, skinMat, count);
   const mouths = new THREE.InstancedMesh(mouthGeo, mouthMat, count);
+  const legs = new THREE.InstancedMesh(legGeo, trousersMat, count * 2);
+  const hands = new THREE.InstancedMesh(handGeo, skinMat, count * 2);
+  const hats = new THREE.InstancedMesh(hatGeo, hatMat, count);
+  const hatTops = new THREE.InstancedMesh(hatTopGeo, hatMat, count);
 
   const jacketPalette =
     theme === 'candy' || theme === 'cake' || theme === 'unicorn'
@@ -943,6 +954,8 @@ function addTracksideSpectators(
     phases[i] = rng(i * 9.1) * Math.PI * 2;
 
     col.set(jacketPalette[i % jacketPalette.length]); torsos.setColorAt(i, col);
+    col.set(['#26344c', '#3b2b28', '#293d34', '#4b3d58', '#25364a'][i % 5]); legs.setColorAt(i * 2, col); legs.setColorAt(i * 2 + 1, col);
+    col.set(scarfPalette[(i + 2) % scarfPalette.length]); hats.setColorAt(i, col); hatTops.setColorAt(i, col);
     col.set(skinPalette[(i * 3 + Math.floor(rng(i * 13.7) * 5)) % skinPalette.length]); heads.setColorAt(i, col); necks.setColorAt(i, col); arms.setColorAt(i * 2, col); arms.setColorAt(i * 2 + 1, col); noses.setColorAt(i, col);
     col.set(hairPalette[(i * 7 + Math.floor(rng(i * 17.2) * 4)) % hairPalette.length]); hair.setColorAt(i, col);
     col.set(scarfPalette[i % scarfPalette.length]); scarves.setColorAt(i, col);
@@ -958,6 +971,20 @@ function addTracksideSpectators(
     }
     _specDummy.position.set(x, yBase + 0.91, z); _specDummy.rotation.set(0, facing, rng(i * 41) * 0.12); _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); hair.setMatrixAt(i, _specDummy.matrix);
     _specDummy.position.set(x, yBase + 0.51, z); _specDummy.rotation.set(Math.PI / 2, facing, 0); _specDummy.scale.setScalar(scale * 0.92); _specDummy.updateMatrix(); scarves.setMatrixAt(i, _specDummy.matrix);
+    // Legs, hands and winter hats complete the silhouettes beyond floating torsos.
+    for (let leg = 0; leg < 2; leg++) {
+      const sideOffset = (leg === 0 ? -1 : 1) * 0.13 * scale;
+      _specDummy.position.set(x + sideOffset, yBase - 0.17 * scale, z);
+      _specDummy.rotation.set(0, 0, sideOffset * 0.55);
+      _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); legs.setMatrixAt(i * 2 + leg, _specDummy.matrix);
+      const handSide = leg === 0 ? -1 : 1;
+      _specDummy.position.set(x + handSide * 0.34 * scale, yBase + 0.48 * scale, z + Math.cos(facing) * 0.05);
+      _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); hands.setMatrixAt(i * 2 + leg, _specDummy.matrix);
+    }
+    _specDummy.position.set(x, yBase + 1.02 * scale, z);
+    _specDummy.rotation.set(0, facing, 0); _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); hats.setMatrixAt(i, _specDummy.matrix);
+    _specDummy.position.set(x, yBase + 1.15 * scale, z);
+    _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); hatTops.setMatrixAt(i, _specDummy.matrix);
     // Small face features make spectators read as people, not anonymous mannequins.
     const fx = Math.sin(facing), fz = Math.cos(facing);
     const rx = Math.cos(facing), rz = -Math.sin(facing);
@@ -974,11 +1001,11 @@ function addTracksideSpectators(
     _specDummy.scale.set(scale * 1.15, scale * 0.55, scale * 0.55); _specDummy.updateMatrix(); mouths.setMatrixAt(i, _specDummy.matrix);
   }
 
-  for (const mesh of [torsos, heads, necks, arms, hair, scarves, eyes, pupils, noses, mouths]) {
+  for (const mesh of [torsos, heads, necks, arms, hair, scarves, eyes, pupils, noses, mouths, legs, hands, hats, hatTops]) {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   }
-  parent.add(torsos, heads, necks, arms, hair, scarves, eyes, pupils, noses, mouths);
+  parent.add(torsos, heads, necks, arms, hair, scarves, eyes, pupils, noses, mouths, legs, hands, hats, hatTops);
   // Keep animation compatible with existing spectator bob/wave timing.
   anim.spectators = { bodies: torsos, heads, basePos, phases, count };
 }
