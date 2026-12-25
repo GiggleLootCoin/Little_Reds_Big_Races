@@ -3539,6 +3539,19 @@ function addArtworkBackdrop(
       parent.add(glow);
     }
   }
+  // Share facade geometry and materials across every building. Rebuilding a world on
+  // mobile should not allocate a fresh set of GPU resources for each repeated window,
+  // door, chimney, and roof detail.
+  const doorGeo = new THREE.BoxGeometry(0.48, 1.45, 0.08);
+  const frameGeo = new THREE.BoxGeometry(0.36, 0.27, 0.09);
+  const chimneyGeo = new THREE.BoxGeometry(0.38, 0.95, 0.42);
+  const snowGeo = new THREE.BoxGeometry(1.12, 0.12, 1.12);
+  const doorMat = new THREE.MeshStandardMaterial({ color: palace ? '#3c1728' : '#39271f', roughness: 0.82 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#f5d6a0', roughness: 0.42, metalness: 0.08 });
+  const chimneyMat = new THREE.MeshStandardMaterial({ color: '#8c5147', roughness: 0.9 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#f4fbff', roughness: 0.96 });
+  disposables.push(doorGeo, frameGeo, chimneyGeo, snowGeo, doorMat, frameMat, chimneyMat, snowMat);
+
   // Landmark buildings on both banks: roof, lit windows, trim and varied heights create
   // a readable miniature set rather than a flat generic horizon.
   for (let side of [-1, 1]) {
@@ -3572,15 +3585,6 @@ function addArtworkBackdrop(
       }
       // Rich facade dressing: inset doorway, window frames, chimneys and roof snow
       // turn each silhouette into a readable miniature architectural set.
-      const doorGeo = new THREE.BoxGeometry(0.48, 1.45, 0.08);
-      const frameGeo = new THREE.BoxGeometry(0.36, 0.27, 0.09);
-      const chimneyGeo = new THREE.BoxGeometry(0.38, 0.95, 0.42);
-      const snowGeo = new THREE.BoxGeometry(1.12, 0.12, 1.12);
-      const doorMat = new THREE.MeshStandardMaterial({ color: palace ? '#3c1728' : '#39271f', roughness: 0.82 });
-      const frameMat = new THREE.MeshStandardMaterial({ color: '#f5d6a0', roughness: 0.42, metalness: 0.08 });
-      const chimneyMat = new THREE.MeshStandardMaterial({ color: '#8c5147', roughness: 0.9 });
-      const snowMat = new THREE.MeshStandardMaterial({ color: '#f4fbff', roughness: 0.96 });
-      disposables.push(doorGeo, frameGeo, chimneyGeo, snowGeo, doorMat, frameMat, chimneyMat, snowMat);
       const door = new THREE.Mesh(doorGeo, doorMat);
       door.position.set(0, 0.76, 1.71);
       building.add(door);
@@ -3633,7 +3637,8 @@ function addWorldScenery(
   const archGeo = new THREE.TorusGeometry(3.4, 0.42, 12, 40, Math.PI);
   const pillarGeo = new THREE.CylinderGeometry(0.48, 0.68, 5.2, 12);
   const signGeo = new THREE.BoxGeometry(5.8, 1.25, 0.24);
-  disposables.push(landmarkMat, landmarkTrim, archGeo, pillarGeo, signGeo);
+  const capGeo = new THREE.SphereGeometry(0.62, 12, 8);
+  disposables.push(landmarkMat, landmarkTrim, archGeo, pillarGeo, signGeo, capGeo);
   for (const side of [-1, 1]) {
     const arch = new THREE.Group();
     const top = new THREE.Mesh(archGeo, landmarkMat);
@@ -3646,7 +3651,7 @@ function addWorldScenery(
       pillar.position.set(x, 2.5, 0);
       pillar.castShadow = true;
       arch.add(pillar);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), landmarkTrim);
+      const cap = new THREE.Mesh(capGeo, landmarkTrim);
       cap.position.set(x, 5.25, 0);
       arch.add(cap);
     }
