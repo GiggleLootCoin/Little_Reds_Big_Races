@@ -962,10 +962,11 @@ export class RaceEngine {
         // Increase actual race travel speed on every timer setting. Longer races still
         // scale the course proportionally, so changing the timer never slows racers.
         const courseLength = Math.max(1, TRACK_FINISH_X - TRACK_START_X);
-        // Physical finish barrier: no racer may travel beyond the trophy approach.
-        // The championship trophy is at TRACK_FINISH_X + 7.5, so keep every
-        // vehicle safely before it even if a race animation overshoots its fraction.
-        const finishSafetyLimit = TRACK_FINISH_X + 3.0;
+        // Hard physical stop: every racer must remain at or before the winner's
+        // presentation mark. The trophy podium is farther down-track at +7.5;
+        // this prevents overshoot, snow-field escapes, and racers disappearing
+        // beyond the finish scene if animation fractions drift.
+        const finishSafetyLimit = TRACK_FINISH_X + 1.3;
         r.currentX = Math.min(finishSafetyLimit, TRACK_START_X + startOffset + fraction * courseLength);
         this.placeRacerAtTrack(r);
 
