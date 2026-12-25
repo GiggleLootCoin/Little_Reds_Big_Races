@@ -849,14 +849,9 @@ class ChristmasMusicEngine {
         src.start(tNow);
         this.activeBufferSource = src;
 
-        if (!isPreview) {
-          const rotMs = Math.max(28000, Math.min(54000, Math.round(buf.duration * 1000)));
-          this.activeBufferRotateTimer = window.setTimeout(() => {
-            if (this.playing && !this.previewing && this.sessionSeq === seq) {
-              this.nextTrack();
-            }
-          }, rotMs);
-        }
+        // Keep the selected master playing continuously. Automatically rotating
+        // tracks on a short timer interrupted playback and caused audible gaps.
+
       };
 
       const cachedMaster = masterId ? this.masterBufferCache.get(masterId) : undefined;
