@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ClipboardPaste,
@@ -53,6 +53,23 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
   const [listTitle, setListTitle] = useState('');
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editingVal, setEditingVal] = useState('');
+  const [heatDraft, setHeatDraft] = useState(String(maxParticipants));
+
+  useEffect(() => {
+    setHeatDraft(String(maxParticipants));
+  }, [maxParticipants, open]);
+
+  const commitHeatDraft = () => {
+    const parsed = Number(heatDraft.trim());
+    if (!/^\\d+$/.test(heatDraft.trim()) || !Number.isFinite(parsed)) {
+      setHeatDraft(String(maxParticipants));
+      flash('Enter a whole number from 2 to 100.');
+      return;
+    }
+    const safe = Math.max(2, Math.min(100, parsed));
+    setHeatDraft(String(safe));
+    onChangeMaxParticipants(safe);
+  };
   const [statusMsg, setStatusMsg] = useState('');
 
   const effectiveRacers = Math.min(names.length, maxParticipants);
@@ -195,17 +212,19 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
               >−</button>
               <input
                 id="max-racers-number"
-                type="number"
+                type="text"
                 inputMode="numeric"
-                min={2}
-                max={100}
-                step={1}
-                value={maxParticipants}
-                onChange={(e) => {
-                  const raw = e.currentTarget.value;
-                  if (raw !== '' && /^\\d+$/.test(raw)) {
-                    const value = Number(raw);
-                    if (value >= 2 && value <= 100) onChangeMaxParticipants(value);
+                pattern="[0-9]*"
+                enterKeyHint="done"
+                autoComplete="off"
+                value={heatDraft}
+                onChange={(e) => setHeatDraft(e.currentTarget.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                onBlur={commitHeatDraft}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitHeatDraft();
+                    (e.currentTarget as HTMLInputElement).blur();
                   }
                 }}
                 aria-label="Racers per heat, enter a number from 2 to 100"
