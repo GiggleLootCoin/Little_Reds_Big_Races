@@ -487,11 +487,10 @@ export default function App() {
   const handleCycleLightingMode = useCallback(() => {
     raceAudio.unlock();
     raceAudio.playClick();
-    const order: LightingMode[] = ['auto', 'day', 'night'];
+    const order: LightingMode[] = ['day', 'night'];
     const labels: Record<LightingMode, string> = {
-      auto: 'Lighting: Auto Theme',
-      day: 'Lighting: Bright Day',
-      night: 'Lighting: Starry Night',
+      day: 'Day',
+      night: 'Night',
     };
     setState((prev) => {
       const idx = order.indexOf(prev.lightingMode);
@@ -926,7 +925,7 @@ export default function App() {
                   <Sparkles className="h-4 w-4 text-[#ffd97a]" />
                 )}
                 <span>
-                  {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto Sky'}
+                  {state.lightingMode === 'day' ? 'Day' : 'Night'}
                 </span>
               </button>
 
