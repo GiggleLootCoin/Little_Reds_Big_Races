@@ -1320,10 +1320,10 @@ export class RaceEngine {
     const aspect = this.camera.aspect || 1;
     // Smooth continuous framing across narrow phones, portrait tablets, desktop, and ultrawide
     const portraitZoom =
-      aspect < 0.65 ? 1.08
-      : aspect < 0.95 ? THREE.MathUtils.lerp(1.08, 0.84, (aspect - 0.65) / 0.3)
-      : aspect > 2.0 ? 0.92
-      : 1.0;
+      aspect < 0.65 ? 0.88
+      : aspect < 0.95 ? THREE.MathUtils.lerp(0.88, 0.78, (aspect - 0.65) / 0.3)
+      : aspect > 2.0 ? 0.86
+      : 0.9;
     const fovOffset = aspect < 0.7 ? 2 : aspect > 2.15 ? -4 : 0;
     let targetFov = 48 + fovOffset;
 
@@ -1389,16 +1389,16 @@ export class RaceEngine {
       getTrackProfile(this.currentEvent.id, focusX + 2.5, _trackSample);
       const finishPull = isFinalLap ? smoothstep(0.70, 1.0, prog) : 0;
       const camX = THREE.MathUtils.lerp(focusX + 6.4, TRACK_FINISH_X + 7.2, finishPull * 0.52);
-      const camY = _trackSample.y + THREE.MathUtils.lerp(Math.min(13.5, 5.2 + hw * 0.34), 4.8 + hw * 0.22, finishPull);
+      const camY = _trackSample.y + THREE.MathUtils.lerp(Math.min(10.5, 4.35 + hw * 0.25), 4.1 + hw * 0.18, finishPull);
       const camZ =
         _trackSample.z +
         THREE.MathUtils.lerp(
-          Math.min(23, (8.0 + hw * 0.68) * portraitZoom),
-          Math.min(20, (7.4 + hw * 0.64) * portraitZoom),
+          Math.min(18, (6.2 + hw * 0.48) * portraitZoom),
+          Math.min(16, (5.8 + hw * 0.44) * portraitZoom),
           finishPull
         );
       _camPos.set(camX, camY, camZ);
-      _camTarget.set(focusX + 6.0 - finishPull * 2.8, _trackSample.y + 1.35, _trackSample.z);
+      _camTarget.set(focusX + 4.4 - finishPull * 2.1, _trackSample.y + 1.2, _trackSample.z);
       targetFov = 48 + Math.sin(Math.PI * prog) * 2.5;
     }
 
