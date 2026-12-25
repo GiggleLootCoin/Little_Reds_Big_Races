@@ -426,19 +426,20 @@ export default function App() {
               }
             }
 
-            setState((prev) => ({
-              ...prev,
-              selectedEventId: ev.id,
-              audio: nextTrackSlug ? { ...prev.audio, selectedTrackId: nextTrackSlug } : prev.audio,
-            }));
             const nextSlots = slotsRef.current;
             if (engineRef.current) {
+              // Do not persist the new selection until its 3D scene has built successfully.
               engineRef.current.rebuildScene(ev, nextSlots);
               engineRef.current.setPhase(nextPhase);
               if (openArena) {
                 engineRef.current.resetToLine(nextSlots);
               }
             }
+            setState((prev) => ({
+              ...prev,
+              selectedEventId: ev.id,
+              audio: nextTrackSlug ? { ...prev.audio, selectedTrackId: nextTrackSlug } : prev.audio,
+            }));
           } catch (err) {
             console.error('Failed to switch race world:', err);
           } finally {
