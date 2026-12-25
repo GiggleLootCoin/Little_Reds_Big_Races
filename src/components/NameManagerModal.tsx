@@ -238,17 +238,21 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
           {tab === 'list' && (
             <div className="space-y-5">
               {/* Add single name */}
-              <form onSubmit={handleAddSingle} className="flex flex-col gap-2.5 sm:flex-row">
+              <form onSubmit={(e) => { e.preventDefault(); handleAddSingle(); }} className="flex flex-col gap-2.5 sm:flex-row">
                 <input
                   type="text"
                   value={singleName}
                   onChange={(e) => setSingleName(e.target.value)}
-                  placeholder="Enter a racer name…"
+                  placeholder="Type a racer name here"
+                  aria-label="New racer name"
+                  autoComplete="off"
+                  enterKeyHint="done"
                   maxLength={28}
                   className="min-h-[48px] flex-1 rounded-xl border border-white/18 bg-[#0b0f17] px-4 text-sm text-white placeholder:text-slate-400 focus:border-[#ffe08a] focus:outline-none"
                 />
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={handleAddSingle}
                   className="btn-championship flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold whitespace-nowrap sm:w-auto"
                 >
                   <Plus className="h-4 w-4" />
@@ -450,7 +454,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
         {/* Footer */}
         <div className="flex items-center justify-between gap-4 border-t border-white/10 bg-[#0d111a]/80 px-4 pt-3 sm:px-8 sm:py-4 safe-bottom">
           <div className="text-xs sm:text-sm text-slate-300">
-            Changes save automatically on this device.
+            Names update the race lineup immediately and save on this device.
           </div>
           <button
             type="button"
