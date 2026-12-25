@@ -280,8 +280,11 @@ export class RaceEngine {
     const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined;
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
 
+    // Prefer balanced visuals on entry-level phones rather than forcing the visibly
+    // stripped performance tier. Balanced keeps real scene shadows and richer
+    // material filtering while still capping render scale for mobile stability.
     if (isBudgetMobileGpu || (typeof devMem === 'number' && devMem <= 4)) {
-      return 'performance';
+      return 'balanced';
     }
     if (this.isMobileGpu || isSmallScreen || (typeof cores === 'number' && cores <= 4)) {
       return 'balanced';
