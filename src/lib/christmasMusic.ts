@@ -860,7 +860,7 @@ class ChristmasMusicEngine {
       } else {
         this.nextStepTime = now + 0.05;
         this.runLookaheadScheduler();
-        this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 40);
+        this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 25);
         if (masterId) {
           void this.loadMasterBuffer(masterId);
         }
@@ -1256,18 +1256,15 @@ class ChristmasMusicEngine {
       this.nextStepTime = this.ctx.currentTime + 0.06;
     }
 
-    // Schedule well ahead to prevent audible gaps when mobile browsers briefly stall JS timers.
-    const scheduleAheadTime = 0.5;
+    // Keep a generous sample-accurate queue ahead of the JS timer. Phones can
+    // briefly throttle timers during rendering, touch input, or power saving;
+    // scheduling 1.25 seconds ahead prevents those stalls becoming audible gaps.
+    // Never auto-change songs during playback: the selected score continues
+    // indefinitely until the user explicitly stops or chooses another track.
+    const scheduleAheadTime = 1.25;
     while (this.nextStepTime < this.ctx.currentTime + scheduleAheadTime) {
       const bar = Math.floor(this.stepIndex / stepsPerBar);
       const stepInBar = this.stepIndex % stepsPerBar;
-
-      // Rotate smoothly every 32 bars outside preview
-      if (!this.previewing && stepInBar === 0 && bar > 0 && bar % 32 === 0) {
-        this.nextTrack();
-        return;
-      }
-
       this.scheduleSubBeat(bar, stepInBar, stepsPerBar, beat, stepDur, this.nextStepTime);
       this.nextStepTime += stepDur;
       this.stepIndex++;
