@@ -3646,10 +3646,6 @@ function addWorldScenery(
   const scenicDark = new THREE.MeshStandardMaterial({ color: '#263143', roughness: 0.52, metalness: 0.24 });
   const scenicWater = new THREE.MeshStandardMaterial({ color: '#27b8d8', roughness: 0.22, metalness: 0.28, transparent: true, opacity: 0.78 });
   const scenicCandy = new THREE.MeshStandardMaterial({ color: '#ffb3cb', roughness: 0.28, metalness: 0.06 });
-  const scenicWhite = new THREE.MeshStandardMaterial({ color: '#fff6e7', roughness: 0.34, metalness: 0.08 });
-  const scenicDark = new THREE.MeshStandardMaterial({ color: '#263143', roughness: 0.52, metalness: 0.24 });
-  const scenicWater = new THREE.MeshStandardMaterial({ color: '#27b8d8', roughness: 0.22, metalness: 0.28, transparent: true, opacity: 0.78 });
-  const scenicCandy = new THREE.MeshStandardMaterial({ color: '#ffb3cb', roughness: 0.28, metalness: 0.06 });
   const scenicGeo: THREE.BufferGeometry[] = [
     new THREE.CylinderGeometry(0.7, 1.05, 7.4, 12),
     new THREE.ConeGeometry(1.55, 2.8, 8),
