@@ -5507,7 +5507,9 @@ export function buildRaceWorld(
 
   const resolvedTier: Exclude<QualityTier, 'auto'> = isSoftwareGl ? 'performance' : qualityTier;
   const enableShadows = !isSoftwareGl && resolvedTier !== 'performance';
-  const shadowSize = resolvedTier === 'high' ? 2048 : 1024;
+  // Balanced mobile tier uses a mid-resolution shadow atlas: sharper silhouettes
+  // than the old 1024 map, while avoiding the full high-tier memory cost.
+  const shadowSize = resolvedTier === 'high' ? 2048 : resolvedTier === 'balanced' ? 1536 : 1024;
 
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
   const defaultNight = ['reindeer', 'penguin', 'polarbear', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market', 'turkey', 'nutcracker'].includes(event.id);
