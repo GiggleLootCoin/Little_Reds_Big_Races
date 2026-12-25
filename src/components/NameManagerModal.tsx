@@ -74,6 +74,10 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
       flash('Type a name first.');
       return;
     }
+    if (names.length >= 100) {
+      flash('The roster limit is 100 names. Remove a name before adding another.');
+      return;
+    }
     if (avoidDuplicates && names.some((n) => n.toLowerCase() === cleaned.toLowerCase())) {
       flash(`"${cleaned}" is already in your list.`);
       return;
@@ -84,7 +88,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
   };
 
   const handleImportPaste = (replaceExisting: boolean) => {
-    const parsed = parseNamesInput(pasteText, avoidDuplicates);
+    const parsed = parseNamesInput(pasteText, avoidDuplicates).slice(0, 100);
     if (parsed.length === 0) {
       flash('Enter at least one name first.');
       return;
@@ -93,9 +97,9 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
       onChangeNames(parsed);
       flash(`Loaded ${parsed.length} names.`);
     } else {
-      const merged = avoidDuplicates ? dedupeNames([...names, ...parsed]) : [...names, ...parsed];
+      const merged = (avoidDuplicates ? dedupeNames([...names, ...parsed]) : [...names, ...parsed]).slice(0, 100);
       onChangeNames(merged);
-      flash(`Added ${merged.length - names.length} new names.`);
+      flash(`Added ${merged.length - names.length} new names${merged.length === 100 ? ' (100-name limit)' : ''}.`);
     }
     setPasteText('');
     setTab('list');
