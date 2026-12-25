@@ -1348,11 +1348,11 @@ function addTracksideSpectators(
 
   for (let i = 0; i < count; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const x = 3.2 + rng(i * 4.7) * (TRACK_LENGTH - 5.2) + rowStagger;
-    getTrackProfile(theme, x, prof);
     const crowdRow = Math.floor(i / 2) % 3;
     const rowDepth = crowdRow * (theme === 'car' ? 1.28 : 1.12);
     const rowStagger = (crowdRow % 2) * 0.72;
+    const x = 3.2 + rng(i * 4.7) * (TRACK_LENGTH - 5.2) + rowStagger;
+    getTrackProfile(theme, x, prof);
     const z = prof.z + side * (halfWidth + (theme === 'car' ? 5.1 : 2.25) + rowDepth + rng(i * 2.3) * 0.72);
     const sc = 1.02 + rng(i * 5.9) * 0.34;
     // Plant boots cleanly on the ground surface (coat bottom sits at 0.66*sc above soles)
