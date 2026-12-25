@@ -489,6 +489,7 @@ export default function App() {
     raceAudio.playClick();
     const order: LightingMode[] = ['day', 'night'];
     const labels: Record<LightingMode, string> = {
+      auto: 'Day',
       day: 'Day',
       night: 'Night',
     };
