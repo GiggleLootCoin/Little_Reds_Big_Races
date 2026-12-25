@@ -842,10 +842,12 @@ class ChristmasMusicEngine {
         src.loop = true;
         const mGain = this.ctx.createGain();
         const tNow = this.ctx.currentTime;
+        // Clean master playback: bypass the synth/reverb/compressor chain so
+        // recorded music stays clear and doesn't acquire a fuzzy, overloaded tone.
         mGain.gain.setValueAtTime(0.0001, tNow);
-        mGain.gain.linearRampToValueAtTime(0.62, tNow + 0.35);
+        mGain.gain.linearRampToValueAtTime(0.78, tNow + 0.12);
         src.connect(mGain);
-        mGain.connect(bus.dry);
+        mGain.connect(this.masterGain);
         src.start(tNow);
         this.activeBufferSource = src;
 
