@@ -122,12 +122,19 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
 
   const commitEdit = (idx: number) => {
     const cleaned = editingVal.replace(/\s+/g, ' ').trim().slice(0, 28);
-    if (cleaned) {
-      const copy = names.slice();
-      copy[idx] = cleaned;
-      onChangeNames(avoidDuplicates ? dedupeNames(copy) : copy);
+    if (!cleaned) {
+      flash('A racer name cannot be blank. Enter a name or cancel the edit.');
+      return;
     }
+    if (avoidDuplicates && names.some((name, index) => index !== idx && name.toLowerCase() === cleaned.toLowerCase())) {
+      flash(`"${cleaned}" is already in your list. Choose a different name.`);
+      return;
+    }
+    const copy = names.slice();
+    copy[idx] = cleaned;
+    onChangeNames(copy);
     setEditingIdx(null);
+    flash(`Updated racer ${idx + 1} to ${cleaned}.`);
   };
 
   return (
