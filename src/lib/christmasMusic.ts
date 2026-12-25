@@ -865,7 +865,7 @@ class ChristmasMusicEngine {
       } else {
         this.nextStepTime = now + 0.05;
         this.runLookaheadScheduler();
-        this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 25);
+        this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 40);
         if (masterId) {
           void this.loadMasterBuffer(masterId);
         }
@@ -1256,11 +1256,13 @@ class ChristmasMusicEngine {
     const stepsPerBar = info.beatsPerBar === 3 ? 6 : 8;
     const stepDur = (beat * info.beatsPerBar) / stepsPerBar;
 
-    if (this.nextStepTime < this.ctx.currentTime - 0.25) {
-      this.nextStepTime = this.ctx.currentTime + 0.04;
+    if (this.nextStepTime < this.ctx.currentTime - 0.75) {
+      // Recover from background-tab throttling without trying to replay missed notes.
+      this.nextStepTime = this.ctx.currentTime + 0.06;
     }
 
-    const scheduleAheadTime = 0.14;
+    // Schedule well ahead to prevent audible gaps when mobile browsers briefly stall JS timers.
+    const scheduleAheadTime = 0.5;
     while (this.nextStepTime < this.ctx.currentTime + scheduleAheadTime) {
       const bar = Math.floor(this.stepIndex / stepsPerBar);
       const stepInBar = this.stepIndex % stepsPerBar;
