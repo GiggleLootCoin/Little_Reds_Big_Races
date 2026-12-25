@@ -2689,6 +2689,42 @@ function buildMarketCocoa(primary: string, secondary: string, num: number): RigP
   cocoaPool.position.y = 1.16;
   body.add(saucer, mug, mugRim, handle, cocoaPool);
 
+  // Collectible-grade ceramic detailing: raised bands, double-glazed handle trim,
+  // a sculpted holiday medallion and tiny embossed studs catch light in motion.
+  const bandMat = makeMat('#f6d27a', 0.2, 0.72, { clearcoat: 0.9, clearcoatRoughness: 0.12 });
+  const accentMat = makeMat(variant % 3 === 0 ? '#e63a4d' : variant % 3 === 1 ? '#176b49' : '#2468a8', 0.18, 0.12, { clearcoat: 0.92 });
+  const bandLower = new THREE.Mesh(new THREE.TorusGeometry(0.505, 0.018, 10, 32), bandMat);
+  bandLower.rotation.x = Math.PI / 2;
+  bandLower.position.y = 0.39;
+  const bandUpper = new THREE.Mesh(new THREE.TorusGeometry(0.535, 0.014, 10, 32), bandMat);
+  bandUpper.rotation.x = Math.PI / 2;
+  bandUpper.position.y = 1.02;
+  const handleInset = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.024, 10, 24), bandMat);
+  handleInset.position.set(-0.56, 0.72, 0);
+  const medallion = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.025, 10, 28), bandMat);
+  medallion.position.set(0.02, 0.72, 0.515);
+  const medallionFill = new THREE.Mesh(new THREE.CircleGeometry(0.16, 24), accentMat);
+  medallionFill.position.set(0.02, 0.72, 0.512);
+  const starShape = new THREE.Shape();
+  for (let p = 0; p < 10; p++) {
+    const a = p * Math.PI / 5 - Math.PI / 2;
+    const r = p % 2 === 0 ? 0.105 : 0.047;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    if (p === 0) starShape.moveTo(x, y); else starShape.lineTo(x, y);
+  }
+  starShape.closePath();
+  const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.018, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.008, bevelThickness: 0.006, curveSegments: 6 });
+  const star = new THREE.Mesh(starGeo, bandMat);
+  star.position.set(0.02, 0.72, 0.53);
+  const studs: THREE.Mesh[] = [];
+  for (let d = 0; d < 8; d++) {
+    const a = d * Math.PI / 4;
+    const stud = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), bandMat);
+    stud.position.set(0.02 + Math.cos(a) * 0.235, 0.72 + Math.sin(a) * 0.235, 0.52);
+    studs.push(stud);
+  }
+  body.add(bandLower, bandUpper, handleInset, medallion, medallionFill, star, ...studs);
+
   const creamPts: THREE.Vector3[] = [];
   for (let i = 0; i <= 36; i++) {
     const f = i / 36;
