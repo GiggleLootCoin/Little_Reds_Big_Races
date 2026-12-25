@@ -30,7 +30,9 @@ export function getLeafSprayTexture(
   const cached = texCache.get(key);
   if (cached) return cached;
 
-  const size = 256;
+  // 512px alpha texture keeps leaf edges crisp on close race cameras without
+  // multiplying the number of foliage meshes or draw calls.
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
