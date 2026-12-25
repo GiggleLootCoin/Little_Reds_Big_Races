@@ -160,7 +160,8 @@ export class RaceEngine {
     // Keep GPU memory and fill-rate under control on phones; retain full detail on larger displays.
     const maxDpr = isSmallScreen ? 1.1 : 2;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    // Mobile shadow maps are disproportionately expensive; baked/contact shadows remain visible.
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl && !isSmallScreen;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = true;
     this.renderer.sortObjects = true;
