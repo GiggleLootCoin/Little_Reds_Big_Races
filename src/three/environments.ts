@@ -3625,6 +3625,108 @@ function addWorldScenery(
   const theme = event.id;
   const tp: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
   addArtworkBackdrop(parent, halfWidth, event, isNight, disposables);
+
+  // Event-specific scenic dressing: a distinct focal landmark and foreground
+  // signature for each race world. Keep the reusable geometry/material set small
+  // so the richer silhouettes remain practical on entry-level Android hardware.
+  const scenicMat = new THREE.MeshStandardMaterial({
+    color: event.accentHex,
+    roughness: 0.42,
+    metalness: ['nutcracker', 'car', 'train', 'market'].includes(theme) ? 0.22 : 0.04,
+    emissive: isNight ? event.accentHex : '#000000',
+    emissiveIntensity: isNight ? 0.12 : 0,
+  });
+  const scenicTrim = new THREE.MeshStandardMaterial({ color: event.secondaryHex, roughness: 0.34, metalness: 0.18 });
+  const scenicLight = new THREE.MeshStandardMaterial({
+    color: '#fff0b8', emissive: '#ffb34d',
+    emissiveIntensity: isNight ? 1.45 : 0.32, toneMapped: false,
+  });
+  const scenicStone = new THREE.MeshStandardMaterial({ color: '#d5e0eb', roughness: 0.76 });
+  const scenicGeo: THREE.BufferGeometry[] = [
+    new THREE.CylinderGeometry(0.7, 1.05, 7.4, 12),
+    new THREE.ConeGeometry(1.55, 2.8, 8),
+    new THREE.TorusGeometry(2.1, 0.26, 10, 32),
+    new THREE.BoxGeometry(3.2, 0.28, 0.32),
+    new THREE.SphereGeometry(0.34, 12, 8),
+    new THREE.CylinderGeometry(0.12, 0.2, 2.4, 8),
+    new THREE.BoxGeometry(1.2, 0.16, 0.22),
+  ];
+  disposables.push(scenicMat, scenicTrim, scenicLight, scenicStone, ...scenicGeo);
+  const addScenicMesh = (
+    geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number,
+    sx = 1, sy = 1, sz = 1, rotY = 0
+  ) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(sx, sy, sz);
+    mesh.rotation.y = rotY;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const focalX = TRACK_LENGTH * 0.32;
+  const farZ = halfWidth + 24;
+  switch (theme) {
+    case 'penguin':
+    case 'polarbear':
+      // Sculpted ice spires and luminous glacier hoops frame the arctic worlds.
+      for (let side of [-1, 1]) {
+        addScenicMesh(scenicGeo[0], scenicStone, focalX, 3.5, side * farZ, 1.8, 1, 1.25);
+        addScenicMesh(scenicGeo[1], scenicMat, focalX - 4.2, 8.4, side * (farZ + 2), 2.4, 1.9, 2.2);
+        const hoop = addScenicMesh(scenicGeo[2], scenicTrim, focalX + 2.5, 7.2, side * (farZ + 1), 1.35, 1.5, 1);
+        hoop.rotation.x = Math.PI / 2;
+      }
+      break;
+    case 'duck':
+      // Garden regatta: reed beds, lily-pad platforms and elegant willow-like arcs.
+      for (let side of [-1, 1]) {
+        for (let i = 0; i < 7; i++) {
+          const x = -8 + i * 15;
+          addScenicMesh(scenicGeo[5], scenicTrim, x, 1.2, side * (halfWidth + 4), 0.7, 1.1 + (i % 3) * 0.35, 0.7, i * 0.32);
+          addScenicMesh(scenicGeo[4], scenicMat, x + 1.4, 0.15, side * (halfWidth + 5.2), 1.5, 0.18, 1.15);
+        }
+      }
+      break;
+    case 'nutcracker':
+    case 'santa':
+    case 'market':
+    case 'gifts':
+      // Festive palace/street entrance: paired gold towers and a crown-shaped arch.
+      for (let side of [-1, 1]) {
+        addScenicMesh(scenicGeo[0], scenicMat, focalX, 4.1, side * farZ, 1.15, 1.1, 1.1);
+        addScenicMesh(scenicGeo[1], scenicTrim, focalX, 9.1, side * farZ, 2.2, 1.65, 2.1);
+        addScenicMesh(scenicGeo[2], scenicTrim, focalX + 1.4, 7.1, side * (farZ + 1), 1.2, 1.25, 1);
+      }
+      break;
+    case 'car':
+    case 'train':
+      // Night speed worlds: tall stadium floodlight masts and luminous gantry bars.
+      for (let side of [-1, 1]) {
+        addScenicMesh(scenicGeo[5], scenicMat, focalX, 6.4, side * (halfWidth + 12), 1.1, 3.2, 1.1);
+        addScenicMesh(scenicGeo[4], scenicLight, focalX, 10.1, side * (halfWidth + 12), 3.3, 1.2, 2.4);
+        addScenicMesh(scenicGeo[3], scenicTrim, focalX + 5.5, 8.2, side * (halfWidth + 10), 1.7, 1.1, 1);
+      }
+      break;
+    case 'gingerbread':
+    case 'candy':
+    case 'cake':
+      // Candy worlds: oversized confectionery towers, striped arch accents and bulbs.
+      for (let side of [-1, 1]) {
+        addScenicMesh(scenicGeo[0], scenicMat, focalX, 4.2, side * farZ, 1.25, 1.2, 1.2);
+        addScenicMesh(scenicGeo[1], scenicTrim, focalX - 3.1, 8.3, side * farZ, 2.0, 1.45, 2.0);
+        addScenicMesh(scenicGeo[4], scenicLight, focalX + 2.8, 7.4, side * (farZ + 1), 1.8, 1.4, 1.8);
+      }
+      break;
+    default:
+      // The remaining animal and fantasy races receive a jewel-colored sculptural
+      // skyline, keeping their own event palette instead of the same gray backdrop.
+      for (let side of [-1, 1]) {
+        addScenicMesh(scenicGeo[0], scenicMat, focalX, 3.6, side * farZ, 1.3, 1.2, 1.2);
+        addScenicMesh(scenicGeo[1], scenicTrim, focalX - 3.2, 8.2, side * farZ, 2.1, 1.5, 2.1);
+        addScenicMesh(scenicGeo[2], scenicMat, focalX + 2.4, 6.8, side * (farZ + 1), 1.15, 1.2, 1);
+      }
+  }
   // Event-specific landmark silhouettes give each race a recognizable focal set piece.
   const landmarkMat = new THREE.MeshStandardMaterial({
     color: event.id === 'penguin' || event.id === 'polarbear' ? '#8ed9f2'
