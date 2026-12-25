@@ -999,8 +999,12 @@ function addTracksideSpectators(
   disposables: Array<{ dispose: () => void }>,
   anim: WorldAnimators
 ): void {
-  // Dense, staggered spectator banks: enough individual fans to read as a real event crowd.
-  const count = theme === 'car' ? 216 : 144;
+  // Scale the instanced crowd to the actual viewport: preserve a visible audience on phones
+  // without forcing hundreds of detailed instanced people through a small mobile GPU.
+  const compactViewport = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
+  const count = compactViewport
+    ? (theme === 'car' ? 84 : 64)
+    : (theme === 'car' ? 216 : 144);
   const faceTextures = [0, 1, 2, 3].map((v) => createSpectatorFaceTexture(v));
 
   // Tailored layered winter parka / stadium jacket (shoulder slope, cinched waist, flared skirt hem, collar)
