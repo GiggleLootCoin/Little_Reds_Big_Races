@@ -3387,7 +3387,8 @@ function addWorldScenery(
       const mesaTex = createDesertSandstoneTexture(maxAnisotropy);
       const mesaMat = new THREE.MeshStandardMaterial({ map: mesaTex, roughness: 0.9 });
       const sageMat = new THREE.MeshStandardMaterial({ color: '#6b7e50', roughness: 0.92 });
-      const timberTex = createWeatheredWoodTexture(maxAnisotropy);\n      const woodMat = new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.9 });
+      const timberTex = createWeatheredWoodTexture(maxAnisotropy);
+      const woodMat = new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.9 });
       const terraMat = new THREE.MeshStandardMaterial({ color: '#b85c34', roughness: 0.8 });
       const lanternMat = new THREE.MeshStandardMaterial({
         color: '#ffdf8c',
@@ -3511,7 +3512,9 @@ function addWorldScenery(
           brace.rotation.z = bladeIndex * Math.PI * 0.5;
           rotor.add(brace);
         }
-        const axleGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.9, 12);\n        disposables.push(axleGeo);\n        const axle = new THREE.Mesh(axleGeo, millIronMat);
+        const axleGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.9, 12);
+        disposables.push(axleGeo);
+        const axle = new THREE.Mesh(axleGeo, millIronMat);
         axle.rotation.x = Math.PI / 2;
         rotor.add(axle);
         anim.spinners.push({ obj: rotor, axis: 'z', speed: 0.42 + i * 0.08 });
