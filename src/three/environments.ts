@@ -3449,6 +3449,94 @@ function createAuroraMaterial(colorHex: string, opacity = 0.42): THREE.ShaderMat
  * 20 completely distinct, richly crafted 3D worlds with curved & undulating courses,
  * sculpted organic geometry, and zero cross-world theme contamination.
  */
+/** Artwork-level skyline and landmark dressing shared by every race world.
+ * Uses a small reusable geometry/material set and low-poly instancing so the richer
+ * scene silhouette stays practical on entry-level Android GPUs. */
+function addArtworkBackdrop(
+  parent: THREE.Group,
+  halfWidth: number,
+  event: RaceEventDef,
+  isNight: boolean,
+  disposables: Array<{ dispose: () => void }>
+): void {
+  const theme = event.id;
+  const winter = ['penguin','polarbear','snowman','santa','sleigh','reindeer','elf','gingerbread','caroler','market','gifts','tree','train','nutcracker'].includes(theme);
+  const sweet = ['gingerbread','candy','cake','gifts','market'].includes(theme);
+  const palace = ['nutcracker','santa','gifts','cake'].includes(theme);
+  const warm = ['duck','donkey','turkey','car'].includes(theme);
+  const ridgeMat = new THREE.MeshStandardMaterial({ color: winter ? '#637d9c' : warm ? '#4d7860' : '#735b86', roughness: 0.94, flatShading: true });
+  const farMat = new THREE.MeshStandardMaterial({ color: winter ? '#a8c5dc' : warm ? '#8bb5a0' : '#b7a0c9', roughness: 1, flatShading: true });
+  const wallMat = new THREE.MeshStandardMaterial({ color: sweet ? '#b65a39' : palace ? '#742d4a' : winter ? '#5d718b' : '#4b7463', roughness: 0.78, flatShading: true });
+  const roofMat = new THREE.MeshStandardMaterial({ color: sweet ? '#e14b58' : palace ? '#d6a34a' : winter ? '#253b58' : '#344e43', roughness: 0.58, metalness: palace ? 0.16 : 0.02 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: sweet ? '#ffe5a5' : '#e9d8bb', roughness: 0.48, metalness: palace ? 0.22 : 0.02 });
+  const windowMat = new THREE.MeshStandardMaterial({ color: '#ffd88a', emissive: '#ff9b35', emissiveIntensity: isNight ? 1.65 : 0.42, roughness: 0.3, toneMapped: false });
+  disposables.push(ridgeMat, farMat, wallMat, roofMat, trimMat, windowMat);
+  const ridgeGeo = new THREE.ConeGeometry(1, 1, 5);
+  const houseGeo = new THREE.BoxGeometry(1, 1, 1);
+  const roofGeo = new THREE.ConeGeometry(0.78, 0.52, 4);
+  const windowGeo = new THREE.BoxGeometry(0.14, 0.2, 0.035);
+  const trimGeo = new THREE.BoxGeometry(1.06, 0.08, 1.06);
+  disposables.push(ridgeGeo, houseGeo, roofGeo, windowGeo, trimGeo);
+  const ridges: THREE.InstancedMesh[] = [];
+  for (const [geo, mat, count] of [[ridgeGeo, farMat, 26], [ridgeGeo, ridgeMat, 22]] as const) {
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    for (let i = 0; i < count; i++) {
+      const x = -18 + i * 5.7;
+      const z = (i % 2 ? -1 : 1) * (halfWidth + 24 + (i % 5) * 4.8);
+      const h = 9 + ((i * 13) % 17);
+      _specDummy.position.set(x, h * 0.34, z);
+      _specDummy.rotation.set(0, (i % 3) * 0.18, 0);
+      _specDummy.scale.set(8 + (i % 4) * 3, h, 5 + (i % 3) * 2);
+      _specDummy.updateMatrix();
+      mesh.setMatrixAt(i, _specDummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.frustumCulled = false;
+    parent.add(mesh);
+    ridges.push(mesh);
+  }
+  // Landmark buildings on both banks: roof, lit windows, trim and varied heights create
+  // a readable miniature set rather than a flat generic horizon.
+  for (let side of [-1, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const x = -8 + i * 12.4;
+      const z = side * (halfWidth + 10.5 + (i % 3) * 2.3);
+      const h = 3.6 + (i % 4) * 1.45;
+      const building = new THREE.Group();
+      const body = new THREE.Mesh(houseGeo, wallMat);
+      body.scale.set(4.2 + (i % 3) * 0.7, h, 3.3);
+      body.position.y = h / 2;
+      body.castShadow = true;
+      building.add(body);
+      const roof = new THREE.Mesh(roofGeo, roofMat);
+      roof.position.y = h + 0.25;
+      roof.scale.set(3.1, 1.65, 2.8);
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = true;
+      building.add(roof);
+      const sill = new THREE.Mesh(trimGeo, trimMat);
+      sill.position.y = 0.12;
+      sill.scale.set(4.15, 1, 3.25);
+      building.add(sill);
+      for (let w = -1; w <= 1; w++) {
+        const window = new THREE.Mesh(windowGeo, windowMat);
+        window.position.set(w * 1.15, h * 0.57, 1.68);
+        building.add(window);
+        const window2 = window.clone();
+        window2.position.z = -1.68;
+        building.add(window2);
+      }
+      building.position.set(x, sampleAtBackdropHeight(theme, x), z);
+      building.rotation.y = side > 0 ? Math.PI : 0;
+      parent.add(building);
+    }
+  }
+}
+function sampleAtBackdropHeight(theme: RaceThemeId, x: number): number {
+  const p = getTrackProfile(theme, x);
+  return p.y - 0.18;
+}
+
 function addWorldScenery(
   parent: THREE.Group,
   halfWidth: number,
@@ -3460,6 +3548,7 @@ function addWorldScenery(
 ): void {
   const theme = event.id;
   const tp: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
+  addArtworkBackdrop(parent, halfWidth, event, isNight, disposables);
   const sampleAt = (x: number): TrackSample => getTrackProfile(theme, x, tp);
 
   // Holiday/sweet garland bulbs along curved fences for festive worlds
