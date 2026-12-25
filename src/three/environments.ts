@@ -885,13 +885,21 @@ function addTracksideSpectators(
   const armGeo = new THREE.CapsuleGeometry(0.105, 0.42, 5, 9);
   const hairGeo = new THREE.SphereGeometry(0.245, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58);
   const scarfGeo = new THREE.TorusGeometry(0.19, 0.055, 6, 12);
+  const eyeGeo = new THREE.SphereGeometry(0.052, 10, 8);
+  const pupilGeo = new THREE.SphereGeometry(0.025, 8, 6);
+  const noseGeo = new THREE.SphereGeometry(0.045, 8, 6);
+  const mouthGeo = new THREE.SphereGeometry(0.034, 8, 6);
   const torsoMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.62, metalness: 0.02 });
   const skinMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
   const neckMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
   const armMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.66 });
   const hairMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82 });
   const scarfMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
-  disposables.push(torsoGeo, headGeo, neckGeo, armGeo, hairGeo, scarfGeo, torsoMat, skinMat, neckMat, armMat, hairMat, scarfMat);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: '#fffaf1', roughness: 0.3 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: '#211b1a', roughness: 0.24 });
+  const noseMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
+  const mouthMat = new THREE.MeshStandardMaterial({ color: '#713b38', roughness: 0.7 });
+  disposables.push(torsoGeo, headGeo, neckGeo, armGeo, hairGeo, scarfGeo, eyeGeo, pupilGeo, noseGeo, mouthGeo, torsoMat, skinMat, neckMat, armMat, hairMat, scarfMat, eyeMat, pupilMat, noseMat, mouthMat);
 
   const torsos = new THREE.InstancedMesh(torsoGeo, torsoMat, count);
   const heads = new THREE.InstancedMesh(headGeo, skinMat, count);
@@ -899,6 +907,10 @@ function addTracksideSpectators(
   const arms = new THREE.InstancedMesh(armGeo, armMat, count * 2);
   const hair = new THREE.InstancedMesh(hairGeo, hairMat, count);
   const scarves = new THREE.InstancedMesh(scarfGeo, scarfMat, count);
+  const eyes = new THREE.InstancedMesh(eyeGeo, eyeMat, count * 2);
+  const pupils = new THREE.InstancedMesh(pupilGeo, pupilMat, count * 2);
+  const noses = new THREE.InstancedMesh(noseGeo, skinMat, count);
+  const mouths = new THREE.InstancedMesh(mouthGeo, mouthMat, count);
 
   const jacketPalette =
     theme === 'candy' || theme === 'cake' || theme === 'unicorn'
@@ -946,13 +958,27 @@ function addTracksideSpectators(
     }
     _specDummy.position.set(x, yBase + 0.91, z); _specDummy.rotation.set(0, facing, rng(i * 41) * 0.12); _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); hair.setMatrixAt(i, _specDummy.matrix);
     _specDummy.position.set(x, yBase + 0.51, z); _specDummy.rotation.set(Math.PI / 2, facing, 0); _specDummy.scale.setScalar(scale * 0.92); _specDummy.updateMatrix(); scarves.setMatrixAt(i, _specDummy.matrix);
+    // Small face features make spectators read as people, not anonymous mannequins.
+    const fx = Math.sin(facing), fz = Math.cos(facing);
+    const rx = Math.cos(facing), rz = -Math.sin(facing);
+    for (let eye = 0; eye < 2; eye++) {
+      const offset = (eye === 0 ? -1 : 1) * 0.075 * scale;
+      _specDummy.position.set(x + fx * 0.205 * scale + rx * offset, yBase + 0.80 * scale, z + fz * 0.205 * scale + rz * offset);
+      _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); eyes.setMatrixAt(i * 2 + eye, _specDummy.matrix);
+      _specDummy.position.set(x + fx * 0.246 * scale + rx * offset, yBase + 0.80 * scale, z + fz * 0.246 * scale + rz * offset);
+      _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); pupils.setMatrixAt(i * 2 + eye, _specDummy.matrix);
+    }
+    _specDummy.position.set(x + fx * 0.235 * scale, yBase + 0.735 * scale, z + fz * 0.235 * scale);
+    _specDummy.scale.setScalar(scale); _specDummy.updateMatrix(); noses.setMatrixAt(i, _specDummy.matrix);
+    _specDummy.position.set(x + fx * 0.218 * scale, yBase + 0.665 * scale, z + fz * 0.218 * scale);
+    _specDummy.scale.set(scale * 1.15, scale * 0.55, scale * 0.55); _specDummy.updateMatrix(); mouths.setMatrixAt(i, _specDummy.matrix);
   }
 
-  for (const mesh of [torsos, heads, necks, arms, hair, scarves]) {
+  for (const mesh of [torsos, heads, necks, arms, hair, scarves, eyes, pupils, noses, mouths]) {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   }
-  parent.add(torsos, heads, necks, arms, hair, scarves);
+  parent.add(torsos, heads, necks, arms, hair, scarves, eyes, pupils, noses, mouths);
   // Keep animation compatible with existing spectator bob/wave timing.
   anim.spectators = { bodies: torsos, heads, basePos, phases, count };
 }
