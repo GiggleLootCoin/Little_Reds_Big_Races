@@ -302,6 +302,17 @@ export default function App() {
     };
   }, [flashNotice]);
 
+  // Apply every event selection after the 3D engine exists. Event selection can
+  // happen while the canvas is still booting; never silently drop that change.
+  useEffect(() => {
+    if (!engineReady || !engineRef.current) return;
+    const selectedEvent = EVENT_MAP[state.selectedEventId] || RACE_EVENTS[0];
+    const nextSlots = slotsRef.current;
+    engineRef.current.rebuildScene(selectedEvent, nextSlots);
+    engineRef.current.resetToLine(nextSlots);
+    engineRef.current.setPhase(phaseRef.current === 'title' ? 'ready' : phaseRef.current);
+  }, [engineReady, state.selectedEventId]);
+
   // Update engine camera mode immediately
   useEffect(() => {
     engineRef.current?.setCameraMode(state.cameraMode);
@@ -369,15 +380,8 @@ export default function App() {
       setRemainingSec(stateRef.current.durationSec);
       // Choosing an event enters its playable race setup instead of leaving the title screen unchanged.
       setPhase('ready');
-      const nextSlots = slotsRef.current;
-      // Switch the picker selection straight into the playable start-gate view.
-      // Rebuild the chosen world, reset racers to their line, then sync the engine
-      // phase so the React HUD and 3D scene cannot remain on the old title state.
-      if (engineRef.current) {
-        engineRef.current.rebuildScene(ev, nextSlots);
-        engineRef.current.resetToLine(nextSlots);
-        engineRef.current.setPhase('ready');
-      }
+      // The selected event is synchronised by the engine-ready effect below.
+      // This also covers a selection made while the 3D engine is still starting.
       setPhase('ready');
     },
     [christmasMusicOn]
