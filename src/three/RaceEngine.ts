@@ -157,7 +157,8 @@ export class RaceEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
-    const maxDpr = isSmallScreen ? 1.5 : 2;
+    // Keep GPU memory and fill-rate under control on phones; retain full detail on larger displays.
+    const maxDpr = isSmallScreen ? 1.1 : 2;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -220,7 +221,7 @@ export class RaceEngine {
 
     this.rebuildScene(initialEvent, initialSlots);
 
-    if (!this.isSoftwareGl && gl && !gl.isContextLost()) {
+    if (!isSmallScreen && !this.isSoftwareGl && gl && !gl.isContextLost()) {
       const hasHalfFloatRT =
         this.renderer.capabilities.isWebGL2 &&
         Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
