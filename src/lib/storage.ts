@@ -14,7 +14,7 @@ export function getDefaultState(): PersistedState {
       updatedAt: now - idx * 1000,
     })),
     selectedEventId: 'snowman',
-    durationSec: 15,
+    durationSec: 600,
     maxParticipants: 30,
     randomSampleFromPool: true,
     avoidDuplicates: true,
@@ -52,7 +52,7 @@ export function loadPersistedState(): PersistedState {
         : fallback.savedLists,
       selectedEventId: parsed.selectedEventId && EVENT_MAP[parsed.selectedEventId] ? parsed.selectedEventId : fallback.selectedEventId,
       durationSec: typeof parsed.durationSec === 'number'
-        ? Math.max(5, Math.min(300, Math.round(parsed.durationSec)))
+        ? Math.max(1, Math.min(86400, Math.round(parsed.durationSec)))
         : fallback.durationSec,
       maxParticipants: typeof parsed.maxParticipants === 'number'
         ? Math.max(2, Math.min(100, Math.round(parsed.maxParticipants)))
