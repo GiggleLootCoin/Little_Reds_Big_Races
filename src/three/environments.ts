@@ -18,6 +18,8 @@ import {
   createSkyDomeTexture,
   createSpectatorFaceTexture,
   createStoneWallTexture,
+  createWeatheredWoodTexture,
+  createDesertSandstoneTexture,
   createStripeTexture,
   createTrackBumpTexture,
   createTrackNormalTexture,
@@ -3382,10 +3384,10 @@ function addWorldScenery(
       const stuccoTex = createCottageWallTexture('#e5cda8', maxAnisotropy);
       const cactusMat = new THREE.MeshStandardMaterial({ color: '#3b7345', roughness: 0.85 });
       const hayMat = new THREE.MeshStandardMaterial({ color: '#d8aa45', roughness: 0.94 });
-      const mesaTex = createStoneWallTexture(maxAnisotropy, '#b56c42');
+      const mesaTex = createDesertSandstoneTexture(maxAnisotropy);
       const mesaMat = new THREE.MeshStandardMaterial({ map: mesaTex, roughness: 0.9 });
       const sageMat = new THREE.MeshStandardMaterial({ color: '#6b7e50', roughness: 0.92 });
-      const woodMat = new THREE.MeshStandardMaterial({ color: '#6b492c', roughness: 0.88 });
+      const timberTex = createWeatheredWoodTexture(maxAnisotropy);\n      const woodMat = new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.9 });
       const terraMat = new THREE.MeshStandardMaterial({ color: '#b85c34', roughness: 0.8 });
       const lanternMat = new THREE.MeshStandardMaterial({
         color: '#ffdf8c',
@@ -3393,7 +3395,7 @@ function addWorldScenery(
         emissiveIntensity: 1.6,
         toneMapped: false,
       });
-      disposables.push(stuccoTex, mesaTex, cactusMat, hayMat, mesaMat, sageMat, woodMat, terraMat, lanternMat);
+      disposables.push(stuccoTex, mesaTex, timberTex, cactusMat, hayMat, mesaMat, sageMat, woodMat, terraMat, lanternMat);
 
       const c1 = sampleAt(20);
       addVillageCottage(parent, 20, c1.y, c1.z - halfWidth - 11.5, c1.yaw, 1.15, stuccoTex, '#b55630', disposables, anim, 6.8, 4.2, false);
@@ -3509,7 +3511,7 @@ function addWorldScenery(
           brace.rotation.z = bladeIndex * Math.PI * 0.5;
           rotor.add(brace);
         }
-        const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.9, 12), millIronMat);
+        const axleGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.9, 12);\n        disposables.push(axleGeo);\n        const axle = new THREE.Mesh(axleGeo, millIronMat);
         axle.rotation.x = Math.PI / 2;
         rotor.add(axle);
         anim.spinners.push({ obj: rotor, axis: 'z', speed: 0.42 + i * 0.08 });
