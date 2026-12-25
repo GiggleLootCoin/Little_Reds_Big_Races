@@ -188,6 +188,7 @@ interface WorldAnimators {
     bodies: THREE.InstancedMesh;
     heads: THREE.InstancedMesh;
     arms: THREE.InstancedMesh;
+    hands: THREE.InstancedMesh;
     basePos: Float32Array;
     phases: Float32Array;
     count: number;
@@ -1008,7 +1009,7 @@ function addTracksideSpectators(
   }
   parent.add(torsos, heads, necks, arms, hair, scarves, eyes, pupils, noses, mouths, legs, hands, hats, hatTops);
   // Keep animation compatible with existing spectator bob/wave timing.
-  anim.spectators = { bodies: torsos, heads, arms, basePos, phases, count };
+  anim.spectators = { bodies: torsos, heads, arms, hands, basePos, phases, count };
 }
 
 function addTracksideFences(
@@ -3968,7 +3969,7 @@ export function buildRaceWorld(
       }
     }
     if (anim.spectators) {
-      const { bodies, heads, arms, basePos, phases, count } = anim.spectators;
+      const { bodies, heads, arms, hands, basePos, phases, count } = anim.spectators;
       for (let i = 0; i < count; i++) {
         const bounce = Math.abs(Math.sin(elapsed * 3.4 + phases[i])) * 0.24;
         const bx = basePos[i * 3];
@@ -3991,11 +3992,17 @@ export function buildRaceWorld(
           _specDummy.scale.setScalar(1);
           _specDummy.updateMatrix();
           arms.setMatrixAt(i * 2 + arm, _specDummy.matrix);
+          _specDummy.position.set(bx + side * 0.28, by + 0.73 + Math.max(0, wave) * 0.18, bz + (bz > 0 ? -0.03 : 0.03));
+          _specDummy.rotation.set(0, bz > 0 ? Math.PI : 0, side * (0.2 + Math.max(0, wave) * 0.35));
+          _specDummy.scale.setScalar(1);
+          _specDummy.updateMatrix();
+          hands.setMatrixAt(i * 2 + arm, _specDummy.matrix);
         }
       }
       bodies.instanceMatrix.needsUpdate = true;
       heads.instanceMatrix.needsUpdate = true;
       arms.instanceMatrix.needsUpdate = true;
+      hands.instanceMatrix.needsUpdate = true;
     }
   };
 
