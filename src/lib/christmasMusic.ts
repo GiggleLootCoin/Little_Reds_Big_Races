@@ -854,16 +854,26 @@ class ChristmasMusicEngine {
 
       };
 
+      const startSynthFallback = () => {
+        if (!this.playing || this.sessionSeq !== seq || !this.ctx || !bus || bus.disposed) return;
+        this.nextStepTime = this.ctx.currentTime + 0.05;
+        this.runLookaheadScheduler();
+        this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 25);
+      };
+
       const cachedMaster = masterId ? this.masterBufferCache.get(masterId) : undefined;
       if (cachedMaster) {
         startMasterBuffer(cachedMaster);
+      } else if (masterId) {
+        // Start the bundled soundtrack after its fetch/decode completes.
+        // Previously this promise was discarded, so the selected MP3 never played.
+        void this.loadMasterBuffer(masterId).then((buf) => {
+          if (!this.playing || this.sessionSeq !== seq || !this.ctx || !bus || bus.disposed) return;
+          if (buf) startMasterBuffer(buf);
+          else startSynthFallback();
+        });
       } else {
-        this.nextStepTime = now + 0.05;
-        this.runLookaheadScheduler();
-        this.schedulerTimer = window.setInterval(() => this.runLookaheadScheduler(), 25);
-        if (masterId) {
-          void this.loadMasterBuffer(masterId);
-        }
+        startSynthFallback();
       }
 
       this.onTrackChange?.(this.getCurrentTrack());
