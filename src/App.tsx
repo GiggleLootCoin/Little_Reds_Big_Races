@@ -462,7 +462,7 @@ export default function App() {
   }, [handleStartRace]);
 
   const handleDurationSelect = useCallback((sec: number) => {
-    const clean = Math.max(5, Math.min(300, Math.round(sec)));
+    const clean = Math.max(1, Math.min(86400, Math.round(sec)));
     raceAudio.unlock();
     raceAudio.playClick();
     setState((prev) => ({ ...prev, durationSec: clean }));
@@ -1267,14 +1267,14 @@ export default function App() {
                               : 'border border-white/12 bg-white/6 text-white hover:bg-white/15'
                           }`}
                         >
-                          {sec}s
+                          {sec < 60 ? `${sec}s` : `${sec / 60} min`}
                         </button>
                       ))}
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
                           const val = Number(customDurInput);
-                          if (!Number.isNaN(val) && val >= 5) {
+                          if (Number.isFinite(val) && val >= 1 && val <= 86400) {
                             handleDurationSelect(val);
                             setShowCustomDuration(false);
                           }
@@ -1283,8 +1283,8 @@ export default function App() {
                       >
                         <input
                           type="number"
-                          min={5}
-                          max={300}
+                          min={1}
+                          max={86400}
                           value={customDurInput}
                           onChange={(e) => setCustomDurInput(e.target.value)}
                           className="h-[38px] w-16 rounded-lg border border-white/15 bg-[#0c0f15] px-2 text-center font-mono-tabular text-xs text-white focus:border-[#f5d27a] focus:outline-none"
