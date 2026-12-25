@@ -98,6 +98,7 @@ export default function App() {
   const [showOpeningScreen, setShowOpeningScreen] = useState(true);
   const [loadingExiting, setLoadingExiting] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
+  const [engineReady, setEngineReady] = useState(false);
   const [christmasMusicOn, setChristmasMusicOn] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<MusicTrackInfo>(() => christmasMusic.getCurrentTrack());
   const [phase, setPhase] = useState<RacePhase>('title');
@@ -154,47 +155,33 @@ export default function App() {
     }, 440);
   }, []);
 
-  // Silky-smooth 60fps 0% → 100% candy-cane loading bar (~3.1s) with clear climbing digits
+  // Loading progress follows real engine initialization; it never declares the track ready on a timer.
   useEffect(() => {
     if (!showOpeningScreen) return;
-    setLoadingProgress(0);
     setLoadingExiting(false);
-    const totalMs = 3100;
+    if (engineReady) {
+      setLoadingProgress(100);
+      const finishTimer = window.setTimeout(() => dismissOpeningScreen(), 260);
+      return () => window.clearTimeout(finishTimer);
+    }
+
+    setLoadingProgress(0);
     const startedAt = performance.now();
     let rafId = 0;
-    let finishTimer = 0;
     let lastPct = -1;
-
     const step = (now: number) => {
       const elapsed = Math.max(0, now - startedAt);
-      const linear = Math.min(1, elapsed / totalMs);
-      // Smooth steady climb with gentle S-curve easing so every percentage tick reads cleanly
-      const eased = linear < 0.5
-        ? 2 * linear * linear
-        : 1 - Math.pow(-2 * linear + 2, 2) / 2;
-      const pct = Math.min(100, Math.round(eased * 100));
+      // Ease toward 92% while the real 3D world is being built; reserve 100% for readiness.
+      const pct = Math.min(92, Math.floor(92 * (1 - Math.exp(-elapsed / 2200))));
       if (pct !== lastPct) {
         lastPct = pct;
         setLoadingProgress(pct);
       }
-      if (linear < 1) {
-        rafId = requestAnimationFrame(step);
-      } else {
-        setLoadingProgress(100);
-        finishTimer = window.setTimeout(() => dismissOpeningScreen(), 320);
-      }
+      rafId = requestAnimationFrame(step);
     };
     rafId = requestAnimationFrame(step);
-    const safetyTimer = window.setTimeout(() => {
-      setLoadingProgress(100);
-      dismissOpeningScreen();
-    }, 4200);
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.clearTimeout(finishTimer);
-      window.clearTimeout(safetyTimer);
-    };
-  }, [showOpeningScreen, dismissOpeningScreen]);
+    return () => cancelAnimationFrame(rafId);
+  }, [showOpeningScreen, engineReady, dismissOpeningScreen]);
 
   // Persist settings/lists/history to localStorage
   useEffect(() => {
@@ -271,7 +258,10 @@ export default function App() {
   // Mount isolated Three.js RaceEngine slightly after first paint so the 0% loading screen renders instantaneously
   useEffect(() => {
     const mount = canvasMountRef.current;
-    if (!mount) return;
+    if (!mount) {
+      setEngineReady(true);
+      return;
+    }
 
     let engine: RaceEngine | null = null;
     let cancelled = false;
@@ -347,8 +337,10 @@ export default function App() {
           engine.attachLabelsLayer(labelsMountRef.current);
         }
         engineRef.current = engine;
+        setEngineReady(true);
       } catch (err) {
         console.error('3D engine failed to start:', err);
+        setEngineReady(true);
         flashNotice('3D graphics could not start on this device. Try reloading or closing extra tabs.');
       }
     }, 90);
