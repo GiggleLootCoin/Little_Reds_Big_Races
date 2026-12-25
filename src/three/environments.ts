@@ -1179,7 +1179,7 @@ function addTracksideSpectators(
     qualityTier === 'performance'
       ? (theme === 'car' ? 56 : 42)
       : qualityTier === 'balanced'
-      ? (theme === 'car' ? 108 : 84)
+      ? (theme === 'car' ? 156 : 132)
       : (theme === 'car' ? 216 : 144);
   const faceTextures = [0, 1, 2, 3].map((v) => createSpectatorFaceTexture(v));
 
