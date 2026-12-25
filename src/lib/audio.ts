@@ -899,13 +899,20 @@ class RaceAudioEngine {
     };
     scheduleNext();
 
-    // Occasional distant stadium crowd cheer swell so the arena stays lively during long heats
+    // Long, layered procedural crowd ambience. Vary timing, duration and stereo
+    // position so cheers feel like a living stadium, not a tiny repeating cue.
     const scheduleCrowdWave = () => {
       if (!this.atmosphereActive || this.atmosphereSeq !== seq || this.muted) return;
-      const waitMs = 9500 + Math.random() * 5500;
+      const waitMs = 18000 + Math.random() * 12000;
       this.crowdWaveTimer = window.setTimeout(() => {
         if (!this.atmosphereActive || this.atmosphereSeq !== seq || this.muted) return;
-        this.playCrowdSwell(2.6 + Math.random() * 1.2, 0.065 + Math.random() * 0.03, 0, (Math.random() - 0.5) * 0.55);
+        const pan = (Math.random() - 0.5) * 0.82;
+        const duration = 6.5 + Math.random() * 3.5;
+        const gain = 0.045 + Math.random() * 0.025;
+        this.playCrowdSwell(duration, gain, 0, pan);
+        // A second, quieter distant group gives the main cheer a wider,
+        // less synthetic stadium response without introducing outside audio.
+        this.playCrowdSwell(duration * 0.72, gain * 0.58, 1.4 + Math.random() * 1.2, -pan * 0.8);
         scheduleCrowdWave();
       }, waitMs);
     };
