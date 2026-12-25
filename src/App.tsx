@@ -463,6 +463,10 @@ export default function App() {
   const handleStartRace = useCallback(
     (reshuffle = false) => {
       raceAudio.unlock();
+      if (!engineRef.current) {
+        flashNotice('The 3D race is still loading. Please wait a moment and try again.');
+        return;
+      }
       if (stateRef.current.activeNames.length < 2) {
         flashNotice('Add at least 2 racer names to start a race.');
         setNamesOpen(true);
