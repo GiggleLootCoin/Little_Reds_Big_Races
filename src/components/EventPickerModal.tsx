@@ -79,7 +79,7 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({ open, onClos
           {visibleEvents.map((event: RaceEventDef) => {
             const active = event.id === selectedEventId;
             return <button key={event.id} type="button" onClick={() => onSelectEvent(event.id)} aria-pressed={active} className={`event-card-frame group flex h-auto min-h-[256px] w-full min-w-0 shrink-0 cursor-pointer flex-col overflow-hidden rounded-xl border text-left active:scale-[0.985] sm:min-h-[282px] sm:rounded-2xl ${active ? 'border-[#ffe08a] bg-[#1a2030]' : 'border-white/14 bg-[#141925] hover:border-[#ffe08a]/60 hover:bg-[#192030]'}`}>
-              <div className="relative h-[150px] w-full shrink-0 overflow-hidden bg-[#090c14] sm:h-auto sm:aspect-[16/9]">
+              <div className="relative aspect-[16/9] h-auto w-full shrink-0 overflow-hidden bg-[#090c14]">
                 <img src={EVENT_ARTWORK[event.id]} alt={`${event.name} artwork`} decoding="async" className="h-full w-full object-cover sm:transition-transform sm:duration-300 sm:group-hover:scale-105" />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#141925] via-[#141925]/35 to-transparent" />
                 {active && <span className="absolute right-2 top-2 flex items-center gap-1 rounded-md border border-[#ffe08a]/85 bg-[#0e131d]/95 px-2.5 py-1 text-[10px] font-bold text-[#ffe08a] sm:right-3 sm:top-3 sm:text-xs"><Check className="h-3 w-3" /> Active</span>}
