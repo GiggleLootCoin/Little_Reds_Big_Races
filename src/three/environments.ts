@@ -3495,6 +3495,51 @@ function addArtworkBackdrop(
     parent.add(mesh);
     ridges.push(mesh);
   }
+  // Tall sculpted evergreen silhouettes and warm lanterns create layered foreground depth.
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#5a3826', roughness: 0.94 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: winter ? '#244d4b' : '#286044', roughness: 0.88 });
+  const leafLightMat = new THREE.MeshStandardMaterial({ color: winter ? '#477b80' : '#4b8a55', roughness: 0.84 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: '#2b3540', metalness: 0.7, roughness: 0.34 });
+  const lampGlow = new THREE.MeshStandardMaterial({ color: '#ffe1a1', emissive: '#ffb84b', emissiveIntensity: isNight ? 1.9 : 0.35, toneMapped: false });
+  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.3, 2.2, 7);
+  const foliageGeo = new THREE.ConeGeometry(1.2, 2.4, 7);
+  const lampPoleGeo = new THREE.CylinderGeometry(0.055, 0.085, 3.5, 6);
+  const lampHeadGeo = new THREE.SphereGeometry(0.22, 8, 6);
+  disposables.push(trunkMat, leafMat, leafLightMat, lampMat, lampGlow, trunkGeo, foliageGeo, lampPoleGeo, lampHeadGeo);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const x = -10 + i * 13.8;
+      const z = side * (halfWidth + 7.8 + (i % 3) * 1.6);
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.position.y = 1.1;
+      tree.add(trunk);
+      for (let tier = 0; tier < 3; tier++) {
+        const crown = new THREE.Mesh(foliageGeo, tier === 1 ? leafLightMat : leafMat);
+        crown.position.y = 2.0 + tier * 0.88;
+        crown.scale.set(1.0 - tier * 0.16, 1.0 + tier * 0.12, 1.0 - tier * 0.16);
+        crown.rotation.y = (i * 0.7 + tier) % Math.PI;
+        crown.castShadow = true;
+        tree.add(crown);
+      }
+      if (winter) {
+        const snowCap = new THREE.Mesh(foliageGeo, snowMat);
+        snowCap.position.y = 2.25;
+        snowCap.scale.set(0.76, 0.8, 0.76);
+        snowCap.material = farMat;
+        tree.add(snowCap);
+      }
+      tree.position.set(x, sampleAtBackdropHeight(theme, x), z);
+      tree.scale.setScalar(0.82 + (i % 4) * 0.13);
+      parent.add(tree);
+      const pole = new THREE.Mesh(lampPoleGeo, lampMat);
+      pole.position.set(x + (side > 0 ? 2.5 : -2.5), sampleAtBackdropHeight(theme, x) + 1.75, z * 0.86);
+      parent.add(pole);
+      const glow = new THREE.Mesh(lampHeadGeo, lampGlow);
+      glow.position.copy(pole.position).add(new THREE.Vector3(0, 1.82, 0));
+      parent.add(glow);
+    }
+  }
   // Landmark buildings on both banks: roof, lit windows, trim and varied heights create
   // a readable miniature set rather than a flat generic horizon.
   for (let side of [-1, 1]) {
@@ -3525,6 +3570,34 @@ function addArtworkBackdrop(
         const window2 = window.clone();
         window2.position.z = -1.68;
         building.add(window2);
+      }
+      // Rich facade dressing: inset doorway, window frames, chimneys and roof snow
+      // turn each silhouette into a readable miniature architectural set.
+      const doorGeo = new THREE.BoxGeometry(0.48, 1.45, 0.08);
+      const frameGeo = new THREE.BoxGeometry(0.36, 0.27, 0.09);
+      const chimneyGeo = new THREE.BoxGeometry(0.38, 0.95, 0.42);
+      const snowGeo = new THREE.BoxGeometry(1.12, 0.12, 1.12);
+      const doorMat = new THREE.MeshStandardMaterial({ color: palace ? '#3c1728' : '#39271f', roughness: 0.82 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: '#f5d6a0', roughness: 0.42, metalness: 0.08 });
+      const chimneyMat = new THREE.MeshStandardMaterial({ color: '#8c5147', roughness: 0.9 });
+      const snowMat = new THREE.MeshStandardMaterial({ color: '#f4fbff', roughness: 0.96 });
+      disposables.push(doorGeo, frameGeo, chimneyGeo, snowGeo, doorMat, frameMat, chimneyMat, snowMat);
+      const door = new THREE.Mesh(doorGeo, doorMat);
+      door.position.set(0, 0.76, 1.71);
+      building.add(door);
+      const doorFrame = new THREE.Mesh(frameGeo, frameMat);
+      doorFrame.position.set(0, 1.58, 1.76);
+      building.add(doorFrame);
+      const chimney = new THREE.Mesh(chimneyGeo, chimneyMat);
+      chimney.position.set(-1.25, h + 0.7, -0.55);
+      chimney.castShadow = true;
+      building.add(chimney);
+      if (winter) {
+        const snowRoof = new THREE.Mesh(snowGeo, snowMat);
+        snowRoof.position.set(0, h + 0.58, 0);
+        snowRoof.scale.set(3.0, 1, 2.65);
+        snowRoof.rotation.y = Math.PI / 4;
+        building.add(snowRoof);
       }
       building.position.set(x, sampleAtBackdropHeight(theme, x), z);
       building.rotation.y = side > 0 ? Math.PI : 0;
