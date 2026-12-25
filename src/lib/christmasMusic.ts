@@ -1417,9 +1417,12 @@ class ChristmasMusicEngine {
 
     const info = CHRISTMAS_TRACKS[this.activeIndex];
     const suite = SUITES[info.style];
-    const section = Math.floor(bar / 8) % 3; // 3-section architectural flow (A -> B -> Lift)
+    const section = Math.floor(bar / 8) % 4; // 4-section form (A -> B -> Lift -> Return), 32 bars before the full arrangement repeats
     const localBar = bar % 8;
-    const chord = suite[localBar];
+    // Alternate the chord journey on sections B and Return instead of replaying
+    // the same eight-bar harmonic order every time the arrangement changes.
+    const chordIndex = section % 2 === 1 ? 7 - localBar : localBar;
+    const chord = suite[chordIndex];
     const barLen = beat * info.beatsPerBar;
 
     const isEpic =
@@ -1492,7 +1495,10 @@ class ChristmasMusicEngine {
 
     // 4. Expressive curated lead melody + lyrical woodwind counter-melody
     const phrases = MELODY_PHRASES[info.style];
-    const phrase = phrases[section % phrases.length];
+    // The final two sections revisit the themes with the melodic contour turned around,
+    // giving the longer arrangement a recognisable return rather than a short copy-paste loop.
+    const basePhrase = phrases[section % phrases.length];
+    const phrase = section >= 2 ? [...basePhrase].reverse() : basePhrase;
     const scale = chord.scale;
 
     const leadStep =
