@@ -990,18 +990,24 @@ export class RaceEngine {
 
       if (progress >= 1 && winnerRacer) {
         this.phase = 'finished';
-        // Ensure exact crossing order at finish
-        winnerRacer.currentX = TRACK_FINISH_X + 1.3;
-        this.placeRacerAtTrack(winnerRacer);
-
-        const sorted = this.racers
+        // Freeze the complete field in a compact finish formation. Previously
+        // only the winner was snapped to the presentation mark; trailing racers
+        // retained their animated coordinates and could drift into trackside
+        // scenery/snow while the result screen was opening.
+        const finishField = this.racers
           .slice()
           .sort((a, b) => {
             if (a.slot.isWinner) return -1;
             if (b.slot.isWinner) return 1;
             return b.currentX - a.currentX;
-          })
-          .map((r) => r.slot);
+          });
+        finishField.forEach((r, index) => {
+          r.currentX = TRACK_FINISH_X + 1.3 - index * 1.15;
+          r.prevX = r.currentX;
+          this.placeRacerAtTrack(r);
+          animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, 0, false);
+        });
+        const sorted = finishField.map((r) => r.slot);
 
         this.activeResult = {
           winner: winnerRacer.slot,
