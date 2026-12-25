@@ -1315,9 +1315,9 @@ export class RaceEngine {
     const aspect = this.camera.aspect || 1;
     // Smooth continuous framing across narrow phones, portrait tablets, desktop, and ultrawide
     const portraitZoom =
-      aspect < 0.65 ? 1.28
-      : aspect < 0.95 ? THREE.MathUtils.lerp(1.28, 0.92, (aspect - 0.65) / 0.3)
-      : aspect > 2.0 ? 0.94
+      aspect < 0.65 ? 1.08
+      : aspect < 0.95 ? THREE.MathUtils.lerp(1.08, 0.84, (aspect - 0.65) / 0.3)
+      : aspect > 2.0 ? 0.92
       : 1.0;
     const fovOffset = aspect < 0.7 ? 2 : aspect > 2.15 ? -4 : 0;
     let targetFov = 48 + fovOffset;
@@ -1365,7 +1365,7 @@ export class RaceEngine {
     } else if (this.cameraMode === 'side') {
       const focusX = THREE.MathUtils.lerp(avgX, leadX, 0.58);
       getTrackProfile(this.currentEvent.id, focusX + 2.5, _trackSample);
-      _camPos.set(focusX + 5.6, _trackSample.y + Math.min(10.5, 4.0 + hw * 0.24), _trackSample.z + Math.max(13.5, hw * 1.48 * portraitZoom));
+      _camPos.set(focusX + 5.6, _trackSample.y + Math.min(10.5, 4.0 + hw * 0.24), _trackSample.z + Math.max(11.5, hw * 1.24 * portraitZoom));
       _camTarget.set(focusX + 0.4, _trackSample.y + 1.25, _trackSample.z);
       targetFov = 45;
     } else if (this.cameraMode === 'hero' && leaderRacer) {
@@ -1388,8 +1388,8 @@ export class RaceEngine {
       const camZ =
         _trackSample.z +
         THREE.MathUtils.lerp(
-          Math.min(28, (9.4 + hw * 0.82) * portraitZoom),
-          Math.min(24, (8.6 + hw * 0.78) * portraitZoom),
+          Math.min(23, (8.0 + hw * 0.68) * portraitZoom),
+          Math.min(20, (7.4 + hw * 0.64) * portraitZoom),
           finishPull
         );
       _camPos.set(camX, camY, camZ);
