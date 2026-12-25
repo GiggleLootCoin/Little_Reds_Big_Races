@@ -31,6 +31,9 @@ type SfxAssetId =
 
 const audioBaseUrl = () => (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
 
+// Production audio stays disabled until every bundled and generated asset has verified rights.
+const AUDIO_RELEASE_APPROVED = false;
+
 class RaceAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -45,6 +48,7 @@ class RaceAudioEngine {
   private atmosphereSeq = 0;
 
   private ensureContext(ignoreMute = false): AudioContext | null {
+    if (!AUDIO_RELEASE_APPROVED) return null;
     if (this.muted && !ignoreMute) return null;
     if (typeof window === 'undefined') return null;
 
