@@ -381,7 +381,12 @@ export class RaceEngine {
       this.isSoftwareGl,
       this.lightingMode
     );
+    // Reapply scene-level illumination and exposure after rebuilding the world.
     this.applyWorldEnvironment(isStale);
+    this.scene.background = this.world.skyTexture;
+    this.renderer.toneMappingExposure = this.lightingMode === 'night' ? 1.18 : 1.0;
+    this.scene.environmentIntensity = this.lightingMode === 'night' ? 0.7 : 0.85;
+    this.resetCameraImmediate();
   }
 
   public rebuildScene(event: RaceEventDef, slots: RacerSlot[]): void {
