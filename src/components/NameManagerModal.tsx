@@ -54,6 +54,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editingVal, setEditingVal] = useState('');
   const [heatDraft, setHeatDraft] = useState(String(maxParticipants));
+  const [showHeatSettings, setShowHeatSettings] = useState(false);
 
   useEffect(() => {
     setHeatDraft(String(maxParticipants));
@@ -191,9 +192,20 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
           </button>
         </div>
 
-        {/* Spacious Race Size & Options Panel */}
-        <div className="border-b border-white/10 bg-[#0d111a]/80 px-6 py-5 sm:px-8 space-y-4">
-          <div className="space-y-3">
+        {/* Compact, expandable race-size settings keep name entry visible on phones */}
+        <div className="border-b border-white/10 bg-[#0d111a]/80 px-4 py-2 sm:px-8">
+          <button
+            type="button"
+            onClick={() => setShowHeatSettings((shown) => !shown)}
+            aria-expanded={showHeatSettings}
+            className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-sm font-bold text-[#ffe08a] hover:bg-white/5"
+          >
+            <span>Racers per heat · {maxParticipants} selected</span>
+            <span>{showHeatSettings ? 'Hide settings −' : 'Change settings +'}</span>
+          </button>
+          {showHeatSettings && (
+            <div className="space-y-4 px-2 pb-4 pt-2">
+<div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="max-racers-number" className="text-base font-bold text-white">
                 Racers per heat
@@ -275,6 +287,9 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
               <span>Prevent duplicate names</span>
             </label>
           </div>
+        </div>
+            </div>
+          )}
         </div>
 
         {/* Clean Tabs */}
