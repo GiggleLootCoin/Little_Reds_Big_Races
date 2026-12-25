@@ -31,6 +31,9 @@ type SfxAssetId =
 
 const audioBaseUrl = () => (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
 
+// Production audio stays disabled until every bundled and generated asset has verified rights.
+const AUDIO_RELEASE_APPROVED = false;
+
 class RaceAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -45,6 +48,9 @@ class RaceAudioEngine {
   private atmosphereSeq = 0;
 
   private ensureContext(ignoreMute = false): AudioContext | null {
+    // Hard release gate: block ALL procedural and sampled SFX until rights review is complete.
+    // This must guard context creation, not just file loading, because generated tones are audio too.
+    if (!AUDIO_RELEASE_APPROVED) return null;
     if (this.muted && !ignoreMute) return null;
     if (typeof window === 'undefined') return null;
 
@@ -129,6 +135,7 @@ class RaceAudioEngine {
   }
 
   private async loadBuffer(id: SfxAssetId): Promise<AudioBuffer | null> {
+    if (!AUDIO_RELEASE_APPROVED) return null;
     const cached = this.bufferCache.get(id);
     if (cached) return cached;
     const existing = this.inflight.get(id);
@@ -332,60 +339,25 @@ class RaceAudioEngine {
   public playStartSignal(profile: RaceEventDef['soundProfile']): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
-
-    // Wide cheering stadium launch swell
-    this.playSample('crowd_cheer', 0.32, 1.0, 0.03, 2.5, -0.22);
-    this.playSample('crowd_arena', 0.24, 1.02, 0.08, 2.5, 0.22);
-    // Crisp celebratory launch chord
-    this.richChime(523.25, 0.62, 0.075, 0, -0.18);
-    this.richChime(659.25, 0.62, 0.065, 0.02, 0);
-    this.richChime(783.99, 0.68, 0.06, 0.04, 0.18);
-
-    switch (profile) {
-      case 'splash':
-        this.playSample('airhorn', 0.24, 1.02, 0, 0.95, 0);
-        this.playSample('duck_quack', 0.56, 1.02, 0.12, 1.5, 0.24);
-        break;
-      case 'turkey':
-        this.playSample('airhorn', 0.22, 0.98, 0, 0.9, 0);
-        this.playSample('turkey_gobble', 0.58, 1.0, 0.12, 1.9, -0.2);
-        break;
-      case 'engine':
-        this.playSample('engine_rev', 0.62, 1.0, 0, 2.6, 0);
-        this.playSample('airhorn', 0.3, 1.0, 0.06, 1.15, 0.16);
-        break;
-      case 'steam':
-        this.playSample('train_whistle', 0.48, 1.0, 0, 2.3, 0);
-        break;
-      case 'hoof':
-        this.playSample('airhorn', 0.25, 1.0, 0, 0.95, 0);
-        this.playSample('hooves', 0.52, 1.0, 0.12, 2.1, -0.16);
-        break;
-      case 'penguin':
-      case 'polarbear':
-      case 'ice':
-        this.playSample('jingle_oneshot', 0.46, 1.0, 0, 1.9, -0.18);
-        this.playSample('ice_skate', 0.38, 1.0, 0.14, 1.5, 0.22);
-        break;
-      case 'sleigh':
-      case 'bells':
-      case 'santa':
-      case 'reindeer':
-      case 'gift':
-      case 'caroler':
-      case 'market':
-      case 'cupcake':
-      case 'candy':
-      case 'workshop':
-      case 'nutcracker':
-      case 'forest':
-        this.playSample('jingle_oneshot', 0.52, 1.0, 0, 2.0, -0.2);
-        this.playSample('sleigh_bells', 0.4, 1.0, 0.12, 2.1, 0.22);
-        break;
-      default:
-        this.playSample('fanfare_brass', 0.38, 1.0, 0, 1.6, 0);
-        break;
-    }
+    const now = ctx.currentTime;
+    // Original synthesised race launch: rising engine-like sweep, layered horn and bright finish chord.
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(profile === 'engine' ? 72 : 110, now);
+    osc.frequency.exponentialRampToValueAtTime(profile === 'steam' ? 520 : 330, now + 1.25);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, now);
+    filter.frequency.exponentialRampToValueAtTime(2400, now + 1.05);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.18);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
+    osc.connect(filter); filter.connect(gain); gain.connect(this.masterGain);
+    osc.start(now); osc.stop(now + 1.6);
+    this.richChime(523.25, 0.9, 0.09, 0.55, -0.2);
+    this.richChime(659.25, 1.0, 0.075, 0.68, 0.2);
+    this.richChime(783.99, 1.1, 0.065, 0.82, 0);
   }
 
   /**
@@ -396,96 +368,66 @@ class RaceAudioEngine {
     this.stopAtmosphere();
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
-
     this.atmosphereActive = true;
     const seq = ++this.atmosphereSeq;
+    const now = ctx.currentTime;
 
-    switch (profile) {
-      case 'splash':
-        this.startLoopBed('river_stream', 0.22, seq, -0.2);
-        this.startLoopBed('crowd_arena', 0.13, seq, 0.22);
-        break;
-      case 'engine':
-        this.startLoopBed('engine_loop', 0.22, seq, 0);
-        this.startLoopBed('crowd_arena', 0.16, seq, 0.24);
-        break;
-      case 'steam':
-        this.startLoopBed('train_loop', 0.24, seq, -0.12);
-        this.startLoopBed('crowd_arena', 0.12, seq, 0.22);
-        break;
-      case 'hoof':
-        this.startLoopBed('hooves', 0.2, seq, 0);
-        this.startLoopBed('crowd_arena', 0.14, seq, 0.2);
-        break;
-      case 'ice':
-      case 'penguin':
-      case 'polarbear':
-        this.startLoopBed('winter_wind', 0.18, seq, -0.22);
-        this.startLoopBed('crowd_arena', 0.11, seq, 0.22);
-        break;
-      case 'sleigh':
-      case 'bells':
-      case 'reindeer':
-      case 'santa':
-        this.startLoopBed('winter_wind', 0.12, seq, -0.26);
-        this.startLoopBed('sleigh_bells', 0.15, seq, 0.24);
-        this.startLoopBed('crowd_arena', 0.1, seq, 0);
-        break;
-      default:
-        this.startLoopBed('crowd_arena', 0.14, seq, 0);
-        break;
+    // Generate a long-form, non-recorded ambience bed. No third-party audio files are loaded.
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.32;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer; noise.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = profile === 'splash' ? 'lowpass' : 'bandpass';
+    filter.frequency.value = profile === 'splash' ? 520 : profile === 'engine' ? 170 : 900;
+    filter.Q.value = profile === 'engine' ? 0.7 : 0.35;
+    const bedGain = ctx.createGain();
+    bedGain.gain.setValueAtTime(0.0001, now);
+    bedGain.gain.linearRampToValueAtTime(profile === 'engine' ? 0.075 : 0.035, now + 2.2);
+    noise.connect(filter); filter.connect(bedGain); bedGain.connect(this.masterGain);
+    noise.start(now);
+    this.activeBedNodes.push({src: noise, gain: bedGain});
+
+    if (profile === 'engine' || profile === 'steam') {
+      const motor = ctx.createOscillator();
+      const motorGain = ctx.createGain();
+      const motorFilter = ctx.createBiquadFilter();
+      motor.type = 'sawtooth';
+      motor.frequency.value = profile === 'steam' ? 48 : 62;
+      motorFilter.type = 'lowpass'; motorFilter.frequency.value = 260;
+      motorGain.gain.setValueAtTime(0.0001, now);
+      motorGain.gain.linearRampToValueAtTime(0.035, now + 1.8);
+      motor.connect(motorFilter); motorFilter.connect(motorGain); motorGain.connect(this.masterGain);
+      motor.start(now);
+      // Stop and release the motor with the atmosphere sequence.
+      const motorSource = motor as OscillatorNode;
+      this.activeBedNodes.push({src: motorSource as unknown as AudioBufferSourceNode, gain: motorGain});
     }
 
     let count = 0;
-    const scheduleNext = () => {
+    const schedule = () => {
       if (!this.atmosphereActive || this.atmosphereSeq !== seq || this.muted) return;
-      const delayMs = 3400 + Math.random() * 2600;
+      const wait = 5200 + Math.random() * 5200;
       this.cueTimer = window.setTimeout(() => {
-        if (!this.atmosphereActive || this.atmosphereSeq !== seq || this.muted) return;
+        if (!this.atmosphereActive || this.atmosphereSeq !== seq || this.muted || !this.ctx || !this.masterGain) return;
         count++;
-        const rateJitter = 0.94 + Math.random() * 0.12;
-        const pan = ((count % 2 === 0 ? 1 : -1) * (0.22 + Math.random() * 0.35));
-
-        switch (profile) {
-          case 'splash':
-            this.playSample(count % 2 === 0 ? 'duck_quack' : 'duck_flock', 0.24, rateJitter, 0, 1.5, pan);
-            break;
-          case 'turkey':
-            this.playSample(count % 2 === 0 ? 'turkey_gobble' : 'turkey_wild', 0.26, rateJitter, 0, 1.7, pan);
-            break;
-          case 'engine':
-            this.playSample('engine_rev', 0.24, rateJitter, 0, 1.8, pan * 0.7);
-            break;
-          case 'steam':
-            this.playSample('train_whistle', 0.2, rateJitter, 0, 1.8, pan * 0.6);
-            break;
-          case 'sleigh':
-          case 'bells':
-          case 'santa':
-          case 'reindeer':
-          case 'cupcake':
-          case 'candy':
-          case 'gift':
-          case 'caroler':
-          case 'market':
-          case 'nutcracker':
-            this.playSample(count % 3 === 0 ? 'jingle_oneshot' : 'sleigh_bells', 0.15, rateJitter, 0, 1.6, pan);
-            break;
-          case 'ice':
-          case 'penguin':
-          case 'polarbear':
-            this.playSample(count % 2 === 0 ? 'ice_skate' : 'snow_steps', 0.21, rateJitter, 0, 1.6, pan);
-            break;
-          case 'hoof':
-            this.playSample('hooves', 0.22, rateJitter, 0, 1.5, pan);
-            break;
-          default:
-            break;
-        }
-        scheduleNext();
-      }, delayMs);
+        const t = this.ctx.currentTime;
+        const tone = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        tone.type = profile === 'engine' ? 'sawtooth' : 'triangle';
+        const base = profile === 'engine' ? 95 + Math.random() * 55 : profile === 'steam' ? 180 : 420 + Math.random() * 280;
+        tone.frequency.setValueAtTime(base, t);
+        tone.frequency.exponentialRampToValueAtTime(base * (profile === 'engine' ? 2.2 : 1.35), t + 0.65);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(profile === 'engine' ? 0.025 : 0.012, t + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.25 + Math.random() * 0.5);
+        tone.connect(g); g.connect(this.masterGain);
+        tone.start(t); tone.stop(t + 1.9);
+        schedule();
+      }, wait);
     };
-    scheduleNext();
+    schedule();
   }
 
   public stopAtmosphere(): void {
@@ -528,19 +470,27 @@ class RaceAudioEngine {
   public playFinishFanfare(isHoliday = true): void {
     this.stopAtmosphere();
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
-
-    this.playSample('fanfare_brass', 0.6, 1.0, 0, 4.8, 0);
-    this.playSample('crowd_cheer', 0.44, 1.0, 0.08, 4.6, -0.25);
-    this.playSample('crowd_arena', 0.32, 0.99, 0.2, 4.4, 0.25);
-    // Shimmering championship major-9th arpeggio lift
-    this.richChime(523.25, 1.2, 0.07, 0.1, -0.35);
-    this.richChime(659.25, 1.25, 0.065, 0.19, -0.12);
-    this.richChime(783.99, 1.3, 0.065, 0.28, 0.12);
-    this.richChime(1046.5, 1.45, 0.06, 0.38, 0.35);
-    if (isHoliday) {
-      this.playSample('jingle_oneshot', 0.34, 1.0, 0.42, 2.4, 0);
-    }
+    const masterGain = this.masterGain;
+    if (!ctx || !masterGain) return;
+    const now = ctx.currentTime;
+    // Original synthesized multi-layer championship sting with a sustained celebratory tail.
+    const notes = [392, 493.88, 587.33, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      osc.type = i < 3 ? 'triangle' : 'sine';
+      osc.frequency.value = freq;
+      filter.type = 'lowpass'; filter.frequency.value = 4200;
+      const start = now + i * 0.16;
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(0.075 - i * 0.006, start + 0.06);
+      g.gain.setValueAtTime(0.065 - i * 0.005, start + 0.45);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 3.6);
+      osc.connect(filter); filter.connect(g); g.connect(masterGain);
+      osc.start(start); osc.stop(start + 3.7);
+    });
+    if (isHoliday) this.richChime(1318.5, 2.4, 0.035, 0.7, 0.18);
   }
 }
 

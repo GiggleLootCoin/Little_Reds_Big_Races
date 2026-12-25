@@ -391,6 +391,12 @@ export default function App() {
 
   const handleSelectEvent = useCallback(
     (ev: RaceEventDef, openArena = true) => {
+      // Never change the selected event in React state unless the matching Three.js world can be rebuilt.
+      // This prevents the picker/UI from claiming one event while the canvas still displays another.
+      if (!engineRef.current) {
+        flashNotice('The 3D arena is still starting. Please wait a moment, then choose your event again.');
+        return;
+      }
       raceAudio.unlock();
       christmasMusic.unlock();
       raceAudio.playClick();
@@ -463,6 +469,10 @@ export default function App() {
   const handleStartRace = useCallback(
     (reshuffle = false) => {
       raceAudio.unlock();
+      if (!engineRef.current) {
+        flashNotice('The 3D race is still loading. Please wait a moment and try again.');
+        return;
+      }
       if (stateRef.current.activeNames.length < 2) {
         flashNotice('Add at least 2 racer names to start a race.');
         setNamesOpen(true);
