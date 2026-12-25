@@ -966,7 +966,7 @@ export class RaceEngine {
         // presentation mark. The trophy podium is farther down-track at +7.5;
         // this prevents overshoot, snow-field escapes, and racers disappearing
         // beyond the finish scene if animation fractions drift.
-        const finishSafetyLimit = TRACK_FINISH_X + 4.8;
+        const finishSafetyLimit = TRACK_FINISH_X + 3.2;
         r.currentX = Math.min(finishSafetyLimit, TRACK_START_X + startOffset + fraction * courseLength);
         this.placeRacerAtTrack(r);
 
@@ -1006,7 +1006,7 @@ export class RaceEngine {
           // Form compact rows at the front of the trophy presentation area.
           // Keep every racer in front of the trophy centre (TRACK_FINISH_X + 7.5).
           const finishRow = Math.floor(index / finishColumns);
-          r.currentX = TRACK_FINISH_X + 4.8 - finishRow * 1.95;
+          r.currentX = TRACK_FINISH_X + 3.2 - finishRow * 1.95;
           r.prevX = r.currentX;
           this.placeRacerAtTrack(r);
           animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, 0, false);
