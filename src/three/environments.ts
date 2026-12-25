@@ -3696,10 +3696,10 @@ export function buildRaceWorld(
   group.add(skyDome);
 
   // Calibrated 4-point Studio Day/Night lighting rig with crisp contrast and zero ambient haze
-  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.62 : 0.85);
+  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.24 : 1.15);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(isNight ? '#f2f6ff' : '#fff8e8', isNight ? 2.25 : 2.72);
+  const keyLight = new THREE.DirectionalLight(isNight ? '#f2f6ff' : '#fff8e8', isNight ? 0.85 : 3.25);
   keyLight.position.set(22, 34, 24);
   keyLight.castShadow = !isSoftwareGl;
   keyLight.shadow.mapSize.width = isSoftwareGl ? 512 : 2048;
@@ -3717,7 +3717,7 @@ export function buildRaceWorld(
   group.add(keyLight.target);
 
   // Crisp camera-side bounce fill light so plush fabrics & faces stay clear without washing out contrast
-  const fillLight = new THREE.DirectionalLight(isNight ? '#8bb6f2' : '#e6f3ff', isNight ? 0.45 : 0.54);
+  const fillLight = new THREE.DirectionalLight(isNight ? '#8bb6f2' : '#e6f3ff', isNight ? 0.18 : 0.72);
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
 
@@ -3726,13 +3726,13 @@ export function buildRaceWorld(
     : event.id === 'unicorn' || event.id === 'candy' || event.id === 'cake' ? '#ff6ec7'
     : event.id === 'car' || event.id === 'nutcracker' ? '#ffd040'
     : '#ffdba8',
-    isNight ? 1.42 : 1.16
+    isNight ? 0.55 : 1.25
   );
   rimLight.position.set(-22, 18, -28);
   group.add(rimLight);
 
   const finishProf = getTrackProfile(event.id, TRACK_FINISH_X + 4);
-  const finishGlow = new THREE.PointLight('#ffd97a', isNight ? 3.8 : 1.9, 30, 1.4);
+  const finishGlow = new THREE.PointLight('#ffd97a', isNight ? 2.2 : 1.9, 30, 1.4);
   finishGlow.position.set(TRACK_FINISH_X + 4, finishProf.y + 8, finishProf.z);
   group.add(finishGlow);
 
