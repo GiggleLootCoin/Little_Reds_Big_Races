@@ -48,6 +48,9 @@ class RaceAudioEngine {
   private atmosphereSeq = 0;
 
   private ensureContext(ignoreMute = false): AudioContext | null {
+    // Hard release gate: block ALL procedural and sampled SFX until rights review is complete.
+    // This must guard context creation, not just file loading, because generated tones are audio too.
+    if (!AUDIO_RELEASE_APPROVED) return null;
     if (this.muted && !ignoreMute) return null;
     if (typeof window === 'undefined') return null;
 
