@@ -552,7 +552,7 @@ export default function App() {
         stateRef.current.maxParticipants,
         stateRef.current.randomSampleFromPool,
         stateRef.current.selectedEventId,
-        true
+        false
       );
     },
     [rebuildLineup]
