@@ -668,7 +668,8 @@ export class RaceEngine {
         this.maxAnisotropy,
         this.isSoftwareGl,
         this.lightingMode,
-        this.resolvedTier
+        this.resolvedTier,
+        this.isSmallScreen
       );
       this.applyWorldEnvironment(isStale);
     }
@@ -819,7 +820,8 @@ export class RaceEngine {
       this.maxAnisotropy,
       this.isSoftwareGl,
       this.lightingMode,
-      this.resolvedTier
+      this.resolvedTier,
+      this.isSmallScreen
     );
     this.applyWorldEnvironment(isStale);
     this.lastTransitionMs = Math.round((performance.now() - t0) * 10) / 10;
@@ -844,7 +846,8 @@ export class RaceEngine {
       this.maxAnisotropy,
       this.isSoftwareGl,
       this.lightingMode,
-      this.resolvedTier
+      this.resolvedTier,
+      this.isSmallScreen
     );
     this.applyWorldEnvironment(isStale);
     this.rebuildRacers(slots);
