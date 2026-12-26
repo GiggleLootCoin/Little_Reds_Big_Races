@@ -4595,6 +4595,17 @@ export function createRacerRig(
       break;
   }
 
+  // Deterministic head, limb and overall proportion changes create visibly different silhouettes.
+  const headX = 0.92 + ((index * 7) % 8) * 0.025;
+  const headY = 0.93 + ((index * 5) % 7) * 0.026;
+  const headZ = 0.94 + ((index * 3) % 6) * 0.028;
+  if (parts.head) parts.head.scale.set(headX, headY, headZ);
+  const limbScale = 0.94 + ((index * 11) % 7) * 0.025;
+  for (const limb of [parts.leftArm, parts.rightArm, parts.leftLeg, parts.rightLeg, parts.rearLeftLeg, parts.rearRightLeg]) {
+    if (limb) limb.scale.multiplyScalar(limbScale);
+  }
+  parts.root.scale.multiplyScalar(0.94 + ((index * 13) % 6) * 0.024);
+
   addRacerIdentityDetails(parts, theme, primary, secondary, index);
 
   // Upgrade every racer with sculpted metallic championship bracers, cuffs, hoof/ankle guards & gem trim!
