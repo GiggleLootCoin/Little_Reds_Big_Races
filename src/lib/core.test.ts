@@ -7,7 +7,7 @@ import { CHRISTMAS_TRACKS, getRecommendedTrackSlug } from './christmasMusic';
 import { HOLIDAY_CAROL_SCORES } from './holidayCarols';
 import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
 import { getDefaultState, loadPersistedState } from './storage';
-import { resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
+import { guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
 import { getTrackProfile } from '../three/environments';
 
 test('RACE_EVENTS defines 21 unique valid worlds mapped in EVENT_MAP', () => {
@@ -134,4 +134,23 @@ test('getTrackProfile produces finite geometry metrics across all 21 worlds', ()
       }
     }
   }
+});
+
+test('guessInitialAntialias tunes mobile/low-end without throwaway WebGL contexts', () => {
+  // Samsung Galaxy A12: Android, small screen, 3 GB RAM
+  assert.equal(guessInitialAntialias('auto', true, 3, 8, 'Mozilla/5.0 (Linux; Android 12; SM-A125F)'), false);
+  assert.equal(guessInitialAntialias('auto', true, 4, 8, 'Mozilla/5.0 (Linux; Android 13; Pixel 7)'), false);
+  assert.equal(guessInitialAntialias('auto', true, 4, 4, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)'), false);
+  assert.equal(guessInitialAntialias('performance', false, 16, 16, 'Mozilla/5.0 (Windows NT 10.0)'), false);
+  assert.equal(guessInitialAntialias('balanced', true, 6, 8, 'Mozilla/5.0 (iPhone)'), false);
+  assert.equal(guessInitialAntialias('auto', false, 16, 16, 'Mozilla/5.0 (Windows NT 10.0)'), true);
+  assert.equal(guessInitialAntialias('high', true, 4, 8, 'Mozilla/5.0 (Linux; Android 13)'), true);
+});
+
+test('RaceEngine avoids loseContext() probes and fragile HalfFloat MSAA EffectComposer', () => {
+  const engineSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/three/RaceEngine.ts'), 'utf8');
+  assert.ok(!engineSrc.includes('loseContext('), 'RaceEngine must not call loseContext()');
+  assert.ok(!engineSrc.includes('new EffectComposer'), 'RaceEngine must not attach fragile EffectComposer');
+  assert.ok(!engineSrc.includes('SMAAPass'), 'RaceEngine must not use SMAAPass');
+  assert.ok(!engineSrc.includes('HalfFloatType'), 'RaceEngine must not allocate HalfFloat multisampled RTs');
 });

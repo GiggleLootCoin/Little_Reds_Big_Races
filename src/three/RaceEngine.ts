@@ -1,8 +1,4 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type {
   CameraMode,
   LightingMode,
@@ -16,7 +12,7 @@ import type {
 import { generateDrawCode, secureRandomFloat, secureRandomInt } from '../lib/random';
 import { buildRaceWorld, computeTrackHalfWidth, getTrackProfile, TRACK_FINISH_X, TRACK_LENGTH, TRACK_START_X, type TrackSample, type WorldHandles } from './environments';
 import { animateRacerRig, createRacerRig, type RacerRig } from './racers';
-import { createContactShadowTexture, createParticleSpriteTexture } from './textures';
+import { createContactShadowTexture } from './textures';
 import { assetManager, disposeObjectSafely, getWorldAssetProfile } from './assetManager';
 
 interface RacerSimState {
@@ -81,6 +77,27 @@ export function shouldEnableAntialias(
 ): boolean {
   if (isSoftwareGl) return false;
   return resolvedTier !== 'performance';
+}
+
+/**
+ * Pure zero-GL-context heuristic for selecting initial native WebGL MSAA.
+ * Avoids creating throwaway WebGL contexts or calling WEBGL_lose_context,
+ * which can poison or invalidate the real renderer context on real GPUs.
+ */
+export function guessInitialAntialias(
+  tier: QualityTier,
+  isSmallScreen: boolean,
+  deviceMemoryGb?: number,
+  cpuCores?: number,
+  userAgent = ''
+): boolean {
+  if (tier === 'performance') return false;
+  if (tier === 'high') return true;
+  if (tier === 'balanced') return !isSmallScreen;
+  if (typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 3) return false;
+  if (/Android/i.test(userAgent) && isSmallScreen) return false;
+  if (isSmallScreen && typeof cpuCores === 'number' && cpuCores > 0 && cpuCores <= 4) return false;
+  return true;
 }
 
 export interface LabelCandidate {
@@ -212,43 +229,6 @@ interface LabelSlotBuffer {
   pinned: boolean;
 }
 
-/** Lightweight throwaway WebGL GPU probe run before creating the real renderer so AA can be decided cleanly. */
-function probeGpuInfo(): { rendererName: string; isSoftwareGl: boolean } {
-  if (typeof document === 'undefined') {
-    return { rendererName: '', isSoftwareGl: true };
-  }
-  const canvas = document.createElement('canvas');
-  canvas.width = 1;
-  canvas.height = 1;
-  let gl: WebGLRenderingContext | WebGL2RenderingContext | null = null;
-  let rendererName = '';
-  try {
-    gl = (canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' }) ||
-      canvas.getContext('webgl', { antialias: false, powerPreference: 'high-performance' })) as
-      | WebGLRenderingContext
-      | WebGL2RenderingContext
-      | null;
-    if (gl && typeof gl.getParameter === 'function') {
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      rendererName = String(gl.getParameter(param) || '');
-    }
-  } catch {
-    rendererName = '';
-  } finally {
-    try {
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    } catch {
-      // ignore probe cleanup errors
-    }
-  }
-  const isSoftwareGl =
-    !gl ||
-    typeof gl.getParameter !== 'function' ||
-    /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererName);
-  return { rendererName, isSoftwareGl };
-}
-
 // Module-scope reusable math helpers (zero GC inside animation loop)
 const _camTarget = new THREE.Vector3();
 const _camPos = new THREE.Vector3();
@@ -270,7 +250,6 @@ export class RaceEngine {
   private labelsLayerOpacity = '';
 
   private renderer: THREE.WebGLRenderer;
-  private composer: EffectComposer | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private pmremGenerator: THREE.PMREMGenerator;
@@ -303,11 +282,6 @@ export class RaceEngine {
   private confettiGeos: THREE.BufferGeometry[] = [];
   private winnerHalo: THREE.Mesh | null = null;
   private winnerBeam: THREE.Mesh | null = null;
-
-  // Pooled zero-GC racer trail particle system (kept parked while crystal-clear mode disables haze trails)
-  private trailPoints: THREE.Points | null = null;
-  private trailSprite: THREE.CanvasTexture;
-  private trailMat: THREE.PointsMaterial;
 
   private currentEvent: RaceEventDef;
   private phase: RacePhase = 'title';
@@ -354,29 +328,23 @@ export class RaceEngine {
 
     this.callbacks.onProgress?.(18, 'Starting 3D graphics engine…');
 
-    // Pre-probe GPU before constructing the real WebGLRenderer so MSAA can be skipped on low-end/PowerVR/software GPUs
-    const probed = probeGpuInfo();
-    this.gpuRendererName = probed.rendererName;
-    this.isSoftwareGl = probed.isSoftwareGl;
-
+    // Pick initial native MSAA using pure JS hardware heuristics (never create/destroy a throwaway GL context)
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
     const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
-    this.resolvedTier = resolveQualityTier(
+    const initialAA = guessInitialAntialias(
       this.qualityTier,
-      this.isSoftwareGl,
-      this.gpuRendererName,
       isSmallScreen,
       nav?.deviceMemory,
-      nav?.hardwareConcurrency
+      nav?.hardwareConcurrency,
+      nav?.userAgent || ''
     );
-    this.antialiasEnabled = shouldEnableAntialias(this.resolvedTier, this.isSoftwareGl);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: this.antialiasEnabled,
+      antialias: initialAA,
       powerPreference: 'high-performance',
     });
     const gl = this.renderer.getContext();
-    if (!this.gpuRendererName && gl && typeof gl.getParameter === 'function') {
+    if (gl && typeof gl.getParameter === 'function' && !gl.isContextLost()) {
       try {
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
         const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
@@ -385,6 +353,25 @@ export class RaceEngine {
         this.gpuRendererName = '';
       }
     }
+    this.isSoftwareGl =
+      !gl ||
+      typeof gl.getParameter !== 'function' ||
+      gl.isContextLost() ||
+      /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(this.gpuRendererName);
+
+    this.resolvedTier = resolveQualityTier(
+      this.qualityTier,
+      this.isSoftwareGl,
+      this.gpuRendererName,
+      isSmallScreen,
+      nav?.deviceMemory,
+      nav?.hardwareConcurrency
+    );
+    const actualAA =
+      gl && typeof gl.getContextAttributes === 'function'
+        ? Boolean(gl.getContextAttributes()?.antialias)
+        : initialAA;
+    this.antialiasEnabled = actualAA && shouldEnableAntialias(this.resolvedTier, this.isSoftwareGl);
 
     this.maxDpr =
       this.resolvedTier === 'performance' ? 1.0 : this.resolvedTier === 'balanced' ? 1.5 : 2.0;
@@ -415,7 +402,9 @@ export class RaceEngine {
 
     this.scene = new THREE.Scene();
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    this.pmremGenerator.compileEquirectangularShader();
+    if (gl && !gl.isContextLost()) {
+      this.pmremGenerator.compileEquirectangularShader();
+    }
     this.scene.environmentIntensity = 0.58;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 650);
@@ -423,16 +412,6 @@ export class RaceEngine {
     this.camera.lookAt(8, 1.5, 0);
 
     this.shadowTex = createContactShadowTexture();
-    this.trailSprite = createParticleSpriteTexture('soft');
-    this.trailMat = new THREE.PointsMaterial({
-      map: this.trailSprite,
-      color: '#ffffff',
-      size: 0.4,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    this.trailPoints = null;
 
     this.scene.add(this.racersGroup);
     this.scene.add(this.confettiGroup);
@@ -450,57 +429,10 @@ export class RaceEngine {
     this.rebuildScene(initialEvent, initialSlots);
     this.callbacks.onProgress?.(78, 'Preparing racers & stadium lighting…');
 
-    const allowPostFx =
-      this.resolvedTier === 'high' && !this.isSoftwareGl && gl && !gl.isContextLost();
-    if (allowPostFx) {
-      const hasHalfFloatRT =
-        this.renderer.capabilities.isWebGL2 &&
-        Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-      if (hasHalfFloatRT) {
-        try {
-          const pr = this.renderer.getPixelRatio();
-          const maxSamples = this.renderer.capabilities.maxSamples ?? 0;
-          const totalPhysicalPixels = width * height * pr * pr;
-          const safeSamples =
-            totalPhysicalPixels > 2_200_000 ? 0 : maxSamples >= 2 ? 2 : 0;
-          const msaaRT = new THREE.WebGLRenderTarget(width, height, {
-            type: THREE.HalfFloatType,
-            samples: safeSamples,
-          });
-          // Probe framebuffer completeness before attaching EffectComposer so invalid RTs never poison GL state
-          this.renderer.setRenderTarget(msaaRT);
-          const fbStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-          this.renderer.setRenderTarget(null);
-          if (fbStatus !== gl.FRAMEBUFFER_COMPLETE) {
-            msaaRT.dispose();
-            throw new Error(`Incomplete HalfFloat framebuffer (0x${fbStatus.toString(16)})`);
-          }
-
-          const composer = new EffectComposer(this.renderer, msaaRT);
-          composer.setPixelRatio(pr);
-          composer.setSize(width, height);
-
-          const renderPass = new RenderPass(this.scene, this.camera);
-          const smaaPass = new SMAAPass();
-          const outputPass = new OutputPass();
-
-          composer.addPass(renderPass);
-          composer.addPass(smaaPass);
-          composer.addPass(outputPass);
-
-          this.composer = composer;
-        } catch (err) {
-          console.warn('Post-processing disabled, falling back to direct render:', err);
-          this.renderer.setRenderTarget(null);
-          this.composer = null;
-        }
-      }
-    }
-
-    // Drain any non-fatal GL flag created during extension probing so initial shaders validate cleanly
+    // Direct WebGL rendering with native hardware MSAA avoids fragile HalfFloat multisampled RT cloning on real GPUs
     if (gl && !gl.isContextLost()) {
       while (gl.getError() !== gl.NO_ERROR) {
-        // intentionally drain
+        // intentionally drain any non-fatal flag from extension queries
       }
     }
 
@@ -615,12 +547,6 @@ export class RaceEngine {
     });
     this.renderer.shadowMap.needsUpdate = true;
 
-    if (this.resolvedTier !== 'high' && this.composer) {
-      this.composer.dispose();
-      this.composer = null;
-      this.renderer.setRenderTarget(null);
-    }
-
     if (prevTier !== this.resolvedTier && this.world) {
       const seq = ++this.worldLoadSeq;
       const isStale = () => this.disposed || seq !== this.worldLoadSeq;
@@ -648,6 +574,12 @@ export class RaceEngine {
 
   private handleContextRestored = (): void => {
     this.callbacks.onContextStateChange?.(false);
+    if (this.world) {
+      const seq = ++this.worldLoadSeq;
+      const isStale = () => this.disposed || seq !== this.worldLoadSeq;
+      this.applyWorldEnvironment(isStale);
+    }
+    this.renderer.shadowMap.needsUpdate = true;
     this.handleResize();
   };
 
@@ -675,10 +607,6 @@ export class RaceEngine {
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(width, height);
-    if (this.composer) {
-      this.composer.setPixelRatio(pr);
-      this.composer.setSize(width, height);
-    }
   }
 
   public setPhase(phase: RacePhase): void {
@@ -701,11 +629,12 @@ export class RaceEngine {
       const prev = this.envRenderTarget;
       try {
         const nextEnv = this.pmremGenerator.fromEquirectangular(this.world.skyTexture);
-        this.renderer.setRenderTarget(null);
         this.envRenderTarget = nextEnv;
         this.scene.environment = nextEnv.texture;
         if (prev) prev.dispose();
       } catch {
+        // Keep rendering cleanly without IBL if PMREM generation fails on this driver
+      } finally {
         this.renderer.setRenderTarget(null);
       }
     }
@@ -780,16 +709,6 @@ export class RaceEngine {
       this.resolvedTier
     );
     this.applyWorldEnvironment(isStale);
-    this.trailMat.color.set(
-      event.id === 'duck' ? '#c8f4ff'
-      : event.id === 'polarbear' ? '#d8f6ff'
-      : event.id === 'gingerbread' || event.id === 'cake' ? '#fff0d6'
-      : event.id === 'unicorn' || event.id === 'candy' ? '#ffc4ee'
-      : event.id === 'car' ? '#ffd280'
-      : event.id === 'donkey' ? '#e8c496'
-      : event.id === 'gifts' || event.id === 'tree' || event.id === 'nutcracker' ? '#ffe08a'
-      : '#eef6ff'
-    );
     this.rebuildRacers(slots);
     this.resetCameraImmediate();
     this.lastTransitionMs = Math.round((performance.now() - t0) * 10) / 10;
@@ -1255,11 +1174,6 @@ export class RaceEngine {
       }
     }
 
-    // 1b. Racer mist/dust trail disabled to keep track and racers crystal clear with zero haze
-    if (this.trailPoints && this.trailPoints.visible) {
-      this.trailPoints.visible = false;
-    }
-
     // 2. Update confetti celebration physics
     if (this.confetti.length > 0) {
       const floorY = this.winnerFloorY + 0.05;
@@ -1490,17 +1404,7 @@ export class RaceEngine {
       this.world.keyLight.target.updateMatrixWorld();
     }
 
-    if (this.composer) {
-      try {
-        this.composer.render();
-      } catch (err) {
-        console.warn('Post-processing render failed, switching to direct render:', err);
-        this.composer = null;
-        this.renderer.render(this.scene, this.camera);
-      }
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    this.renderer.render(this.scene, this.camera);
     this.updateLabelProjections();
 
     this.scheduleNextFrame();
@@ -1812,23 +1716,12 @@ export class RaceEngine {
     }
     this.clearConfetti();
     this.clearWinnerHalo();
-    if (this.trailPoints) {
-      this.trailPoints.geometry.dispose();
-      this.scene.remove(this.trailPoints);
-      this.trailPoints = null;
-    }
-    this.trailMat.dispose();
-    this.trailSprite.dispose();
     this.shadowTex.dispose();
     if (this.envRenderTarget) {
       this.envRenderTarget.dispose();
       this.envRenderTarget = null;
     }
     this.pmremGenerator.dispose();
-    if (this.composer) {
-      this.composer.dispose();
-      this.composer = null;
-    }
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
