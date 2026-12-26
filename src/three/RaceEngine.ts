@@ -386,6 +386,7 @@ export class RaceEngine {
   private countdownElapsed = 0;
   private lastCountdownShown = 4;
   private lastFinalTick = -1;
+  private lastAutoLightingCheckMs = 0;
   private globalClock = 0;
   private lastFrameMs = 0;
   private frameId = 0;
@@ -777,8 +778,14 @@ export class RaceEngine {
 
   public setLightingMode(mode: LightingMode): void {
     if (this.lightingMode === mode) return;
-    const t0 = performance.now();
     this.lightingMode = mode;
+    this.lastAutoLightingCheckMs = 0;
+    this.rebuildLightingWorld();
+  }
+
+  /** Rebuild only the world lighting/scenery; keep every racer, race position and result intact. */
+  private rebuildLightingWorld(): void {
+    const t0 = performance.now();
     const seq = ++this.worldLoadSeq;
     const isStale = () => this.disposed || seq !== this.worldLoadSeq;
     if (this.world) {
@@ -1267,6 +1274,14 @@ export class RaceEngine {
     }
 
     const nowMs = performance.now();
+    // Re-check infrequently to avoid per-frame Date work. Auto mode follows local time
+    // and rebuilds the sky/lights/scenery when the real clock crosses a day/night boundary.
+    if (this.lightingMode === 'auto' && nowMs - this.lastAutoLightingCheckMs >= 30000) {
+      this.lastAutoLightingCheckMs = nowMs;
+      const hour = new Date().getHours();
+      const shouldBeNight = hour < 6 || hour >= 19;
+      if (this.world && this.world.isNight !== shouldBeNight) this.rebuildLightingWorld();
+    }
     const rawFrameMs = Math.max(0, nowMs - this.lastFrameMs);
     this.lastFrameMs = nowMs;
     if (rawFrameMs > 0 && rawFrameMs < 5000) {
