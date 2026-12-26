@@ -895,11 +895,8 @@ class RaceAudioEngine {
       case 'gift':
       case 'caroler':
       case 'market':
-      case 'cupcake':
       case 'candy':
-      case 'workshop':
       case 'nutcracker':
-      case 'forest':
         this.playSample('bell', 0.36, 1.0, 0, 1.6, -0.16);
         this.playSynthSleighShimmer(0.065, 0.08, 0.2);
         break;
