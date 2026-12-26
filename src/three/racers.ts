@@ -300,7 +300,7 @@ function enableShadows(group: THREE.Object3D, cast: boolean): void {
   group.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
       child.castShadow = cast;
-      child.receiveShadow = true;
+      child.receiveShadow = cast;
     }
   });
 }
@@ -4472,6 +4472,72 @@ function attachChampionshipBracersAndTrim(
   });
 }
 
+
+/**
+ * Deterministic visual identity layer. Each lane receives a distinct silhouette accent,
+ * scale and colour treatment so large fields do not look like repeated copies.
+ * Shared geometry/material caches keep the extra detail inexpensive on mobile.
+ */
+const _identityGeometries: THREE.BufferGeometry[] = [];
+const _identityMaterials = new Map<string, THREE.MeshStandardMaterial>();
+function getIdentityGeometry(variant: number): THREE.BufferGeometry {
+  if (!_identityGeometries[variant]) {
+    const shapes: Array<() => THREE.BufferGeometry> = [
+      () => new THREE.ConeGeometry(0.14, 0.32, 5),
+      () => new THREE.SphereGeometry(0.145, 12, 10),
+      () => new THREE.TorusGeometry(0.14, 0.035, 8, 18),
+      () => new THREE.CapsuleGeometry(0.07, 0.22, 4, 8),
+      () => new THREE.CylinderGeometry(0.045, 0.11, 0.27, 7),
+      () => new THREE.DodecahedronGeometry(0.14, 0),
+      () => new THREE.ConeGeometry(0.11, 0.28, 4),
+      () => new THREE.TorusKnotGeometry(0.09, 0.035, 32, 6, 2, 3),
+      () => new THREE.SphereGeometry(0.12, 10, 8),
+      () => new THREE.CylinderGeometry(0.11, 0.07, 0.22, 6),
+      () => new THREE.ConeGeometry(0.12, 0.3, 7),
+      () => new THREE.TorusGeometry(0.1, 0.055, 7, 14),
+      () => new THREE.CapsuleGeometry(0.055, 0.3, 4, 7),
+      () => new THREE.SphereGeometry(0.13, 8, 12),
+      () => new THREE.CylinderGeometry(0.035, 0.13, 0.3, 5),
+      () => new THREE.TorusKnotGeometry(0.1, 0.025, 24, 5, 3, 2),
+    ];
+    const geo = shapes[variant % shapes.length]();
+    geo.userData.sharedAsset = true;
+    _identityGeometries[variant] = geo;
+  }
+  return _identityGeometries[variant];
+}
+function getIdentityMaterial(hex: string): THREE.MeshStandardMaterial {
+  let mat = _identityMaterials.get(hex);
+  if (!mat) {
+    mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.28, metalness: 0.24 });
+    mat.userData.sharedAsset = true;
+    _identityMaterials.set(hex, mat);
+  }
+  return mat;
+}
+function addRacerIdentityDetails(parts: RigParts, theme: RaceThemeId, primary: string, secondary: string, index: number): void {
+  const anchor = parts.head ?? parts.body;
+  const variant = index % 16;
+  const scale = 0.76 + ((index * 7) % 6) * 0.085;
+  const topper = new THREE.Mesh(getIdentityGeometry(variant), getIdentityMaterial(index % 2 ? secondary : primary));
+  topper.position.set(((index % 3) - 1) * 0.045, parts.head ? 0.27 : (theme === 'car' || theme === 'train' ? 0.58 : 0.72), 0);
+  topper.rotation.set((index % 4) * 0.13, (index % 7) * 0.31, ((index % 5) - 2) * 0.12);
+  topper.scale.setScalar(scale);
+  topper.castShadow = false;
+  topper.receiveShadow = false;
+  anchor.add(topper);
+
+  // Small contrasting identity studs add another visible cue without changing race physics.
+  const studGeo = new THREE.SphereGeometry(0.052, 8, 6);
+  studGeo.userData.sharedAsset = true;
+  const stud = new THREE.Mesh(studGeo, getIdentityMaterial(index % 3 ? secondary : '#fff0b5'));
+  stud.position.set(0.12, parts.head ? -0.08 : 0.18, 0.22);
+  stud.scale.set(1 + (index % 3) * 0.22, 0.8 + (index % 4) * 0.12, 0.7);
+  stud.castShadow = false;
+  stud.receiveShadow = false;
+  parts.body.add(stud);
+}
+
 export function createRacerRig(
   theme: RaceThemeId,
   primary: string,
@@ -4547,6 +4613,8 @@ export function createRacerRig(
       parts = buildCar(primary, secondary, bibNum);
       break;
   }
+
+  addRacerIdentityDetails(parts, theme, primary, secondary, index);
 
   // Upgrade every racer with sculpted metallic championship bracers, cuffs, hoof/ankle guards & gem trim!
   attachChampionshipBracersAndTrim(parts, theme, primary, secondary, index);
