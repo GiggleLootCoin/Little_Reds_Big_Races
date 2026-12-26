@@ -5686,7 +5686,8 @@ export function buildRaceWorld(
   maxAnisotropy: number,
   isSoftwareGl: boolean,
   lightingMode: LightingMode = 'auto',
-  qualityTier: Exclude<QualityTier, 'auto'> = 'high'
+  qualityTier: Exclude<QualityTier, 'auto'> = 'high',
+  isSmallScreen = false
 ): WorldHandles {
   const disposables: Array<{ dispose: () => void }> = [];
   const anim = makeAnimators(disposables, event.id);
@@ -6207,7 +6208,7 @@ export function buildRaceWorld(
     }
 
     // Subtle real PBR roughness/normal detail applied onto ground mesh when available
-    if (resolvedTier !== 'performance' && profile.groundPbr) {
+    if (!isSmallScreen && resolvedTier !== 'performance' && profile.groundPbr) {
       assetManager.loadPbrBase(profile.groundPbr, maxAnisotropy).then((set) => {
         if (!set || isStale()) return;
         const cloned = assetManager.clonePbrWithRepeat(set, 18, 18);
@@ -6227,7 +6228,7 @@ export function buildRaceWorld(
     }
 
     // Keep RAM & draw calls light on performance tier (e.g. Samsung Galaxy A12) while keeping sculpted procedural world props
-    if (resolvedTier === 'performance' || placements.length === 0) return;
+    if (isSmallScreen || resolvedTier === 'performance' || placements.length === 0) return;
     const sample: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
     const loaded = await Promise.all(
       placements.map(async (p) => {
