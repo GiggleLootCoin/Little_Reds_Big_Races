@@ -582,13 +582,10 @@ export class RaceEngine {
     this.resetTrailPool();
     this.rebuildRacers(slots);
     this.resetCameraImmediate();
-    if (!this.isSoftwareGl) {
-      try {
-        this.renderer.compile(this.scene, this.camera);
-      } catch {
-        // Non-fatal fallback
-      }
-    }
+    // Do not synchronously precompile the entire scene here. On mobile GPUs this
+    // blocks the main thread while every material/shader variant is compiled.
+    // Three.js compiles materials incrementally as visible objects are first rendered,
+    // allowing the loading screen and controls to remain responsive.
   }
 
   private placeRacerAtTrack(r: RacerSimState): void {
