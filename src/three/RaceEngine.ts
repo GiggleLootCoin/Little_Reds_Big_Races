@@ -203,7 +203,11 @@ export class RaceEngine {
 
     this.scene = new THREE.Scene();
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    this.pmremGenerator.compileEquirectangularShader();
+    // PMREM shader compilation is expensive on entry-level mobile GPUs.
+    // Performance tier uses the scene's direct lighting and skips environment-map baking.
+    if (this.resolvedQuality !== 'performance') {
+      this.pmremGenerator.compileEquirectangularShader();
+    }
     this.scene.environmentIntensity = 0.98;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 650);
@@ -478,6 +482,14 @@ export class RaceEngine {
 
   private applyWorldEnvironment(isStale: () => boolean): void {
     if (!this.world) return;
+    // On entry-level phones, baking a PMREM from the sky texture stalls the main thread
+    // during every event change. Direct lights already provide the performance-tier look.
+    if (this.resolvedQuality === 'performance' || this.isSoftwareGl) {
+      this.scene.environment = null;
+      this.scene.environmentIntensity = 0;
+      this.renderer.toneMappingExposure = this.world.isNight ? 1.2 : 1.14;
+      return;
+    }
     const gl = this.renderer.getContext();
     if (gl && !gl.isContextLost()) {
       const prev = this.envRenderTarget;
