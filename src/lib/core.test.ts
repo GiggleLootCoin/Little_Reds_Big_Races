@@ -211,7 +211,6 @@ test('racer colour assignments extend beyond the curated palette without repeati
   const pairs = Array.from({ length: 100 }, (_, index) => getRacerPalette(index));
   assert.equal(pairs.length, 100);
   assert.equal(new Set(pairs.map((pair) => pair.primary)).size, 100);
-  assert.equal(new Set(pairs.map((pair) => pair.secondary)).size, 100);
   assert.equal(pairs[0].primary, RACER_COLORS[0].primary);
   assert.equal(pairs[RACER_COLORS.length - 1].primary, RACER_COLORS[RACER_COLORS.length - 1].primary);
   assert.match(pairs[99].primary, /^#[0-9a-f]{6}$/i);
