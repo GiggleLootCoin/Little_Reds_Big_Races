@@ -8,7 +8,7 @@ import { HOLIDAY_CAROL_SCORES } from './holidayCarols';
 import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
 import { getDefaultState, loadPersistedState } from './storage';
 import { computeAdaptiveStep, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
-import { getTrackProfile } from '../three/environments';
+import { getTrackProfile, isNightForLightingMode } from '../three/environments';
 
 test('RACE_EVENTS defines 21 unique valid worlds mapped in EVENT_MAP', () => {
   assert.equal(RACE_EVENTS.length, 21);
@@ -178,4 +178,15 @@ test('RaceEngine avoids loseContext() probes and fragile HalfFloat MSAA EffectCo
   assert.ok(!engineSrc.includes('new EffectComposer'), 'RaceEngine must not attach fragile EffectComposer');
   assert.ok(!engineSrc.includes('SMAAPass'), 'RaceEngine must not use SMAAPass');
   assert.ok(!engineSrc.includes('HalfFloatType'), 'RaceEngine must not allocate HalfFloat multisampled RTs');
+});
+
+
+test('day/night lighting modes visibly resolve from manual overrides and device-local time', () => {
+  const at = (hour: number) => new Date(2026, 5, 21, hour, 0, 0, 0);
+  assert.equal(isNightForLightingMode('day', at(23)), false);
+  assert.equal(isNightForLightingMode('night', at(12)), true);
+  assert.equal(isNightForLightingMode('auto', at(5)), true);
+  assert.equal(isNightForLightingMode('auto', at(6)), false);
+  assert.equal(isNightForLightingMode('auto', at(18)), false);
+  assert.equal(isNightForLightingMode('auto', at(19)), true);
 });
