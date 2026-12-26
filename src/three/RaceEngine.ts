@@ -175,6 +175,24 @@ export function computeAdaptiveStep(
   return unchanged;
 }
 
+/** Build a staggered starting grid that keeps every racer centre inside the generated track. */
+export function computeRacerGridPositions(
+  count: number,
+  roadHalfWidth: number
+): Array<{ row: number; col: number; laneZ: number }> {
+  const safeCount = Math.max(1, Math.floor(count));
+  const cols = Math.min(safeCount, 22);
+  const halfWidth = Math.max(0.8, Math.min(computeTrackHalfWidth(safeCount) - 0.9, roadHalfWidth - 1.15));
+  const step = cols === 1 ? 0 : (halfWidth * 2) / (cols - 1);
+  return Array.from({ length: safeCount }, (_, i) => {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+    const laneZBase = cols === 1 ? 0 : -halfWidth + col * step;
+    const rowZShift = row % 2 === 1 && cols > 1 ? step * 0.25 : 0;
+    return { row, col, laneZ: Math.max(-halfWidth, Math.min(halfWidth, laneZBase + rowZShift)) };
+  });
+}
+
 export interface LabelCandidate {
   idx: number;
   sx: number;
@@ -855,19 +873,12 @@ export class RaceEngine {
     this.clearWinnerHalo();
 
     const count = Math.max(1, slots.length);
-    const cols = Math.min(count, 22);
-    // Keep every starting slot safely inside the actual generated road surface.
     const roadHalfWidth = this.world?.trackHalfWidth ?? computeTrackHalfWidth(count);
-    const halfWidth = Math.max(0.8, Math.min(computeTrackHalfWidth(count) - 0.9, roadHalfWidth - 1.15));
-    const step = cols === 1 ? 0 : (halfWidth * 2) / (cols - 1);
+    const grid = computeRacerGridPositions(count, roadHalfWidth);
 
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i];
-      const row = Math.floor(i / cols);
-      const col = i % cols;
-      const laneZBase = cols === 1 ? 0 : -halfWidth + col * step;
-      const rowZShift = row % 2 === 1 && cols > 1 ? step * 0.25 : 0;
-      const laneZ = Math.max(-halfWidth, Math.min(halfWidth, laneZBase + rowZShift));
+      const { row, laneZ } = grid[i];
       const startX = TRACK_START_X - 1.1 - row * 1.95;
 
       const rig = createRacerRig(
