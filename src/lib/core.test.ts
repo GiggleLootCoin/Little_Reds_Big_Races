@@ -7,8 +7,8 @@ import { CHRISTMAS_TRACKS, getRecommendedTrackSlug } from './christmasMusic';
 import { HOLIDAY_CAROL_SCORES } from './holidayCarols';
 import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
 import { getDefaultState, loadPersistedState } from './storage';
-import { computeAdaptiveStep, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
-import { getTrackProfile, isNightForLightingMode } from '../three/environments';
+import { computeAdaptiveStep, computeRacerGridPositions, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
+import { computeTrackHalfWidth, getTrackProfile, isNightForLightingMode } from '../three/environments';
 
 test('RACE_EVENTS defines 21 unique valid worlds mapped in EVENT_MAP', () => {
   assert.equal(RACE_EVENTS.length, 21);
@@ -189,4 +189,19 @@ test('day/night lighting modes visibly resolve from manual overrides and device-
   assert.equal(isNightForLightingMode('auto', at(6)), false);
   assert.equal(isNightForLightingMode('auto', at(18)), false);
   assert.equal(isNightForLightingMode('auto', at(19)), true);
+});
+
+
+test('racer starting grids keep all racers on the track for small and full 100-racer fields', () => {
+  for (const count of [2, 5, 16, 41, 64, 100]) {
+    const roadHalfWidth = computeTrackHalfWidth(count);
+    const positions = computeRacerGridPositions(count, roadHalfWidth);
+    assert.equal(positions.length, count);
+    const safeHalfWidth = Math.max(0.8, Math.min(computeTrackHalfWidth(count) - 0.9, roadHalfWidth - 1.15));
+    for (const position of positions) {
+      assert.ok(Number.isFinite(position.laneZ));
+      assert.ok(Math.abs(position.laneZ) <= safeHalfWidth + 1e-9, `Racer outside track at count ${count}`);
+    }
+    assert.ok(positions.every((position) => position.row >= 0 && position.col >= 0));
+  }
 });
