@@ -26,6 +26,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Production source smoke checks
         run: node scripts/production-smoke.mjs
+      - name: Automated game logic tests
+        run: npm test
       - name: TypeScript validation
         run: npm run lint
       - name: Build Vite app
