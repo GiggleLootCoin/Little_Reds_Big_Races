@@ -4458,6 +4458,7 @@ function attachChampionshipBracersAndTrim(
  */
 const _identityGeometries: THREE.BufferGeometry[] = [];
 const _identityMaterials = new Map<string, THREE.MeshStandardMaterial>();
+let _identityStudGeometry: THREE.SphereGeometry | null = null;
 function getIdentityGeometry(variant: number): THREE.BufferGeometry {
   if (!_identityGeometries[variant]) {
     const shapes: Array<() => THREE.BufferGeometry> = [
@@ -4506,9 +4507,11 @@ function addRacerIdentityDetails(parts: RigParts, theme: RaceThemeId, primary: s
   anchor.add(topper);
 
   // Small contrasting identity studs add another visible cue without changing race physics.
-  const studGeo = new THREE.SphereGeometry(0.052, 8, 6);
-  studGeo.userData.sharedAsset = true;
-  const stud = new THREE.Mesh(studGeo, getIdentityMaterial(index % 3 ? secondary : '#fff0b5'));
+  if (!_identityStudGeometry) {
+    _identityStudGeometry = new THREE.SphereGeometry(0.052, 8, 6);
+    _identityStudGeometry.userData.sharedAsset = true;
+  }
+  const stud = new THREE.Mesh(_identityStudGeometry, getIdentityMaterial(index % 3 ? secondary : '#fff0b5'));
   stud.position.set(0.12, parts.head ? -0.08 : 0.18, 0.22);
   stud.scale.set(1 + (index % 3) * 0.22, 0.8 + (index % 4) * 0.12, 0.7);
   stud.castShadow = false;
@@ -4591,6 +4594,17 @@ export function createRacerRig(
       parts = buildCar(primary, secondary, bibNum);
       break;
   }
+
+  // Deterministic head, limb and overall proportion changes create visibly different silhouettes.
+  const headX = 0.92 + ((index * 7) % 8) * 0.025;
+  const headY = 0.93 + ((index * 5) % 7) * 0.026;
+  const headZ = 0.94 + ((index * 3) % 6) * 0.028;
+  if (parts.head) parts.head.scale.set(headX, headY, headZ);
+  const limbScale = 0.94 + ((index * 11) % 7) * 0.025;
+  for (const limb of [parts.leftArm, parts.rightArm, parts.leftLeg, parts.rightLeg, parts.rearLeftLeg, parts.rearRightLeg]) {
+    if (limb) limb.scale.multiplyScalar(limbScale);
+  }
+  parts.root.scale.multiplyScalar(0.94 + ((index * 13) % 6) * 0.024);
 
   addRacerIdentityDetails(parts, theme, primary, secondary, index);
 

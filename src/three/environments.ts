@@ -1040,9 +1040,9 @@ function addDistantHorizon(
   };
 
   // Tier 1: Mid-ground sculpted foothill range (deep dramatic parallax framing)
-  buildMountainRing(118, 178, 34, 160, 14, 0.8, 0.72);
+  buildMountainRing(118, 178, 34, 320, 26, 0.8, 0.72);
   // Tier 2: Soaring jagged Alpine peaks crowning the horizon
-  buildMountainRing(168, 255, 74, 200, 18, 2.6, 0.48);
+  buildMountainRing(168, 255, 74, 420, 32, 2.6, 0.48);
 }
 
 /** Built 3D curved smoothly beveled arch-profile curbs hugging every curved/undulating course */
