@@ -27,7 +27,7 @@ import { EVENT_ARTWORK, EventPickerModal } from './components/EventPickerModal';
 import { MusicModal } from './components/MusicModal';
 import { NameManagerModal } from './components/NameManagerModal';
 import { WinnerCeremony } from './components/WinnerCeremony';
-import { DURATION_PRESETS, EVENT_MAP, formatDurationLabel, RACE_EVENTS, RACER_COLORS } from './data/events';
+import { DURATION_PRESETS, EVENT_MAP, formatDurationLabel, RACE_EVENTS, RACER_COLORS, getRacerPalette } from './data/events';
 import { raceAudio } from './lib/audio';
 import { CHRISTMAS_TRACKS, christmasMusic, getRecommendedTrackSlug, type MusicTrackInfo } from './lib/christmasMusic';
 import { secureShuffle } from './lib/random';
@@ -68,7 +68,10 @@ function buildRacerSlots(
 
   // Always randomly assign names to starting lanes so position is fresh each lineup
   const assigned = secureShuffle(selected);
-  const colorOrder = secureShuffle(RACER_COLORS);
+  const colorOrder = secureShuffle([
+    ...RACER_COLORS,
+    ...Array.from({ length: Math.max(0, capped - RACER_COLORS.length) }, (_, i) => getRacerPalette(RACER_COLORS.length + i)),
+  ]);
 
   return assigned.map((name, idx) => {
     const palette = colorOrder[idx % colorOrder.length];
