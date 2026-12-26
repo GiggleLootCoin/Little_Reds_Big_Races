@@ -418,6 +418,7 @@ export class RaceEngine {
 
   private resizeObserver: ResizeObserver;
   private lastUiEmitMs = 0;
+  private lastLabelProjectionMs = 0;
   private worldLoadSeq = 0;
   private pageHidden = false;
 
@@ -732,7 +733,8 @@ export class RaceEngine {
     if (this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.maxDpr);
+    // Preserve the adaptive frame-time governor's chosen DPR across orientation/viewport changes.
+    const pr = this.isSoftwareGl ? 1 : this.dynamicDpr;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr);
@@ -1244,34 +1246,11 @@ export class RaceEngine {
   private scheduleNextFrame(): void {
     if (this.disposed) return;
     if (this.isSoftwareGl) {
-      this.afterDraw(() => this.tick());
+      // Software renderers are deliberately throttled; avoid GPU fence polling and repeated sync calls.
+      this.frameId = window.setTimeout(() => this.tick(), 80);
     } else {
       this.frameId = requestAnimationFrame(() => this.tick());
     }
-  }
-
-  private afterDraw(cb: () => void): void {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    if (!gl || gl.isContextLost() || typeof gl.fenceSync !== 'function') {
-      this.frameId = window.setTimeout(cb, 80);
-      return;
-    }
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    const poll = () => {
-      if (this.disposed || gl.isContextLost()) {
-        if (sync && !gl.isContextLost()) gl.deleteSync(sync);
-        return;
-      }
-      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-      if (state === gl.UNSIGNALED) {
-        this.frameId = window.setTimeout(poll, 5);
-      } else {
-        if (sync) gl.deleteSync(sync);
-        this.frameId = window.setTimeout(cb, 80);
-      }
-    };
-    this.frameId = window.setTimeout(poll, 5);
   }
 
   private tick(): void {
@@ -1611,7 +1590,12 @@ export class RaceEngine {
     }
 
     this.renderer.render(this.scene, this.camera);
-    this.updateLabelProjections();
+    // DOM labels are expensive on mobile when projected for every 3D frame (up to 100 racers).
+    // 20 Hz remains visually smooth while cutting repeated projection, sorting and style writes.
+    if (nowMs - this.lastLabelProjectionMs >= 50 || this.phase === 'finished') {
+      this.lastLabelProjectionMs = nowMs;
+      this.updateLabelProjections();
+    }
 
     this.scheduleNextFrame();
   }
