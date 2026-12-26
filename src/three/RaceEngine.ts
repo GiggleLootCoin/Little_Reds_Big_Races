@@ -752,31 +752,37 @@ export class RaceEngine {
   private applyWorldEnvironment(isStale: () => boolean): void {
     if (!this.world) return;
     const gl = this.renderer.getContext();
-    if (gl && !gl.isContextLost()) {
-      const prev = this.envRenderTarget;
-      try {
-        const nextEnv = this.pmremGenerator.fromEquirectangular(this.world.skyTexture);
-        this.envRenderTarget = nextEnv;
-        this.scene.environment = nextEnv.texture;
-        if (prev) prev.dispose();
-      } catch {
-        // Keep rendering cleanly without IBL if PMREM generation fails on this driver
-      } finally {
-        this.renderer.setRenderTarget(null);
-      }
-    }
     this.scene.environmentIntensity = this.world.isNight ? 0.68 : 0.78;
     this.renderer.toneMappingExposure = this.world.isNight ? 1.16 : 1.06;
 
     const profile = getWorldAssetProfile(this.currentEvent.id);
     const activeWorld = this.world;
-    // Defer optional glTF props & HDRI upgrade briefly so the initial 3D frame paints immediately
+    // PMREM conversion is synchronous and expensive. Let the new world render first,
+    // then generate the environment map off the critical transition path.
     window.setTimeout(() => {
+      if (isStale() || !this.world || this.world !== activeWorld) return;
+      const gl = this.renderer.getContext();
+      if (gl && !gl.isContextLost()) {
+        const prev = this.envRenderTarget;
+        try {
+          const nextEnv = this.pmremGenerator.fromEquirectangular(activeWorld.skyTexture);
+          if (isStale() || this.world !== activeWorld) nextEnv.dispose();
+          else {
+            this.envRenderTarget = nextEnv;
+            this.scene.environment = nextEnv.texture;
+            if (prev) prev.dispose();
+          }
+        } catch {
+          // Keep rendering cleanly without IBL if PMREM generation fails on this driver.
+        } finally {
+          this.renderer.setRenderTarget(null);
+        }
+      }
       if (isStale() || !this.world || this.world !== activeWorld) return;
       void activeWorld.hydrateAssets(isStale).catch(() => {});
 
-      // Upgrade environment lighting with real PolyHaven HDRI on high/desktop balanced only
-      if (!this.isSoftwareGl && this.resolvedTier !== 'performance') {
+      // Avoid optional HDRI network/decode/PMREM work on small-screen devices.
+      if (!this.isSoftwareGl && !this.isSmallScreen && this.resolvedTier !== 'performance') {
         void assetManager.loadHdri(this.renderer, profile.hdri, this.pmremGenerator).then((rt) => {
           if (!rt || isStale() || !this.world || this.world !== activeWorld) return;
           const prevOwned = this.envRenderTarget;
@@ -788,7 +794,7 @@ export class RaceEngine {
           if (prevOwned) prevOwned.dispose();
         }).catch(() => {});
       }
-    }, 180);
+    }, this.isSmallScreen ? 420 : 180);
   }
 
   public setLightingMode(mode: LightingMode): void {
