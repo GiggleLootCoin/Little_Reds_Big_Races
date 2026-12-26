@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { EVENT_MAP, RACE_EVENTS } from '../data/events';
+import { EVENT_MAP, RACE_EVENTS, RACER_COLORS, getRacerPalette } from '../data/events';
 import { CHRISTMAS_TRACKS, getRecommendedTrackSlug } from './christmasMusic';
 import { HOLIDAY_CAROL_SCORES } from './holidayCarols';
 import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
@@ -204,4 +204,15 @@ test('racer starting grids keep all racers on the track for small and full 100-r
     }
     assert.ok(positions.every((position) => position.row >= 0 && position.col >= 0));
   }
+});
+
+
+test('racer colour assignments extend beyond the curated palette without repeating across 100 racers', () => {
+  const pairs = Array.from({ length: 100 }, (_, index) => getRacerPalette(index));
+  assert.equal(pairs.length, 100);
+  assert.equal(new Set(pairs.map((pair) => pair.primary)).size, 100);
+  assert.equal(new Set(pairs.map((pair) => pair.secondary)).size, 100);
+  assert.equal(pairs[0].primary, RACER_COLORS[0].primary);
+  assert.equal(pairs[RACER_COLORS.length - 1].primary, RACER_COLORS[RACER_COLORS.length - 1].primary);
+  assert.match(pairs[99].primary, /^#[0-9a-f]{6}$/i);
 });
