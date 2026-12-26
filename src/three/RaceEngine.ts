@@ -516,10 +516,9 @@ export class RaceEngine {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
+    // Compile PMREM shaders lazily when the deferred environment upgrade runs;
+    // compiling during construction delays the first visible frame on mobile.
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    if (gl && !gl.isContextLost()) {
-      this.pmremGenerator.compileEquirectangularShader();
-    }
     this.scene.environmentIntensity = 0.58;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 650);
