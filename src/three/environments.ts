@@ -5788,17 +5788,18 @@ export function buildRaceWorld(
   const trackMat = event.id === 'duck'
     ? new THREE.MeshPhysicalMaterial({
         map: trackTexture,
+        color: new THREE.Color('#8de8ee'),
         bumpMap: trackBump,
-        bumpScale: 0.05,
+        bumpScale: 0.11,
         normalMap: trackNormal,
-        normalScale: new THREE.Vector2(0.5, 0.5),
+        normalScale: new THREE.Vector2(1.15, 1.15),
         roughnessMap: trackRough,
-        roughness: 0.54,
-        metalness: 0.04,
-        clearcoat: 0.22,
-        clearcoatRoughness: 0.48,
-        reflectivity: 0.48,
-        envMapIntensity: 0.62,
+        roughness: 0.16,
+        metalness: 0.12,
+        clearcoat: 0.98,
+        clearcoatRoughness: 0.055,
+        reflectivity: 0.92,
+        envMapIntensity: 1.2,
       })
     : event.id === 'penguin' || event.id === 'reindeer' || event.id === 'polarbear'
       ? new THREE.MeshPhysicalMaterial({
