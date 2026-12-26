@@ -5695,9 +5695,9 @@ export function buildRaceWorld(
 
   const resolvedTier: Exclude<QualityTier, 'auto'> = isSoftwareGl ? 'performance' : qualityTier;
   const enableShadows = !isSoftwareGl && resolvedTier !== 'performance';
-  // Balanced mobile tier uses a mid-resolution shadow atlas: sharper silhouettes
-  // than the old 1024 map, while avoiding the full high-tier memory cost.
-  const shadowSize = resolvedTier === 'high' ? 2048 : resolvedTier === 'balanced' ? 1536 : 1024;
+  // Keep the balanced tier mobile-safe: 1024² shadows avoid a costly 1536² atlas
+  // (more than twice the texels) on mid-range phones. High desktop remains 2048².
+  const shadowSize = resolvedTier === 'high' ? 2048 : 1024;
 
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
   // Auto follows the device's actual local clock: daytime 06:00–18:59, night 19:00–05:59.
