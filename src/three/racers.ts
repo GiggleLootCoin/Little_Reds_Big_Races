@@ -4458,6 +4458,7 @@ function attachChampionshipBracersAndTrim(
  */
 const _identityGeometries: THREE.BufferGeometry[] = [];
 const _identityMaterials = new Map<string, THREE.MeshStandardMaterial>();
+let _identityStudGeometry: THREE.SphereGeometry | null = null;
 function getIdentityGeometry(variant: number): THREE.BufferGeometry {
   if (!_identityGeometries[variant]) {
     const shapes: Array<() => THREE.BufferGeometry> = [
@@ -4506,9 +4507,11 @@ function addRacerIdentityDetails(parts: RigParts, theme: RaceThemeId, primary: s
   anchor.add(topper);
 
   // Small contrasting identity studs add another visible cue without changing race physics.
-  const studGeo = new THREE.SphereGeometry(0.052, 8, 6);
-  studGeo.userData.sharedAsset = true;
-  const stud = new THREE.Mesh(studGeo, getIdentityMaterial(index % 3 ? secondary : '#fff0b5'));
+  if (!_identityStudGeometry) {
+    _identityStudGeometry = new THREE.SphereGeometry(0.052, 8, 6);
+    _identityStudGeometry.userData.sharedAsset = true;
+  }
+  const stud = new THREE.Mesh(_identityStudGeometry, getIdentityMaterial(index % 3 ? secondary : '#fff0b5'));
   stud.position.set(0.12, parts.head ? -0.08 : 0.18, 0.22);
   stud.scale.set(1 + (index % 3) * 0.22, 0.8 + (index % 4) * 0.12, 0.7);
   stud.castShadow = false;
