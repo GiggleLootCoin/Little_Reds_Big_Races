@@ -849,7 +849,9 @@ export class RaceEngine {
 
     const count = Math.max(1, slots.length);
     const cols = Math.min(count, 22);
-    const halfWidth = computeTrackHalfWidth(count) - 0.9;
+    // Keep every starting slot safely inside the actual generated road surface.
+    const roadHalfWidth = this.world?.trackHalfWidth ?? computeTrackHalfWidth(count);
+    const halfWidth = Math.max(0.8, Math.min(computeTrackHalfWidth(count) - 0.9, roadHalfWidth - 1.15));
     const step = cols === 1 ? 0 : (halfWidth * 2) / (cols - 1);
 
     for (let i = 0; i < slots.length; i++) {
@@ -1354,8 +1356,9 @@ export class RaceEngine {
     // 3. Countdown phase
     if (this.phase === 'countdown') {
       this.countdownElapsed += dt;
-      const remain = 2.6 - this.countdownElapsed;
-      const shown = remain > 1.75 ? 3 : remain > 0.9 ? 2 : remain > 0.05 ? 1 : 0;
+      // Faster, punchier 1.8-second countdown: 0.6 seconds per number.
+      const remain = 1.8 - this.countdownElapsed;
+      const shown = remain > 1.2 ? 3 : remain > 0.6 ? 2 : remain > 0.05 ? 1 : 0;
       if (shown !== this.lastCountdownShown) {
         this.lastCountdownShown = shown;
         this.callbacks.onCountdownTick(shown);

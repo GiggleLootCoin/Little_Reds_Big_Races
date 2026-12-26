@@ -300,7 +300,7 @@ function enableShadows(group: THREE.Object3D, cast: boolean): void {
   group.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
       child.castShadow = cast;
-      child.receiveShadow = true;
+      child.receiveShadow = cast;
     }
   });
 }
@@ -3403,21 +3403,17 @@ function buildDuck(_primary: string, secondary: string, num: number): RigParts {
   const body = new THREE.Group();
   root.add(body);
 
-  // Authentic Mallard, Pekin, Mandarin & Wood Duck colour breeds
-  const breeds = [
-    { head: '#0b5e40', neckRing: '#f8fafc', breast: '#7c2f18', back: '#70604e', wingBar: '#125fb8', bill: '#e6a825', nail: '#211c17', feet: '#e07a24' },
-    { head: '#f8f2e4', neckRing: '#f8f2e4', breast: '#fffaf0', back: '#f0e7d6', wingBar: '#d4c3a4', bill: '#f09424', nail: '#5c3c18', feet: '#ec7c1c' },
-    { head: '#104a3d', neckRing: '#f6f1e6', breast: '#63242b', back: '#4d3d30', wingBar: '#0f7ec4', bill: '#cf482e', nail: '#241a18', feet: '#d96c24' },
-    { head: '#9c3e1c', neckRing: '#f5ece0', breast: '#c95c22', back: '#303f5c', wingBar: '#0d92c4', bill: '#e89824', nail: '#2b2016', feet: '#de7220' },
-  ];
-  const breed = breeds[(num - 1) % breeds.length];
-  const headMat = makeFeatherMat(breed.head, num % 4 === 2 ? '#fffaf0' : '#2fb57a', breed.head);
-  const bodyMat = makeFeatherMat(breed.back, '#b8a892', '#8f7d67');
-  const breastMat = makeFeatherMat(breed.breast, '#c48664', breed.breast);
-  const wingBarMat = makeFeatherMat(breed.wingBar, '#63c5ff', '#eef8ff');
-  const billMat = makeKeratinMat(breed.bill, 0.28, 0.62);
-  const nailMat = makeKeratinMat(breed.nail, 0.22, 0.72);
-  const feetMat = makeKeratinMat(breed.feet, 0.42, 0.34);
+  // Smooth, glossy moulded rubber-duck finish with subtle individual yellow variations.
+  const rubberPalette = ['#ffd52e', '#ffe15b', '#ffc928', '#ffdf48', '#f6d34b', '#ffe98b'];
+  const rubberHex = rubberPalette[(num - 1) % rubberPalette.length];
+  const plastic = (hex: string) => makeMat(hex, 0.17, 0.0, { clearcoat: 1.0, clearcoatRoughness: 0.055, envMapIntensity: 1.35 });
+  const headMat = plastic(rubberHex);
+  const bodyMat = plastic(rubberHex);
+  const breastMat = plastic('#ffe56b');
+  const wingBarMat = plastic(secondary);
+  const billMat = plastic('#ff8b18');
+  const nailMat = plastic('#f5a02b');
+  const feetMat = plastic('#f28a24');
 
   // Sculpted hydrodynamic LatheGeometry duck hull (deep chest keel, curved back, tapered rump)
   const hullPts = [
@@ -3441,48 +3437,30 @@ function buildDuck(_primary: string, secondary: string, num: number): RigParts {
 
   const collar = new THREE.Mesh(
     new THREE.TorusGeometry(0.165, 0.036, 8, 16),
-    makeAnimalFurMat(breed.neckRing, '#ffffff', 0.88)
+    plastic('#ffe98b')
   );
   collar.rotation.x = Math.PI / 2 - 0.16;
   collar.position.set(0.46, 0.64, 0);
 
-  // Layered tail feathers + signature drake tail curl
+  // Rounded moulded tail and smooth toy-plastic wings (no feather geometry).
   const tail = new THREE.Group();
   tail.position.set(-0.62, 0.42, 0);
-  const tailBladeGeo = createFeatherBladeGeo(0.44, 0.16, 0.022);
-  for (let i = -2; i <= 2; i++) {
-    const tf = new THREE.Mesh(tailBladeGeo, i === 0 ? headMat : bodyMat);
-    tf.rotation.set(i * 0.18, Math.PI * 0.5, Math.PI * 0.5 - 0.42);
-    tf.position.set(-0.04, 0.04, i * 0.055);
-    tail.add(tf);
-  }
-  const curlCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.08, 0.08, 0),
-    new THREE.Vector3(-0.26, 0.24, 0),
-    new THREE.Vector3(-0.18, 0.36, 0),
-  ]);
-  tail.add(new THREE.Mesh(new THREE.TubeGeometry(curlCurve, 10, 0.036, 7, false), headMat));
+  const tailNub = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), bodyMat);
+  tailNub.scale.set(1.25, 0.72, 0.86);
+  tailNub.rotation.z = -0.38;
+  tail.add(tailNub);
 
-  // Layered sculpted feather wings (coverts + iridescent speculum + primary flight feathers)
-  const wingBladeGeo = createFeatherBladeGeo(0.5, 0.15, 0.024);
-  const specBladeGeo = createFeatherBladeGeo(0.36, 0.12, 0.026);
   const buildDuckWing = (side: number) => {
-    const wg = new THREE.Group();
-    wg.position.set(0.02, 0.42, side * 0.39);
-    const covert = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), bodyMat);
-    covert.scale.set(1.36, 0.42, 0.32);
-    wg.add(covert);
-    for (let f = 0; f < 4; f++) {
-      const fb = new THREE.Mesh(wingBladeGeo, f === 2 ? wingBarMat : bodyMat);
-      fb.position.set(-0.04 - f * 0.07, -0.01, side * (0.04 + (f % 2) * 0.012));
-      fb.rotation.set(side * 0.08, 0, Math.PI * 0.5 + 0.06 + f * 0.06);
-      wg.add(fb);
-    }
-    const spec = new THREE.Mesh(specBladeGeo, wingBarMat);
-    spec.position.set(-0.06, 0.03, side * 0.075);
-    spec.rotation.set(side * 0.05, 0, Math.PI * 0.5 + 0.12);
-    wg.add(spec);
-    return wg;
+    const wing = new THREE.Group();
+    wing.position.set(0.02, 0.42, side * 0.39);
+    const mouldedWing = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), bodyMat);
+    mouldedWing.scale.set(1.28, 0.46, 0.34);
+    mouldedWing.rotation.y = side * 0.12;
+    const accent = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), wingBarMat);
+    accent.scale.set(1.15, 0.34, 0.18);
+    accent.position.set(-0.035, 0.015, side * 0.025);
+    wing.add(mouldedWing, accent);
+    return wing;
   };
   const leftArm = buildDuckWing(1);
   const rightArm = buildDuckWing(-1);
@@ -3539,7 +3517,7 @@ function buildDuck(_primary: string, secondary: string, num: number): RigParts {
   }
   head.add(neck, skull, upperBill, lowerBill, nail);
   for (const side of [-1, 1]) {
-    addLifelikeEye(head, 0.18, 0.23, side * 0.168, 0.04, '#111014', breed.head);
+    addLifelikeEye(head, 0.18, 0.23, side * 0.168, 0.04, '#111014', rubberHex);
   }
   body.add(head);
 
@@ -4472,6 +4450,72 @@ function attachChampionshipBracersAndTrim(
   });
 }
 
+
+/**
+ * Deterministic visual identity layer. Each lane receives a distinct silhouette accent,
+ * scale and colour treatment so large fields do not look like repeated copies.
+ * Shared geometry/material caches keep the extra detail inexpensive on mobile.
+ */
+const _identityGeometries: THREE.BufferGeometry[] = [];
+const _identityMaterials = new Map<string, THREE.MeshStandardMaterial>();
+function getIdentityGeometry(variant: number): THREE.BufferGeometry {
+  if (!_identityGeometries[variant]) {
+    const shapes: Array<() => THREE.BufferGeometry> = [
+      () => new THREE.ConeGeometry(0.14, 0.32, 5),
+      () => new THREE.SphereGeometry(0.145, 12, 10),
+      () => new THREE.TorusGeometry(0.14, 0.035, 8, 18),
+      () => new THREE.CapsuleGeometry(0.07, 0.22, 4, 8),
+      () => new THREE.CylinderGeometry(0.045, 0.11, 0.27, 7),
+      () => new THREE.DodecahedronGeometry(0.14, 0),
+      () => new THREE.ConeGeometry(0.11, 0.28, 4),
+      () => new THREE.TorusKnotGeometry(0.09, 0.035, 32, 6, 2, 3),
+      () => new THREE.SphereGeometry(0.12, 10, 8),
+      () => new THREE.CylinderGeometry(0.11, 0.07, 0.22, 6),
+      () => new THREE.ConeGeometry(0.12, 0.3, 7),
+      () => new THREE.TorusGeometry(0.1, 0.055, 7, 14),
+      () => new THREE.CapsuleGeometry(0.055, 0.3, 4, 7),
+      () => new THREE.SphereGeometry(0.13, 8, 12),
+      () => new THREE.CylinderGeometry(0.035, 0.13, 0.3, 5),
+      () => new THREE.TorusKnotGeometry(0.1, 0.025, 24, 5, 3, 2),
+    ];
+    const geo = shapes[variant % shapes.length]();
+    geo.userData.sharedAsset = true;
+    _identityGeometries[variant] = geo;
+  }
+  return _identityGeometries[variant];
+}
+function getIdentityMaterial(hex: string): THREE.MeshStandardMaterial {
+  let mat = _identityMaterials.get(hex);
+  if (!mat) {
+    mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.28, metalness: 0.24 });
+    mat.userData.sharedAsset = true;
+    _identityMaterials.set(hex, mat);
+  }
+  return mat;
+}
+function addRacerIdentityDetails(parts: RigParts, theme: RaceThemeId, primary: string, secondary: string, index: number): void {
+  const anchor = parts.head ?? parts.body;
+  const variant = index % 16;
+  const scale = 0.76 + ((index * 7) % 6) * 0.085;
+  const topper = new THREE.Mesh(getIdentityGeometry(variant), getIdentityMaterial(index % 2 ? secondary : primary));
+  topper.position.set(((index % 3) - 1) * 0.045, parts.head ? 0.27 : (theme === 'car' || theme === 'train' ? 0.58 : 0.72), 0);
+  topper.rotation.set((index % 4) * 0.13, (index % 7) * 0.31, ((index % 5) - 2) * 0.12);
+  topper.scale.setScalar(scale);
+  topper.castShadow = false;
+  topper.receiveShadow = false;
+  anchor.add(topper);
+
+  // Small contrasting identity studs add another visible cue without changing race physics.
+  const studGeo = new THREE.SphereGeometry(0.052, 8, 6);
+  studGeo.userData.sharedAsset = true;
+  const stud = new THREE.Mesh(studGeo, getIdentityMaterial(index % 3 ? secondary : '#fff0b5'));
+  stud.position.set(0.12, parts.head ? -0.08 : 0.18, 0.22);
+  stud.scale.set(1 + (index % 3) * 0.22, 0.8 + (index % 4) * 0.12, 0.7);
+  stud.castShadow = false;
+  stud.receiveShadow = false;
+  parts.body.add(stud);
+}
+
 export function createRacerRig(
   theme: RaceThemeId,
   primary: string,
@@ -4547,6 +4591,8 @@ export function createRacerRig(
       parts = buildCar(primary, secondary, bibNum);
       break;
   }
+
+  addRacerIdentityDetails(parts, theme, primary, secondary, index);
 
   // Upgrade every racer with sculpted metallic championship bracers, cuffs, hoof/ankle guards & gem trim!
   attachChampionshipBracersAndTrim(parts, theme, primary, secondary, index);
