@@ -427,6 +427,35 @@ class RaceAudioEngine {
     lfo.stop(t0 + 0.38);
   }
 
+  /** Original synthesized donkey bray: a two-part nasal hee-haw, not the generic animal sample. */
+  private playSynthDonkeyBray(peak = 0.09, pan = 0, rate = 1): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const base = ctx.currentTime;
+    const notes = [{ delay: 0, duration: 0.24, from: 520, to: 760 }, { delay: 0.27, duration: 0.34, from: 390, to: 185 }];
+    for (const note of notes) {
+      const osc = ctx.createOscillator();
+      const formant = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      const t = base + note.delay;
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(note.from * rate, t);
+      osc.frequency.exponentialRampToValueAtTime(note.to * rate, t + note.duration);
+      formant.type = 'bandpass';
+      formant.frequency.setValueAtTime(1050, t);
+      formant.frequency.exponentialRampToValueAtTime(620, t + note.duration);
+      formant.Q.value = 2.2;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(peak, t + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + note.duration + 0.04);
+      osc.connect(formant);
+      formant.connect(gain);
+      this.connectPanned(gain, pan);
+      osc.start(t);
+      osc.stop(t + note.duration + 0.05);
+    }
+  }
+
   private playSynthHoofbeats(peak = 0.11, pan = 0): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
@@ -784,6 +813,7 @@ class RaceAudioEngine {
       case 'hoof':
         this.playSynthAirhorn(0.14, 0.68, 0);
         this.playSynthHoofbeats(0.13, -0.15);
+        this.playSynthDonkeyBray(0.10, 0.12, 1.0);
         break;
       case 'penguin':
       case 'polarbear':
@@ -885,7 +915,7 @@ class RaceAudioEngine {
             else this.playSynthIceGlide(0.055, pan);
             break;
           case 'hoof':
-            if (count % 3 === 0) this.playSample('animal', 0.16, rateJitter, 0, 1.1, pan);
+            if (count % 3 === 0) this.playSynthDonkeyBray(0.075, pan, rateJitter);
             else this.playSynthHoofbeats(0.085, pan);
             break;
           default:
