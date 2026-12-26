@@ -3623,6 +3623,14 @@ function buildPenguin(primary: string, secondary: string, num: number): RigParts
   const chestGlow = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), neckGoldMat);
   chestGlow.scale.set(0.65, 0.65, 0.92);
   chestGlow.position.set(0.26, 1.15, 0);
+  // Emperor-style golden auricular neck crescents wrapping behind the cheeks
+  for (const s of [-1, 1]) {
+    const aur = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), neckGoldMat);
+    aur.scale.set(0.75, 1.18, 0.55);
+    aur.position.set(0.18, 1.24, s * 0.24);
+    aur.rotation.y = s * -0.42;
+    bird.add(aur);
+  }
   bird.add(torso, vest, belly, chestGlow);
 
   // Sculpted hydrofoil flipper blades
@@ -3641,11 +3649,16 @@ function buildPenguin(primary: string, secondary: string, num: number): RigParts
   rightArm.add(rf);
   bird.add(leftArm, rightArm);
 
+  // 3-blade splayed waterproof tail feather fan
   const tail = new THREE.Group();
   tail.position.set(-0.42, 0.5, 0);
-  const tMesh = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.28, 8), backMat);
-  tMesh.rotation.z = 1.25;
-  tail.add(tMesh);
+  const tailBladeGeo = createFeatherBladeGeo(0.32, 0.11, 0.032);
+  for (const a of [-0.36, 0, 0.36]) {
+    const tMesh = new THREE.Mesh(tailBladeGeo, backMat);
+    tMesh.rotation.set(0, a, 1.38);
+    tMesh.position.set(-0.08, -0.02, a * 0.16);
+    tail.add(tMesh);
+  }
   bird.add(tail);
 
   const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.082, 8, 18), scarfMat);
@@ -3676,11 +3689,25 @@ function buildPenguin(primary: string, secondary: string, num: number): RigParts
   lowerBeak.position.set(0.34, -0.05, 0);
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.365, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hatMat);
   helmet.position.y = 0.04;
-  const goggles = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.032, 6, 14), visorMat);
-  goggles.rotation.y = Math.PI / 2;
-  goggles.scale.set(1.6, 0.8, 1.0);
-  goggles.position.set(0.28, 0.2, 0);
-  head.add(skull, cheekL, cheekR, upperBeak, lowerBeak, helmet, goggles);
+  // Twin sculpted ski-goggle lenses with elastic strap (replaces single bare torus)
+  const strapMat = makeClothMat('#1a1f2a', '#2e384b', 'felt', 0.85);
+  const goggleStrap = new THREE.Mesh(new THREE.TorusGeometry(0.345, 0.03, 6, 22), strapMat);
+  goggleStrap.rotation.x = Math.PI / 2;
+  goggleStrap.position.set(0.0, 0.19, 0);
+  head.add(goggleStrap);
+  for (const s of [-1, 1]) {
+    const gFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.055, 14), strapMat);
+    gFrame.rotation.z = Math.PI / 2;
+    gFrame.position.set(0.3, 0.2, s * 0.115);
+    const gLens = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), visorMat);
+    gLens.scale.set(0.45, 0.82, 1.0);
+    gLens.position.set(0.328, 0.2, s * 0.115);
+    head.add(gFrame, gLens);
+  }
+  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.09, 6), strapMat);
+  bridge.rotation.x = Math.PI / 2;
+  bridge.position.set(0.315, 0.2, 0);
+  head.add(skull, cheekL, cheekR, upperBeak, lowerBeak, helmet, bridge);
   for (const side of [-1, 1]) {
     addLifelikeEye(head, 0.285, 0.085, side * 0.16, 0.058, '#0a0a0f');
   }
@@ -3906,7 +3933,13 @@ function buildPolarBear(primary: string, secondary: string, num: number): RigPar
   breastCrest.rotation.z = Math.PI / 2;
   breastCrest.position.set(0.82, 0.89, 0);
 
-  body.add(torso, shoulderHump, harness, saddle, saddleTrim, breastCrest);
+  // High-contrast arctic team scarf ring so polar bears pop against snowy fjords
+  const collarScarf = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.068, 8, 20), harnessMat);
+  collarScarf.rotation.y = Math.PI / 2;
+  collarScarf.rotation.x = 0.22;
+  collarScarf.position.set(0.68, 1.12, 0);
+
+  body.add(torso, shoulderHump, harness, saddle, saddleTrim, breastCrest, collarScarf);
   addBibBadge(body, num, secondary, -0.06, 0.98, 0.49, 0, 0.36);
   addBibBadge(body, num, secondary, -0.06, 0.98, -0.49, Math.PI, 0.36);
 
@@ -4008,13 +4041,14 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
   const body = new THREE.Group();
   root.add(body);
 
-  // Tactile painted-wood & royal felt materials matching the Nutcracker artwork
-  const coatMat = makeClothMat(primary, '#ffd97a', 'velvet', 0.72);
-  const pantsMat = makeClothMat('#f5efe2', '#d9ceb8', 'felt', 0.85);
-  const woodSkinMat = makeMat('#f1cbb0', 0.56, 0.02);
-  const goldMat = makeMat('#f5cb5c', 0.2, 0.9, { clearcoat: 0.55 });
-  const bootMat = makeMat('#1a1d26', 0.28, 0.14, { clearcoat: 0.45 });
-  const shakoMat = makeClothMat('#1b1f29', '#3b4254', 'velvet', 0.9);
+  // Tactile painted turned-wood & royal velvet materials matching the Nutcracker artwork
+  const coatMat = makeClothMat(primary, '#ffd97a', 'velvet', 0.68);
+  const pantsMat = makeClothMat('#f5efe2', '#d9ceb8', 'felt', 0.82);
+  const woodSkinMat = makeMat('#f1cbb0', 0.44, 0.02, { clearcoat: 0.36, clearcoatRoughness: 0.38 });
+  const ivoryMat = makeMat('#fffdf6', 0.28, 0.04, { clearcoat: 0.4 });
+  const goldMat = makeMat('#f5cb5c', 0.18, 0.92, { clearcoat: 0.6 });
+  const bootMat = makeMat('#1a1d26', 0.24, 0.18, { clearcoat: 0.55 });
+  const shakoMat = makeClothMat('#1b1f29', '#3b4254', 'velvet', 0.86);
   const hairMat = makeClothMat('#faf6ee', '#dce2ec', 'felt', 0.92);
   const blushMat = makeMat('#e86a7c', 0.65, 0.0);
   const plumeMat = makeClothMat(secondary === '#ffffff' ? '#e61938' : secondary, '#fff4cc', 'felt', 0.84);
@@ -4039,16 +4073,29 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
   const rightLeg = makeBootLeg(-0.17);
   body.add(leftLeg, rightLeg);
 
-  // Tailored royal jacket torso with tapered waist & gold braiding
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.74, 20), coatMat);
-  torso.position.y = 0.9;
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 0.22, 20), coatMat);
-  skirt.position.y = 0.56;
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.09, 20), bootMat);
-  belt.position.y = 0.68;
-  const buckle = new THREE.Mesh(makeRoundedBoxGeo(0.08, 0.12, 0.16, 0.02, 2), goldMat);
-  buckle.position.set(0.3, 0.68, 0);
-  body.add(torso, skirt, belt, buckle);
+  // Sculpted hourglass wooden toy-soldier tunic (broad shoulders, cinched waist, flared coattails!)
+  const tunicPts = [
+    new THREE.Vector2(0.0, 0.44),
+    new THREE.Vector2(0.36, 0.46),
+    new THREE.Vector2(0.32, 0.6),
+    new THREE.Vector2(0.26, 0.72),
+    new THREE.Vector2(0.31, 0.96),
+    new THREE.Vector2(0.355, 1.2),
+    new THREE.Vector2(0.24, 1.28),
+    new THREE.Vector2(0.0, 1.28),
+  ];
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(tunicPts, 24), coatMat);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.295, 0.095, 22), bootMat);
+  belt.position.y = 0.7;
+  const buckle = new THREE.Mesh(makeRoundedBoxGeo(0.08, 0.125, 0.17, 0.02, 2), goldMat);
+  buckle.position.set(0.29, 0.7, 0);
+  // Diagonal gold officer bandolier sash across chest
+  const sash = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.036, 8, 24), goldMat);
+  sash.position.set(0.01, 0.98, 0);
+  sash.rotation.set(0.68, Math.PI / 2, 0);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.11, 20), goldMat);
+  collar.position.y = 1.29;
+  body.add(torso, belt, buckle, sash, collar);
 
   // Gold frogs / chest braids
   for (let i = 0; i < 3; i++) {
@@ -4128,17 +4175,46 @@ function buildNutcracker(primary: string, secondary: string, num: number): RigPa
     head.add(cheek, curl);
   }
 
-  // Sculpted handlebar mustache + neat rectangular white beard
+  // Classic carved wooden Nutcracker hinged jaw plate with upper & lower ivory teeth slats
+  const mouthCavity = new THREE.Mesh(makeRoundedBoxGeo(0.08, 0.085, 0.18, 0.012, 1), bootMat);
+  mouthCavity.position.set(0.255, -0.145, 0);
+  head.add(mouthCavity);
+  for (let ti = -1.5; ti <= 1.5; ti += 1) {
+    const tooth = new THREE.Mesh(makeRoundedBoxGeo(0.036, 0.044, 0.034, 0.008, 1), ivoryMat);
+    tooth.position.set(0.282, -0.125, ti * 0.04);
+    const toothLow = tooth.clone();
+    toothLow.position.y = -0.168;
+    head.add(tooth, toothLow);
+  }
+  const jawBlock = new THREE.Mesh(makeRoundedBoxGeo(0.11, 0.085, 0.2, 0.022, 2), woodSkinMat);
+  jawBlock.position.set(0.24, -0.215, 0);
+  head.add(jawBlock);
+
+  // Sculpted handlebar mustache + tapered layered wooden beard (replaces flat box!)
   for (const s of [-1, 1]) {
-    const stache = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), hairMat);
-    stache.scale.set(0.85, 0.56, 1.6);
-    stache.position.set(0.26, -0.075, s * 0.1);
-    stache.rotation.x = s * -0.25;
+    const stache = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), hairMat);
+    stache.scale.set(0.85, 0.56, 1.65);
+    stache.position.set(0.265, -0.072, s * 0.1);
+    stache.rotation.x = s * -0.28;
     head.add(stache);
   }
-  const beard = new THREE.Mesh(makeRoundedBoxGeo(0.11, 0.26, 0.22, 0.035, 2), hairMat);
-  beard.position.set(0.23, -0.22, 0);
-  head.add(beard);
+  const beardPts = [
+    new THREE.Vector2(0.0, -0.18),
+    new THREE.Vector2(0.125, -0.02),
+    new THREE.Vector2(0.105, 0.08),
+    new THREE.Vector2(0.068, 0.16),
+    new THREE.Vector2(0.0, 0.18),
+  ];
+  const beardGeo = new THREE.LatheGeometry(beardPts, 10);
+  const beard = new THREE.Mesh(beardGeo, hairMat);
+  beard.scale.set(0.55, 0.85, 1.0);
+  beard.position.set(0.24, -0.26, 0);
+  beard.rotation.z = 0.08;
+  // Brass chinstrap framing the carved wooden cheeks
+  const chinStrap = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.015, 6, 18, Math.PI), goldMat);
+  chinStrap.rotation.set(0, Math.PI / 2, Math.PI * 0.82);
+  chinStrap.position.set(0.04, 0.02, 0);
+  head.add(beard, chinStrap);
 
   // Tall regal bearskin shako crown with brass visor, medallion & bright plume
   const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.295, 0.56, 22), shakoMat);

@@ -93,14 +93,12 @@
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  will-change: scroll-position;
 }
 
 .scroll-clean-x {
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
-  will-change: scroll-position;
 }
 
 .scroll-clean::-webkit-scrollbar {
@@ -118,9 +116,9 @@
   border-radius: 6px;
 }
 
-.event-grid-smooth > * {
-  content-visibility: auto;
-  contain-intrinsic-size: 260px;
+/* Fixed aspect-ratio cards prevent layout shifts without content-visibility scroll jumps on Android */
+.event-grid-smooth {
+  contain: layout style;
 }
 
 @keyframes modalGlide {

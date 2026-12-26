@@ -3882,6 +3882,8 @@ function addWorldScenery(
       for (let x = 6; x < TRACK_LENGTH; x += 12) {
         sampleAt(x);
         for (const side of [-1, 1]) {
+          // Keep near-side starting camera sightline completely clear of beacon posts
+          if (side > 0 && x < 22) continue;
           const z = tp.z + side * (halfWidth + 1.45);
           const post = new THREE.Mesh(postGeo, beaconPostMat);
           post.position.set(x, tp.y + 1.6, z);
@@ -5487,7 +5489,7 @@ function addWorldScenery(
       disposables.push(marbleMat, goldMat, crimsonMat, royalBlueMat, drumSkinMat, wallTex);
 
       // Ornate gilded palace arches framing the velvet runway
-      for (const ax of [18, 46, 74]) {
+      for (const ax of [26, 52, 78]) {
         sampleAt(ax);
         const archGrp = new THREE.Group();
         archGrp.position.set(ax, tp.y, tp.z);
@@ -6160,16 +6162,16 @@ export function buildRaceWorld(
     const sideBase = trackHalfWidth + 2.4;
 
     if (event.id === 'nutcracker') {
-      for (const ax of [18, 46, 74]) {
+      for (const ax of [26, 52, 78]) {
         placements.push({ id: 'chandelier', x: ax, zOff: 0, h: 2.35, yOff: trackHalfWidth + 2.4 });
       }
       for (const lx of [10, 32, 60, 82]) {
-        placements.push({ id: 'street_lamp', x: lx, zOff: sideBase + 0.5, h: 4.5 });
+        if (lx >= 20) placements.push({ id: 'street_lamp', x: lx, zOff: sideBase + 0.5, h: 4.5 });
         placements.push({ id: 'street_lamp', x: lx, zOff: -(sideBase + 0.5), h: 4.5 });
       }
     } else if (event.id === 'caroler' || event.id === 'market' || event.id === 'turkey' || event.id === 'santa') {
       for (const lx of [12, 34, 56, 78]) {
-        placements.push({ id: 'street_lamp', x: lx, zOff: sideBase + 0.4, h: 4.4 });
+        if (lx >= 20) placements.push({ id: 'street_lamp', x: lx, zOff: sideBase + 0.4, h: 4.4 });
         placements.push({ id: 'street_lamp', x: lx, zOff: -(sideBase + 0.4), h: 4.4 });
       }
       placements.push({ id: 'wooden_bench', x: 24, zOff: sideBase + 1.5, h: 1.0, rotY: 0 });

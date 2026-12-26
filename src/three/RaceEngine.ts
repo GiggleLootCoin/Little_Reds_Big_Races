@@ -54,7 +54,7 @@ export type ResolvedQualityTier = 'performance' | 'balanced' | 'high';
 export function resolveQualityTier(
   tier: QualityTier,
   isSoftwareGl: boolean,
-  gpuRenderer = '',
+  _gpuRenderer = '',
   isSmallScreen = false,
   deviceMemoryGb?: number,
   cpuCores?: number
@@ -63,11 +63,11 @@ export function resolveQualityTier(
     return tier;
   }
   if (isSoftwareGl) return 'performance';
-  const lowEndGpu = /PowerVR|Mali-G5[12]|Mali-T|Adreno\s?[345]|Adreno\s?61[025689]/i.test(gpuRenderer);
-  if (lowEndGpu) return 'performance';
-  if (typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 3) return 'performance';
-  if (typeof cpuCores === 'number' && cpuCores > 0 && cpuCores <= 4 && isSmallScreen) return 'performance';
+  // Start real hardware GPUs (including Samsung Galaxy A12 / PowerVR GE8320) at a crisp balanced baseline.
+  // Only drop immediately on very low RAM (<= 2 GB); actual frame-time benchmarking adapts dynamically afterward.
+  if (typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 2) return 'performance';
   if (isSmallScreen || (typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 4)) return 'balanced';
+  if (typeof cpuCores === 'number' && cpuCores > 0 && cpuCores <= 4) return 'balanced';
   return 'high';
 }
 
@@ -89,15 +89,90 @@ export function guessInitialAntialias(
   isSmallScreen: boolean,
   deviceMemoryGb?: number,
   cpuCores?: number,
-  userAgent = ''
+  _userAgent = ''
 ): boolean {
   if (tier === 'performance') return false;
   if (tier === 'high') return true;
-  if (tier === 'balanced') return !isSmallScreen;
-  if (typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 3) return false;
-  if (/Android/i.test(userAgent) && isSmallScreen) return false;
-  if (isSmallScreen && typeof cpuCores === 'number' && cpuCores > 0 && cpuCores <= 4) return false;
+  if (typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 2) return false;
+  if (tier === 'balanced') return !(isSmallScreen && typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 3);
+  if (isSmallScreen && typeof cpuCores === 'number' && cpuCores > 0 && cpuCores <= 2) return false;
   return true;
+}
+
+export interface AdaptiveStepDecision {
+  nextDpr: number;
+  nextParticleStride: 1 | 2 | 3;
+  nextShadowSize: 1024 | 1536 | 2048;
+  nextShadowsEnabled: boolean;
+  nextTier: ResolvedQualityTier;
+  note: string;
+}
+
+/**
+ * Pure stepwise adaptive-quality controller:
+ * reduces least visually destructive expensive effects first (DPR -> particle stride -> shadow size -> shadows off),
+ * and smoothly recovers when headroom returns. Never sacrifices character geometry or texture crispness unnecessarily.
+ */
+export function computeAdaptiveStep(
+  avgFrameMs: number,
+  curDpr: number,
+  maxDpr: number,
+  curParticleStride: 1 | 2 | 3,
+  curShadowSize: 1024 | 1536 | 2048,
+  curShadowsEnabled: boolean,
+  curTier: ResolvedQualityTier
+): AdaptiveStepDecision {
+  const unchanged: AdaptiveStepDecision = {
+    nextDpr: curDpr,
+    nextParticleStride: curParticleStride,
+    nextShadowSize: curShadowSize,
+    nextShadowsEnabled: curShadowsEnabled,
+    nextTier: curTier,
+    note: 'steady',
+  };
+
+  if (avgFrameMs > 38) {
+    // Step 1: Trim dynamic pixel ratio slightly before touching lighting/shadows
+    if (curDpr > 0.9) {
+      const nextDpr = Math.max(0.85, Math.round((curDpr - 0.15) * 100) / 100);
+      return { ...unchanged, nextDpr, note: `dpr→${nextDpr}` };
+    }
+    // Step 2: Update ambient particle buffer less frequently (speed-compensated)
+    if (curParticleStride < 3) {
+      const nextParticleStride = (curParticleStride + 1) as 1 | 2 | 3;
+      return { ...unchanged, nextParticleStride, note: `particles→${nextParticleStride}x` };
+    }
+    // Step 3: Reduce shadow map resolution while keeping shadows enabled
+    if (curShadowsEnabled && curShadowSize > 1024) {
+      const nextShadowSize: 1024 | 1536 = curShadowSize === 2048 ? 1536 : 1024;
+      return { ...unchanged, nextShadowSize, note: `shadow→${nextShadowSize}` };
+    }
+    // Step 4: Only disable shadows under sustained severe frame pacing (< ~18 FPS)
+    if (curShadowsEnabled && avgFrameMs > 55) {
+      return { ...unchanged, nextShadowsEnabled: false, nextTier: 'performance', note: 'shadows→off' };
+    }
+    return unchanged;
+  }
+
+  // Smooth recovery when frame pacing is comfortably fast (> 48 FPS)
+  if (avgFrameMs < 21) {
+    if (!curShadowsEnabled) {
+      return { ...unchanged, nextShadowsEnabled: true, nextShadowSize: 1024, nextTier: 'balanced', note: 'shadows→1024' };
+    }
+    if (curShadowSize < 1536 && curTier !== 'performance') {
+      return { ...unchanged, nextShadowSize: 1536, note: 'shadow→1536' };
+    }
+    if (curParticleStride > 1) {
+      const nextParticleStride = (curParticleStride - 1) as 1 | 2 | 3;
+      return { ...unchanged, nextParticleStride, note: `particles→${nextParticleStride}x` };
+    }
+    if (curDpr < maxDpr - 0.04) {
+      const nextDpr = Math.min(maxDpr, Math.round((curDpr + 0.15) * 100) / 100);
+      return { ...unchanged, nextDpr, note: `dpr→${nextDpr}` };
+    }
+  }
+
+  return unchanged;
 }
 
 export interface LabelCandidate {
@@ -191,11 +266,17 @@ export interface RacePerfSnapshot {
   eventId: string;
   phase: RacePhase;
   racerCount: number;
+  qualityTier: QualityTier;
   resolvedTier: ResolvedQualityTier;
   antialias: boolean;
   isSoftwareGl: boolean;
   gpuRenderer: string;
   pixelRatio: number;
+  shadowsEnabled: boolean;
+  shadowMapSize: number;
+  maxAnisotropy: number;
+  particleStride: 1 | 2 | 3;
+  adaptiveNote: string;
   avgFps: number;
   avgFrameMs: number;
   p95FrameMs: number;
@@ -261,7 +342,17 @@ export class RaceEngine {
   private qualityTier: QualityTier = 'auto';
   private resolvedTier: ResolvedQualityTier = 'balanced';
   private maxDpr = 1.5;
+  private dynamicDpr = 1.5;
   private maxAnisotropy: number;
+  private currentShadowSize: 1024 | 1536 | 2048 = 1536;
+  private particleStride: 1 | 2 | 3 = 1;
+  private particleFrameCounter = 0;
+  private particleAccumDt = 0;
+  private adaptiveNote = 'baseline';
+  private adaptiveEvalCounter = 0;
+  private adaptiveWarmupSec = 1.6;
+  private lastFocusX = TRACK_START_X;
+  private lastShadowFocusX = -999;
 
   // Lightweight zero-GC rolling performance diagnostics (exposed via window.__LRBR_PERF__)
   private frameTimesMs = new Float32Array(120);
@@ -375,19 +466,23 @@ export class RaceEngine {
 
     this.maxDpr =
       this.resolvedTier === 'performance' ? 1.0 : this.resolvedTier === 'balanced' ? 1.5 : 2.0;
+    this.dynamicDpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.maxDpr);
+    this.currentShadowSize = this.resolvedTier === 'high' ? 2048 : this.resolvedTier === 'balanced' ? 1536 : 1024;
+    this.particleStride = this.resolvedTier === 'performance' ? 2 : 1;
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.maxDpr));
+    this.renderer.setPixelRatio(this.dynamicDpr);
     this.renderer.shadowMap.enabled = this.resolvedTier !== 'performance' && !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = true;
     this.renderer.sortObjects = true;
+    // Preserve crisp textures even on balanced/mobile GPUs instead of dropping to blurry 2x filtering
     this.maxAnisotropy = Math.max(
       1,
       Math.min(
-        this.resolvedTier === 'performance' ? 2 : this.resolvedTier === 'balanced' ? 4 : 8,
+        this.resolvedTier === 'performance' ? 4 : this.resolvedTier === 'balanced' ? 6 : 8,
         this.renderer.capabilities.getMaxAnisotropy()
       )
     );
@@ -483,11 +578,17 @@ export class RaceEngine {
       eventId: this.currentEvent.id,
       phase: this.phase,
       racerCount: this.racers.length,
+      qualityTier: this.qualityTier,
       resolvedTier: this.resolvedTier,
       antialias: this.antialiasEnabled,
       isSoftwareGl: this.isSoftwareGl,
       gpuRenderer: this.gpuRendererName,
       pixelRatio: this.renderer.getPixelRatio(),
+      shadowsEnabled: this.renderer.shadowMap.enabled,
+      shadowMapSize: this.currentShadowSize,
+      maxAnisotropy: this.maxAnisotropy,
+      particleStride: this.particleStride,
+      adaptiveNote: this.adaptiveNote,
       avgFps: avgMs > 0 ? Math.round((1000 / avgMs) * 10) / 10 : 0,
       avgFrameMs: Math.round(avgMs * 10) / 10,
       p95FrameMs: Math.round(p95Ms * 10) / 10,
@@ -530,22 +631,17 @@ export class RaceEngine {
     );
     this.maxDpr =
       this.resolvedTier === 'performance' ? 1.0 : this.resolvedTier === 'balanced' ? 1.5 : 2.0;
+    this.dynamicDpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.maxDpr);
+    this.particleStride = this.resolvedTier === 'performance' ? 2 : 1;
+    this.adaptiveNote = tier === 'auto' ? 'auto-baseline' : `manual-${tier}`;
+    this.adaptiveWarmupSec = 1.6;
+    this.frameTimeSamples = 0;
+    this.frameTimeCursor = 0;
 
     const enableShadows = this.resolvedTier !== 'performance' && !this.isSoftwareGl;
-    this.renderer.shadowMap.enabled = enableShadows;
-    const shadowSize = this.resolvedTier === 'high' ? 2048 : this.resolvedTier === 'balanced' ? 1536 : 1024;
-    this.scene.traverse((obj) => {
-      if ((obj as THREE.DirectionalLight).isDirectionalLight) {
-        const dl = obj as THREE.DirectionalLight;
-        dl.castShadow = enableShadows;
-        if (enableShadows && dl.shadow && dl.shadow.mapSize.width !== shadowSize) {
-          dl.shadow.mapSize.set(shadowSize, shadowSize);
-          dl.shadow.map?.dispose();
-          dl.shadow.map = null;
-        }
-      }
-    });
-    this.renderer.shadowMap.needsUpdate = true;
+    const shadowSize: 1024 | 1536 | 2048 = this.resolvedTier === 'high' ? 2048 : this.resolvedTier === 'balanced' ? 1536 : 1024;
+    this.applyShadowConfig(enableShadows, shadowSize);
+    this.renderer.setPixelRatio(this.dynamicDpr);
 
     if (prevTier !== this.resolvedTier && this.world) {
       const seq = ++this.worldLoadSeq;
@@ -565,6 +661,21 @@ export class RaceEngine {
 
     this.handleResize();
     return this.resolvedTier;
+  }
+
+  private applyShadowConfig(enableShadows: boolean, shadowSize: 1024 | 1536 | 2048): void {
+    this.currentShadowSize = shadowSize;
+    this.renderer.shadowMap.enabled = enableShadows;
+    const keyLight = this.world?.keyLight;
+    if (keyLight) {
+      keyLight.castShadow = enableShadows;
+      if (enableShadows && keyLight.shadow && keyLight.shadow.mapSize.width !== shadowSize) {
+        keyLight.shadow.mapSize.set(shadowSize, shadowSize);
+        keyLight.shadow.map?.dispose();
+        keyLight.shadow.map = null;
+      }
+    }
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private handleContextLost = (e: Event): void => {
@@ -1150,24 +1261,71 @@ export class RaceEngine {
     const dt = Math.min(Math.max(rawFrameMs / 1000, 0.001), 0.05);
     this.globalClock += dt;
 
-    // 1. Update living world animations & ambient particles
-    if (this.world) {
-      this.world.update(this.globalClock, dt);
-
-      const posAttr = this.world.ambientParticles.geometry.attributes.position as THREE.BufferAttribute;
-      const arr = posAttr.array as Float32Array;
-      const vel = this.world.particleVelocities;
-      const b = this.world.particleBounds;
-      for (let i = 0; i < arr.length; i += 3) {
-        arr[i] += vel[i] * dt;
-        arr[i + 1] += vel[i + 1] * dt;
-        arr[i + 2] += vel[i + 2] * dt;
-        if (arr[i + 1] < 0) arr[i + 1] = b.maxY;
-        if (arr[i + 1] > b.maxY) arr[i + 1] = 0.2;
-        if (arr[i] < b.minX) arr[i] = b.maxX;
-        if (arr[i] > b.maxX) arr[i] = b.minX;
+    // Adaptive real-time frame-time governor (Auto mode on real GPUs only)
+    if (this.adaptiveWarmupSec > 0) {
+      this.adaptiveWarmupSec -= dt;
+    } else if (this.qualityTier === 'auto' && !this.isSoftwareGl && this.frameTimeSamples >= 45) {
+      this.adaptiveEvalCounter++;
+      if (this.adaptiveEvalCounter >= 45) {
+        this.adaptiveEvalCounter = 0;
+        let sum = 0;
+        for (let i = 0; i < this.frameTimeSamples; i++) sum += this.frameTimesMs[i];
+        const avgMs = sum / this.frameTimeSamples;
+        const step = computeAdaptiveStep(
+          avgMs,
+          this.dynamicDpr,
+          Math.min(window.devicePixelRatio || 1, this.maxDpr),
+          this.particleStride,
+          this.currentShadowSize,
+          this.renderer.shadowMap.enabled,
+          this.resolvedTier
+        );
+        if (step.note !== 'steady') {
+          this.adaptiveNote = step.note;
+          if (step.nextDpr !== this.dynamicDpr) {
+            this.dynamicDpr = step.nextDpr;
+            this.renderer.setPixelRatio(this.dynamicDpr);
+            this.handleResize();
+          }
+          if (step.nextParticleStride !== this.particleStride) {
+            this.particleStride = step.nextParticleStride;
+          }
+          if (step.nextShadowSize !== this.currentShadowSize || step.nextShadowsEnabled !== this.renderer.shadowMap.enabled) {
+            this.applyShadowConfig(step.nextShadowsEnabled, step.nextShadowSize);
+          }
+          this.resolvedTier = step.nextTier;
+          // Reset rolling buffer so the new setting is measured cleanly
+          this.frameTimeSamples = 0;
+          this.frameTimeCursor = 0;
+        }
       }
-      posAttr.needsUpdate = true;
+    }
+
+    // 1. Update living world animations (pass lastFocusX to drive crowd excitement wave!) & strided ambient particles
+    if (this.world) {
+      this.world.update(this.globalClock, dt, this.lastFocusX);
+
+      this.particleAccumDt += dt;
+      this.particleFrameCounter++;
+      if (this.particleFrameCounter >= this.particleStride) {
+        const pdt = this.particleAccumDt;
+        this.particleAccumDt = 0;
+        this.particleFrameCounter = 0;
+        const posAttr = this.world.ambientParticles.geometry.attributes.position as THREE.BufferAttribute;
+        const arr = posAttr.array as Float32Array;
+        const vel = this.world.particleVelocities;
+        const b = this.world.particleBounds;
+        for (let i = 0; i < arr.length; i += 3) {
+          arr[i] += vel[i] * pdt;
+          arr[i + 1] += vel[i + 1] * pdt;
+          arr[i + 2] += vel[i + 2] * pdt;
+          if (arr[i + 1] < 0) arr[i + 1] = b.maxY;
+          if (arr[i + 1] > b.maxY) arr[i + 1] = 0.2;
+          if (arr[i] < b.minX) arr[i] = b.maxX;
+          if (arr[i] > b.maxX) arr[i] = b.minX;
+        }
+        posAttr.needsUpdate = true;
+      }
 
       // Subtle animated water scroll for Duck Derby
       if (this.currentEvent.id === 'duck') {
@@ -1396,9 +1554,11 @@ export class RaceEngine {
     // 5. Update dynamic camera with silky exponential damping
     this.updateCamera(dt, leadX, avgX, leaderRacer, winnerRacer);
 
-    // 6. Keep directional key-light shadow frustum centered near the pack
-    if (this.world) {
-      const focusX = this.phase === 'finished' && winnerRacer ? winnerRacer.currentX : leadX;
+    // 6. Keep directional key-light shadow frustum centered near the pack (dirty-checked to save matrix updates)
+    const focusX = this.phase === 'finished' && winnerRacer ? winnerRacer.currentX : leadX;
+    this.lastFocusX = focusX;
+    if (this.world && Math.abs(focusX - this.lastShadowFocusX) > 0.35) {
+      this.lastShadowFocusX = focusX;
       getTrackProfile(this.currentEvent.id, focusX, _trackSample);
       this.world.keyLight.position.x = THREE.MathUtils.damp(this.world.keyLight.position.x, focusX + 12, 3.5, dt);
       this.world.keyLight.target.position.set(focusX, _trackSample.y, _trackSample.z);
@@ -1462,12 +1622,12 @@ export class RaceEngine {
         : portraitZoom;
       getTrackProfile(this.currentEvent.id, TRACK_START_X + 6.5, _trackSample);
       _camPos.set(
-        TRACK_START_X + (isPortrait ? 18.2 : 15.2),
-        _trackSample.y + Math.min(10.5, 4.1 + hw * 0.22 + (isPortrait ? 0.9 : 0)),
-        _trackSample.z + Math.min(34, (9.8 + hw * 0.72) * startZoom)
+        TRACK_START_X + (isPortrait ? 18.2 : 13.8),
+        _trackSample.y + Math.min(10.5, (isPortrait ? 4.9 : 3.75) + hw * 0.2),
+        _trackSample.z + Math.min(34, (isPortrait ? 9.8 + hw * 0.72 : 8.6 + hw * 0.66) * startZoom)
       );
-      _camTarget.set(TRACK_START_X + 1.8, _trackSample.y + 1.35, _trackSample.z);
-      targetFov = isPortrait ? 52 : 46;
+      _camTarget.set(TRACK_START_X + (isPortrait ? 1.8 : 1.15), _trackSample.y + 1.38, _trackSample.z);
+      targetFov = isPortrait ? 52 : 45;
     } else if (this.cameraMode === 'drone') {
       const focusX = (leadX + avgX) * 0.5;
       getTrackProfile(this.currentEvent.id, focusX + 3, _trackSample);
@@ -1485,28 +1645,28 @@ export class RaceEngine {
       getTrackProfile(this.currentEvent.id, leaderRacer.currentX, _trackSample);
       const leadY = _trackSample.y + leaderRacer.laneZ * Math.sin(_trackSample.bank);
       const leadZ = _trackSample.z + leaderRacer.laneZ * Math.cos(_trackSample.bank);
-      _camPos.set(leaderRacer.currentX + 7.2, leadY + 3.2, leadZ + 6.8 * portraitZoom);
-      _camTarget.set(leaderRacer.currentX - 1.2, leadY + 1.28, _trackSample.z + leaderRacer.laneZ * 0.52);
-      targetFov = 48.5;
+      _camPos.set(leaderRacer.currentX + 6.4, leadY + 2.85, leadZ + 6.2 * portraitZoom);
+      _camTarget.set(leaderRacer.currentX - 0.9, leadY + 1.28, _trackSample.z + leaderRacer.laneZ * 0.52);
+      targetFov = 46;
     } else {
-      // Broadcast mode: heroic side-3/4 angle slightly ahead of the pack so faces, hands & crowd stay front and center!
+      // Broadcast mode: heroic closer side-3/4 angle slightly ahead of the pack so faces, hands & crowd stay front and center!
       const prog = this.currentLapProgress;
       const isFinalLap = this.lastLapNumber === this.totalLaps;
-      const focusX = THREE.MathUtils.lerp(avgX, leadX, 0.66);
+      const focusX = THREE.MathUtils.lerp(avgX, leadX, 0.68);
       getTrackProfile(this.currentEvent.id, focusX + 2.5, _trackSample);
       const finishPull = isFinalLap ? smoothstep(0.70, 1.0, prog) : 0;
-      const camX = THREE.MathUtils.lerp(focusX + 6.4, TRACK_FINISH_X + 7.2, finishPull * 0.52);
-      const camY = _trackSample.y + THREE.MathUtils.lerp(Math.min(13.5, 5.2 + hw * 0.34), 4.8 + hw * 0.22, finishPull);
+      const camX = THREE.MathUtils.lerp(focusX + 6.1, TRACK_FINISH_X + 6.8, finishPull * 0.52);
+      const camY = _trackSample.y + THREE.MathUtils.lerp(Math.min(11.8, 4.5 + hw * 0.28), 4.2 + hw * 0.2, finishPull);
       const camZ =
         _trackSample.z +
         THREE.MathUtils.lerp(
-          Math.min(28, (9.4 + hw * 0.82) * portraitZoom),
-          Math.min(24, (8.6 + hw * 0.78) * portraitZoom),
+          Math.min(26, (8.4 + hw * 0.74) * portraitZoom),
+          Math.min(23, (7.8 + hw * 0.7) * portraitZoom),
           finishPull
         );
       _camPos.set(camX, camY, camZ);
-      _camTarget.set(focusX + 6.0 - finishPull * 2.8, _trackSample.y + 1.35, _trackSample.z);
-      targetFov = 48 + Math.sin(Math.PI * prog) * 2.5;
+      _camTarget.set(focusX + 5.2 - finishPull * 2.4, _trackSample.y + 1.38, _trackSample.z);
+      targetFov = 46 + Math.sin(Math.PI * prog) * 2.2;
     }
 
     const dampLambda = this.phase === 'title' ? 2.4 : 4.5;

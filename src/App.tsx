@@ -1574,7 +1574,7 @@ export default function App() {
                                   : 'border border-white/14 bg-white/6 text-slate-200 hover:bg-white/14'
                               }`}
                             >
-                              {tier === 'performance' ? 'Fast' : tier}
+                              {tier === 'performance' ? 'Perf' : tier}
                             </button>
                           ))}
                         </div>
@@ -1772,13 +1772,16 @@ export default function App() {
           className="pointer-events-none fixed left-2 top-2 z-[95] rounded-lg border border-emerald-400/50 bg-[#05080f]/90 px-2.5 py-1.5 font-mono text-[10px] leading-tight text-emerald-200 shadow-xl"
         >
           <div>
-            {perfSnap.avgFps.toFixed(1)} FPS · {perfSnap.avgFrameMs.toFixed(1)}ms (p95 {perfSnap.p95FrameMs.toFixed(1)} / max {perfSnap.maxFrameMs.toFixed(1)})
+            {perfSnap.avgFps.toFixed(1)} FPS · {perfSnap.avgFrameMs.toFixed(1)}ms (p95 {perfSnap.p95FrameMs.toFixed(1)} / max {perfSnap.maxFrameMs.toFixed(1)}) · LF33:{perfSnap.longFrames33} LF50:{perfSnap.longFrames50}
           </div>
           <div>
-            {perfSnap.resolvedTier} · AA:{perfSnap.antialias ? 'on' : 'off'} · DPR:{perfSnap.pixelRatio.toFixed(1)} · DC:{perfSnap.drawCalls} · Tri:{perfSnap.triangles}
+            {perfSnap.qualityTier}→{perfSnap.resolvedTier} · AA:{perfSnap.antialias ? 'on' : 'off'} · Sh:{perfSnap.shadowsEnabled ? perfSnap.shadowMapSize : 'off'} · Aniso:{perfSnap.maxAnisotropy} · DPR:{perfSnap.pixelRatio.toFixed(2)} · P:{perfSnap.particleStride}x
           </div>
           <div>
-            Geo:{perfSnap.geometries} · Tex:{perfSnap.textures} · Boot:{perfSnap.bootMs}ms · Sw:{perfSnap.lastTransitionMs}ms · GLerr:{perfSnap.webglErrors}
+            DC:{perfSnap.drawCalls} · Tri:{perfSnap.triangles} · Geo:{perfSnap.geometries} · Tex:{perfSnap.textures} · Boot:{perfSnap.bootMs}ms · Sw:{perfSnap.lastTransitionMs}ms · GLerr:{perfSnap.webglErrors}
+          </div>
+          <div className="truncate opacity-80">
+            {perfSnap.gpuRenderer || 'GPU unknown'} · {perfSnap.adaptiveNote}
           </div>
         </div>
       )}

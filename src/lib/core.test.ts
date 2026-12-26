@@ -7,7 +7,7 @@ import { CHRISTMAS_TRACKS, getRecommendedTrackSlug } from './christmasMusic';
 import { HOLIDAY_CAROL_SCORES } from './holidayCarols';
 import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
 import { getDefaultState, loadPersistedState } from './storage';
-import { guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
+import { computeAdaptiveStep, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
 import { getTrackProfile } from '../three/environments';
 
 test('RACE_EVENTS defines 21 unique valid worlds mapped in EVENT_MAP', () => {
@@ -46,14 +46,38 @@ test('Audio rights safety: default track is original, zero Studio Recording or U
   assert.equal(fs.existsSync(quarantinedDir), false, 'public/assets/audio must be deleted');
 });
 
-test('resolveQualityTier tunes Samsung Galaxy A12 / PowerVR GE8320 and low-end mobile to performance', () => {
-  assert.equal(resolveQualityTier('auto', false, 'PowerVR Rogue GE8320', true, 3, 8), 'performance');
-  assert.equal(resolveQualityTier('auto', false, 'Mali-G52', true, 4, 8), 'performance');
+test('resolveQualityTier starts real mobile GPUs at balanced and reserves immediate performance for software GL or <=2GB RAM', () => {
+  assert.equal(resolveQualityTier('auto', false, 'PowerVR Rogue GE8320', true, 3, 8), 'balanced');
+  assert.equal(resolveQualityTier('auto', false, 'PowerVR Rogue GE8320', true, 2, 4), 'performance');
+  assert.equal(resolveQualityTier('auto', false, 'Mali-G52', true, 4, 8), 'balanced');
   assert.equal(resolveQualityTier('auto', true, 'SwiftShader', false, 8, 8), 'performance');
   assert.equal(resolveQualityTier('auto', false, 'Apple GPU', true, 4, 6), 'balanced');
   assert.equal(resolveQualityTier('auto', false, 'ANGLE (NVIDIA RTX 4070)', false, 16, 16), 'high');
   assert.equal(resolveQualityTier('performance', false, 'ANGLE (NVIDIA RTX 4070)', false, 16, 16), 'performance');
   assert.equal(resolveQualityTier('high', true, 'SwiftShader', true, 2, 2), 'high');
+});
+
+test('computeAdaptiveStep degrades DPR -> particle stride -> shadow size -> shadows off, then recovers smoothly', () => {
+  const s1 = computeAdaptiveStep(44, 1.5, 1.5, 1, 1536, true, 'balanced');
+  assert.equal(s1.nextDpr, 1.35);
+  assert.equal(s1.nextShadowsEnabled, true);
+  assert.equal(s1.nextParticleStride, 1);
+
+  const s2 = computeAdaptiveStep(44, 0.85, 1.5, 1, 1536, true, 'balanced');
+  assert.equal(s2.nextParticleStride, 2);
+  assert.equal(s2.nextShadowsEnabled, true);
+
+  const s3 = computeAdaptiveStep(44, 0.85, 1.5, 3, 1536, true, 'balanced');
+  assert.equal(s3.nextShadowSize, 1024);
+  assert.equal(s3.nextShadowsEnabled, true);
+
+  const s4 = computeAdaptiveStep(60, 0.85, 1.5, 3, 1024, true, 'balanced');
+  assert.equal(s4.nextShadowsEnabled, false);
+  assert.equal(s4.nextTier, 'performance');
+
+  const rec = computeAdaptiveStep(16, 0.85, 1.5, 3, 1024, false, 'performance');
+  assert.equal(rec.nextShadowsEnabled, true);
+  assert.equal(rec.nextTier, 'balanced');
 });
 
 test('random helpers preserve fairness, deduplication, and draw codes', () => {
@@ -136,13 +160,14 @@ test('getTrackProfile produces finite geometry metrics across all 21 worlds', ()
   }
 });
 
-test('guessInitialAntialias tunes mobile/low-end without throwaway WebGL contexts', () => {
-  // Samsung Galaxy A12: Android, small screen, 3 GB RAM
-  assert.equal(guessInitialAntialias('auto', true, 3, 8, 'Mozilla/5.0 (Linux; Android 12; SM-A125F)'), false);
-  assert.equal(guessInitialAntialias('auto', true, 4, 8, 'Mozilla/5.0 (Linux; Android 13; Pixel 7)'), false);
-  assert.equal(guessInitialAntialias('auto', true, 4, 4, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)'), false);
+test('guessInitialAntialias enables AA on balanced mobile devices and disables only on performance tier or <=2GB RAM', () => {
+  // Samsung Galaxy A12 (3 GB, 8 cores) now gets AA on Auto instead of being blanket-downgraded
+  assert.equal(guessInitialAntialias('auto', true, 3, 8, 'Mozilla/5.0 (Linux; Android 12; SM-A125F)'), true);
+  assert.equal(guessInitialAntialias('auto', true, 2, 4, 'Mozilla/5.0 (Linux; Android 12; LowRAM)'), false);
+  assert.equal(guessInitialAntialias('auto', true, 4, 8, 'Mozilla/5.0 (Linux; Android 13; Pixel 7)'), true);
   assert.equal(guessInitialAntialias('performance', false, 16, 16, 'Mozilla/5.0 (Windows NT 10.0)'), false);
-  assert.equal(guessInitialAntialias('balanced', true, 6, 8, 'Mozilla/5.0 (iPhone)'), false);
+  assert.equal(guessInitialAntialias('balanced', true, 3, 8, 'Mozilla/5.0 (Linux; Android 12)'), false);
+  assert.equal(guessInitialAntialias('balanced', true, 6, 8, 'Mozilla/5.0 (iPhone)'), true);
   assert.equal(guessInitialAntialias('auto', false, 16, 16, 'Mozilla/5.0 (Windows NT 10.0)'), true);
   assert.equal(guessInitialAntialias('high', true, 4, 8, 'Mozilla/5.0 (Linux; Android 13)'), true);
 });
