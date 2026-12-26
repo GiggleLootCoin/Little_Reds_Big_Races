@@ -160,7 +160,7 @@ export class RaceEngine {
     this.callbacks.onLoadProgress?.(14, 'Initializing 3D graphics engine');
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !(typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)),
       powerPreference: 'high-performance',
     });
     const gl = this.renderer.getContext();
@@ -280,11 +280,10 @@ export class RaceEngine {
     const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined;
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
 
-    // Prefer balanced visuals on entry-level phones rather than forcing the visibly
-    // stripped performance tier. Balanced keeps real scene shadows and richer
-    // material filtering while still capping render scale for mobile stability.
+    // Prioritize immediate input response and stable frame pacing on entry-level phones.
+    // Detailed event artwork remains intact while expensive real-time rendering is reduced.
     if (isBudgetMobileGpu || (typeof devMem === 'number' && devMem <= 4)) {
-      return 'balanced';
+      return 'performance';
     }
     if (this.isMobileGpu || isSmallScreen || (typeof cores === 'number' && cores <= 4)) {
       return 'balanced';
@@ -297,7 +296,7 @@ export class RaceEngine {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     // Keep entry-level Android rendering crisp instead of dropping to a visibly soft 1x canvas.
     // A modest 1.15x supersample improves edge/textured detail while avoiding the cost of full device DPR.
-    if (this.resolvedQuality === 'performance') return Math.min(dpr, 1.15);
+    if (this.resolvedQuality === 'performance') return Math.min(dpr, 1);
     if (this.resolvedQuality === 'balanced') return Math.min(dpr, 1.25);
     return Math.min(dpr, 2);
   }
