@@ -639,7 +639,7 @@ export default function App() {
     const labels: Record<LightingMode, string> = {
       auto: 'Lighting: Auto Theme',
       day: 'Lighting: Bright Day',
-      night: 'Lighting: Starry Night',
+      night: 'Lighting: Night',
     };
     setState((prev) => {
       const idx = order.indexOf(prev.lightingMode);
@@ -1125,7 +1125,7 @@ export default function App() {
                   <Sparkles className="h-4 w-4 text-[#ffd97a]" />
                 )}
                 <span>
-                  {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto Sky'}
+                  {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto Time'}
                 </span>
               </button>
 
@@ -1385,7 +1385,7 @@ export default function App() {
                   <Sparkles className="h-4 w-4 shrink-0 text-[#ffe08a]" />
                 )}
                 <span className="hidden lg:inline">
-                  {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto'}
+                  {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto Time'}
                 </span>
               </button>
               <button
