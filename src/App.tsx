@@ -32,7 +32,7 @@ import { raceAudio } from './lib/audio';
 import { CHRISTMAS_TRACKS, christmasMusic, getRecommendedTrackSlug, type MusicTrackInfo } from './lib/christmasMusic';
 import { secureShuffle } from './lib/random';
 import { loadPersistedState, savePersistedState } from './lib/storage';
-import { RaceEngine, type RacePerfSnapshot } from './three/RaceEngine';
+import type { RaceEngine, RacePerfSnapshot } from './three/RaceEngine';
 import type {
   CameraMode,
   LightingMode,
@@ -299,10 +299,14 @@ export default function App() {
     setLoadingProgress(10);
     setLoadingStageText('Initializing WebGL renderer…');
 
-    const bootTimer = window.setTimeout(() => {
+    const bootTimer = window.setTimeout(async () => {
       if (cancelled) return;
       const initialEv = EVENT_MAP[stateRef.current.selectedEventId] || RACE_EVENTS[0];
       try {
+        setLoadingProgress(14);
+        setLoadingStageText('Loading 3D racing engine…');
+        const { RaceEngine } = await import('./three/RaceEngine');
+        if (cancelled) return;
         engine = new RaceEngine(
           mount,
           initialEv,
