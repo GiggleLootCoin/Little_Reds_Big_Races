@@ -93,12 +93,14 @@
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
+  will-change: scroll-position;
 }
 
 .scroll-clean-x {
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
+  will-change: scroll-position;
 }
 
 .scroll-clean::-webkit-scrollbar {
@@ -116,10 +118,15 @@
   border-radius: 6px;
 }
 
+.event-grid-smooth > * {
+  content-visibility: auto;
+  contain-intrinsic-size: 260px;
+}
+
 @keyframes modalGlide {
   0% {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.985);
+    transform: translate3d(0, 12px, 0) scale(0.988);
   }
   100% {
     opacity: 1;
@@ -128,7 +135,7 @@
 }
 
 .modal-glide {
-  animation: modalGlide 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalGlide 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 

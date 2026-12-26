@@ -898,7 +898,7 @@ export default function App() {
       {/* Refined Opening Loading Screen with Smooth Eased Transition */}
       {showOpeningScreen && (
         <div
-          className={`fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#070a11] px-4 py-6 text-center transition-all duration-500 ease-out safe-top safe-bottom ${
+          className={`fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#070a11] px-4 py-6 text-center transition-[opacity,transform] duration-500 ease-out safe-top safe-bottom ${
             loadingExiting ? 'pointer-events-none scale-[1.02] opacity-0' : 'opacity-100'
           }`}
           role="status"
@@ -1196,7 +1196,7 @@ export default function App() {
                 href="https://www.youtube.com/channel/UCESaIz5i9XJ1pGk7OV_l28g"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] self-start lg:self-end items-center justify-center gap-2 rounded-xl border border-[#f5d27a]/60 bg-[#090d16]/94 px-4 py-2 text-center text-xs sm:text-sm font-bold leading-snug text-[#ffe7a4] shadow-[0_10px_28px_rgba(0,0,0,0.72)] transition-all hover:-translate-y-0.5 hover:border-[#ffe08a] hover:bg-[#1e1726]"
+                className="inline-flex min-h-[44px] self-start lg:self-end items-center justify-center gap-2 rounded-xl border border-[#f5d27a]/60 bg-[#090d16]/94 px-4 py-2 text-center text-xs sm:text-sm font-bold leading-snug text-[#ffe7a4] shadow-[0_10px_28px_rgba(0,0,0,0.72)] transition-[transform,background-color,border-color,color] duration-150 hover:-translate-y-0.5 hover:border-[#ffe08a] hover:bg-[#1e1726]"
               >
                 <span aria-hidden="true">♥</span>
                 <span>Show The Dev A Little Love And Check Out Her Original Music Right Here</span>
@@ -1221,7 +1221,7 @@ export default function App() {
                       key={ev.id}
                       type="button"
                       onClick={() => handleSelectEvent(ev, false)}
-                      className={`group relative h-[74px] w-[140px] sm:h-[82px] sm:w-[158px] shrink-0 overflow-hidden rounded-xl border-2 text-left transition-all duration-200 hover:-translate-y-1 ${
+                      className={`group relative h-[74px] w-[140px] sm:h-[82px] sm:w-[158px] shrink-0 overflow-hidden rounded-xl border-2 text-left transition-[transform,border-color] duration-150 hover:-translate-y-1 ${
                         active
                           ? 'border-[#ffe08a] shadow-[0_0_0_2px_rgba(255,224,138,0.45),0_12px_28px_rgba(0,0,0,0.78)]'
                           : 'border-white/32 shadow-[0_8px_22px_rgba(0,0,0,0.65)] hover:border-[#ffe08a]/85'
@@ -1466,7 +1466,7 @@ export default function App() {
                               handleDurationSelect(sec);
                               setShowCustomInputs(false);
                             }}
-                            className={`min-h-[40px] min-w-[46px] rounded-xl px-2.5 sm:px-3 text-xs font-bold font-mono-tabular active:scale-95 transition-all ${
+                            className={`min-h-[40px] min-w-[46px] rounded-xl px-2.5 sm:px-3 text-xs font-bold font-mono-tabular active:scale-95 transition-[transform,background-color,border-color,color] duration-150 ${
                               state.durationSec === sec && !showCustomInputs
                                 ? 'bg-[#f5d27a] text-[#14171f] shadow-[0_4px_12px_rgba(245,210,122,0.35)]'
                                 : 'border border-white/14 bg-white/6 text-white hover:bg-white/14'
@@ -1478,7 +1478,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setShowCustomInputs((v) => !v)}
-                          className={`min-h-[40px] rounded-xl px-3 text-xs font-bold active:scale-95 transition-all ${
+                          className={`min-h-[40px] rounded-xl px-3 text-xs font-bold active:scale-95 transition-[transform,background-color,border-color,color] duration-150 ${
                             showCustomInputs || !DURATION_PRESETS.includes(state.durationSec)
                               ? 'border border-[#f5d27a] bg-[#362912] text-[#ffe08a]'
                               : 'border border-white/14 bg-white/6 text-slate-100 hover:bg-white/14'
@@ -1650,7 +1650,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleStartRace(false)}
-                          className="btn-championship flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl px-6 text-sm sm:text-base font-extrabold text-[#fff9ee] active:scale-[0.985] transition-all whitespace-nowrap"
+                          className="btn-championship flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl px-6 text-sm sm:text-base font-extrabold text-[#fff9ee] active:scale-[0.985] transition-[transform,opacity,filter] duration-150 whitespace-nowrap"
                         >
                           <Play className="h-4 w-4 fill-current" />
                           Start Race
@@ -1662,7 +1662,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={handlePauseToggle}
-                            className="btn-gold flex min-h-[46px] items-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-all whitespace-nowrap"
+                            className="btn-gold flex min-h-[46px] items-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-[transform,opacity,filter] duration-150 whitespace-nowrap"
                           >
                             {phase === 'paused' ? (
                               <>

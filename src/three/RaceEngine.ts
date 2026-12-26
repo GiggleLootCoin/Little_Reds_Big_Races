@@ -983,20 +983,21 @@ export class RaceEngine {
   private resetCameraImmediate(): void {
     const hw = this.world?.trackHalfWidth ?? 10;
     const aspect = this.camera.aspect || 1;
+    const isPortrait = aspect < 0.72;
     const portraitZoom =
-      aspect < 0.65 ? 1.52
-      : aspect < 0.95 ? THREE.MathUtils.lerp(1.52, 1.0, (aspect - 0.65) / 0.3)
+      aspect < 0.65 ? 1.66
+      : aspect < 0.95 ? THREE.MathUtils.lerp(1.66, 1.0, (aspect - 0.65) / 0.3)
       : aspect > 2.0 ? 0.94
       : 1.0;
     getTrackProfile(this.currentEvent.id, TRACK_START_X + 6.5, _trackSample);
-    this.camera.fov = 46;
+    this.camera.fov = isPortrait ? 52 : 46;
     this.camera.updateProjectionMatrix();
     this.camera.position.set(
-      TRACK_START_X + 15.2,
-      _trackSample.y + Math.min(9.5, 4.1 + hw * 0.22),
-      _trackSample.z + Math.min(26, (9.8 + hw * 0.72) * portraitZoom)
+      TRACK_START_X + (isPortrait ? 18.2 : 15.2),
+      _trackSample.y + Math.min(10.5, 4.1 + hw * 0.22 + (isPortrait ? 0.9 : 0)),
+      _trackSample.z + Math.min(34, (9.8 + hw * 0.72) * portraitZoom)
     );
-    this.camera.lookAt(TRACK_START_X + 2.2, _trackSample.y + 1.35, _trackSample.z);
+    this.camera.lookAt(TRACK_START_X + 1.8, _trackSample.y + 1.35, _trackSample.z);
   }
 
   private clearWinnerHalo(): void {
@@ -1454,14 +1455,19 @@ export class RaceEngine {
       targetFov = 43;
     } else if (this.phase === 'ready' || this.phase === 'countdown') {
       // Unobstructed front-3/4 starting-line framing ahead of the gate banner so racers' faces & outfits shine!
+      const isPortrait = aspect < 0.72;
+      const startZoom =
+        aspect < 0.65 ? 1.66
+        : aspect < 0.95 ? THREE.MathUtils.lerp(1.66, 1.0, (aspect - 0.65) / 0.3)
+        : portraitZoom;
       getTrackProfile(this.currentEvent.id, TRACK_START_X + 6.5, _trackSample);
       _camPos.set(
-        TRACK_START_X + 15.2,
-        _trackSample.y + Math.min(9.5, 4.1 + hw * 0.22),
-        _trackSample.z + Math.min(26, (9.8 + hw * 0.72) * portraitZoom)
+        TRACK_START_X + (isPortrait ? 18.2 : 15.2),
+        _trackSample.y + Math.min(10.5, 4.1 + hw * 0.22 + (isPortrait ? 0.9 : 0)),
+        _trackSample.z + Math.min(34, (9.8 + hw * 0.72) * startZoom)
       );
-      _camTarget.set(TRACK_START_X + 2.2, _trackSample.y + 1.35, _trackSample.z);
-      targetFov = 46;
+      _camTarget.set(TRACK_START_X + 1.8, _trackSample.y + 1.35, _trackSample.z);
+      targetFov = isPortrait ? 52 : 46;
     } else if (this.cameraMode === 'drone') {
       const focusX = (leadX + avgX) * 0.5;
       getTrackProfile(this.currentEvent.id, focusX + 3, _trackSample);

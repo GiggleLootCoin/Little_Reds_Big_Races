@@ -134,7 +134,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
             <button
               type="button"
               onClick={onToggleMute}
-              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-all whitespace-nowrap ${
+              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                 muted
                   ? 'border-white/25 bg-white/10 text-slate-100 hover:bg-white/16'
                   : 'border-[#ffe08a]/80 bg-gradient-to-b from-[#00994d] to-[#006633] text-white shadow-[0_6px_18px_rgba(0,179,77,0.42)]'
@@ -147,7 +147,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
             <button
               type="button"
               onClick={onToggleSfx}
-              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-all whitespace-nowrap ${
+              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                 sfxMuted
                   ? 'border-white/25 bg-white/10 text-slate-100 hover:bg-white/16'
                   : 'border-[#00d4ff]/80 bg-gradient-to-b from-[#0077cc] to-[#004f99] text-white shadow-[0_6px_18px_rgba(0,136,255,0.42)]'
@@ -160,7 +160,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
             <button
               type="button"
               onClick={handleToggleShuffle}
-              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-all whitespace-nowrap ${
+              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                 shuffleOn
                   ? 'border-[#ffe08a]/80 bg-gradient-to-b from-[#7a4b00] to-[#4f2e00] text-white shadow-[0_6px_18px_rgba(255,190,60,0.28)]'
                   : 'border-white/25 bg-white/10 text-slate-100 hover:bg-white/16'
@@ -199,7 +199,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`min-h-[44px] shrink-0 rounded-xl px-4 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
+                className={`min-h-[44px] shrink-0 rounded-xl px-4 text-xs sm:text-sm font-semibold transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                   category === cat
                     ? 'btn-gold'
                     : 'border border-white/14 bg-white/6 text-slate-200 hover:border-[#ffe08a]/40 hover:bg-white/12'

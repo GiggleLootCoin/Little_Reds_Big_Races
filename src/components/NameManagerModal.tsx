@@ -194,7 +194,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-slate-200 hover:border-[#ffe08a]/50 hover:bg-white/15 active:scale-95 transition-all"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-slate-200 hover:border-[#ffe08a]/50 hover:bg-white/15 active:scale-95 transition-[transform,background-color,border-color,color] duration-150"
               aria-label="Close roster menu"
             >
               <X className="h-5 w-5" />
@@ -215,7 +215,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`min-h-[40px] shrink-0 rounded-xl px-3.5 text-xs sm:text-sm font-semibold active:scale-95 transition-all whitespace-nowrap ${
+              className={`min-h-[40px] shrink-0 rounded-xl px-3.5 text-xs sm:text-sm font-semibold active:scale-95 transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                 tab === t.id
                   ? 'btn-gold'
                   : 'border border-white/12 bg-white/5 text-slate-200 hover:border-[#ffe08a]/40 hover:bg-white/10'
@@ -409,7 +409,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => onChangeNames(names.filter((_, i) => i !== idx))}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300 active:scale-95 transition-all"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300 active:scale-95 transition-[transform,background-color,border-color,color] duration-150"
                         aria-label={`Remove ${name}`}
                       >
                         <X className="h-4 w-4" />
@@ -503,7 +503,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteList(list.id)}
-                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-slate-400 hover:border-rose-400/50 hover:bg-rose-950/40 hover:text-rose-300 active:scale-95 transition-all"
+                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-slate-400 hover:border-rose-400/50 hover:bg-rose-950/40 hover:text-rose-300 active:scale-95 transition-[transform,background-color,border-color,color] duration-150"
                         aria-label={`Delete ${list.title}`}
                       >
                         <Trash2 className="h-4 w-4" />
