@@ -4500,8 +4500,8 @@ function addRacerIdentityDetails(parts: RigParts, theme: RaceThemeId, primary: s
   const seed = Math.abs(Math.trunc(index));
   const variant = (seed * 7 + Math.floor(seed / 16) * 11) % 16;
   const hue = (seed * 137.50776405) % 360;
-  const accentHex = new THREE.Color().setHSL(hue / 360, 0.78, 0.52 + (seed % 5) * 0.035).getStyle();
-  const trimHex = new THREE.Color().setHSL(((hue + 167) % 360) / 360, 0.82, 0.58).getStyle();
+  const accentHex = new THREE.Color().setHSL(hue / 360, 0.78, 0.52 + (seed % 5) * 0.035).lerp(new THREE.Color(primary), 0.22).getStyle();
+  const trimHex = new THREE.Color().setHSL(((hue + 167) % 360) / 360, 0.82, 0.58).lerp(new THREE.Color(secondary), 0.18).getStyle();
   const identityMat = getIdentityMaterial(accentHex);
   const scale = 0.68 + ((seed * 73) % 997) / 997 * 0.62;
   const topper = new THREE.Mesh(getIdentityGeometry(variant), identityMat);
