@@ -1001,7 +1001,23 @@ export class RaceEngine {
     const styles: RaceDramaStyle[] = ['photo-finish', 'late-comeback', 'pack-battle', 'front-duel'];
     this.dramaStyle = styles[secureRandomInt(styles.length)];
 
-    this.rebuildRacers(updatedSlots);
+    // Winner selection only changes slot metadata. Reuse the already-built 3D rigs instead
+    // of disposing and rebuilding every racer (which was a major avoidable start-up hitch).
+    const lineupMatches =
+      this.racers.length === updatedSlots.length &&
+      this.racers.every((r, idx) =>
+        r.slot.name === updatedSlots[idx].name &&
+        r.slot.colorHex === updatedSlots[idx].colorHex &&
+        r.slot.secondaryColorHex === updatedSlots[idx].secondaryColorHex &&
+        r.slot.displayNumber === updatedSlots[idx].displayNumber
+      );
+    if (lineupMatches) {
+      for (let i = 0; i < this.racers.length; i++) {
+        this.racers[i].slot = updatedSlots[i];
+      }
+    } else {
+      this.rebuildRacers(updatedSlots);
+    }
 
     // Assign choreographed race waves so the pack trades leads all race long,
     // while strictly guaranteeing the fairly chosen winner crosses first at t=1.0
