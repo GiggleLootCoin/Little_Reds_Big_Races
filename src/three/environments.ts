@@ -2114,27 +2114,29 @@ function addTracksideCorridorDetails(
   const prof: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
 
   if (theme === 'penguin' || theme === 'polarbear' || theme === 'reindeer') {
-    // Translucent glowing blue glacier canyon walls matching penguin HD artwork
-    const iceMat = new THREE.MeshPhysicalMaterial({
-      color: theme === 'reindeer' ? '#a6e6ff' : '#80dcff',
-      emissive: new THREE.Color(isNight ? '#0a3a66' : '#125a94'),
-      emissiveIntensity: isNight ? 0.42 : 0.28,
-      roughness: 0.14,
+    // Opaque crystalline blue glacier walls: sharper carved facets AND faster on mobile GPUs than clearcoat/transparent
+    const iceMat = new THREE.MeshStandardMaterial({
+      color: theme === 'reindeer' ? '#98dcf8' : '#72cef5',
+      emissive: new THREE.Color(isNight ? '#0e3c68' : '#1b5a8a'),
+      emissiveIntensity: isNight ? 0.34 : 0.16,
+      roughness: 0.36,
       metalness: 0.08,
-      transmission: 0.0,
-      transparent: true,
-      opacity: 0.9,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-      envMapIntensity: 1.55,
+      flatShading: true,
+      envMapIntensity: 1.25,
     });
-    const frostMat = new THREE.MeshStandardMaterial({ color: '#eff8ff', roughness: 0.72, envMapIntensity: 1.15 });
-    const wallCount = resolvedTier === 'performance' ? 24 : 42;
+    const frostMat = new THREE.MeshStandardMaterial({
+      color: '#f2f9ff',
+      roughness: 0.86,
+      metalness: 0.0,
+      flatShading: true,
+      envMapIntensity: 1.0,
+    });
+    const wallCount = resolvedTier === 'performance' ? 24 : 38;
     const iceGeo = createFacetedIcebergGeo(3.6, 10.5);
     const iceWalls = new THREE.InstancedMesh(iceGeo, iceMat, wallCount);
-    const capGeo = new THREE.DodecahedronGeometry(2.6, 1);
+    const capGeo = getSculptedBoulderGeo(1);
     const iceCaps = new THREE.InstancedMesh(capGeo, frostMat, wallCount);
-    disposables.push(iceMat, frostMat, iceGeo, capGeo);
+    disposables.push(iceMat, frostMat, iceGeo);
 
     for (let i = 0; i < wallCount; i++) {
       const side = i % 2 === 0 ? -1 : 1;
@@ -2149,8 +2151,8 @@ function addTracksideCorridorDetails(
       _specDummy.updateMatrix();
       iceWalls.setMatrixAt(i, _specDummy.matrix);
 
-      _specDummy.position.set(x, prof.y + hScale * 6.4 - 1.2, prof.z + lat);
-      _specDummy.scale.set(wScale * 0.92, 0.34, wScale * 0.82);
+      _specDummy.position.set(x, prof.y + hScale * 6.0 - 1.4, prof.z + lat);
+      _specDummy.scale.set(wScale * 1.95, 0.78, wScale * 1.72);
       _specDummy.updateMatrix();
       iceCaps.setMatrixAt(i, _specDummy.matrix);
     }
@@ -2298,7 +2300,8 @@ function addFestoonStringLights(
   disposables.push(cableMat, poleMat, poleGeo, capGeo, capMat);
 
   const span = halfWidth + 1.5;
-  const xs = [8, 18, 28, 38, 48, 58, 68, 78, 88];
+  // Start overhead festoon lights after x=18 so no near-side pole slices across the starting camera sightline
+  const xs = [18, 28, 38, 48, 58, 68, 78, 88];
   for (const x of xs) {
     getTrackProfile(theme, x, prof);
     for (const side of [-1, 1]) {
@@ -3101,8 +3104,8 @@ function buildGantry(
   const bannerFrameGeo = makeRoundedBoxGeo(0.52, bannerHeight, span - 0.3, 0.14, 3);
   const bannerFaceGeo = new THREE.PlaneGeometry(span - 0.8, bannerHeight - 0.24);
   const bannerTex = isFinish
-    ? createBannerTextTexture('FINISH', '#141923', '#ffe078', event.accentHex, maxAnisotropy)
-    : createBannerTextTexture('START', event.accentHex, '#fff9ee', '#ffd978', maxAnisotropy);
+    ? createBannerTextTexture(`${event.shortName} · FINISH`, '#141923', '#ffe078', event.accentHex, maxAnisotropy)
+    : createBannerTextTexture(`${event.shortName} · START`, event.accentHex, '#fff9ee', '#ffd978', maxAnisotropy);
   const checkerTex = createCheckerTexture(maxAnisotropy);
   disposables.push(bannerFrameGeo, bannerFaceGeo, bannerTex, checkerTex);
 
@@ -3114,12 +3117,16 @@ function buildGantry(
   beam.position.set(0, height - 0.45, 0);
   beam.castShadow = true;
 
+  // Measure actual outer X face (makeRoundedBoxGeo bevel adds +r to both sides!) so signage never buries inside the beam
+  bannerFrameGeo.computeBoundingBox();
+  const faceOffsetX = (bannerFrameGeo.boundingBox?.max.x ?? 0.4) + 0.018;
+
   const faceNegX = new THREE.Mesh(bannerFaceGeo, bannerFrontMat);
-  faceNegX.position.set(-0.27, height - 0.45, 0);
+  faceNegX.position.set(-faceOffsetX, height - 0.45, 0);
   faceNegX.rotation.y = -Math.PI / 2;
 
   const facePosX = new THREE.Mesh(bannerFaceGeo, bannerFrontMat);
-  facePosX.position.set(0.27, height - 0.45, 0);
+  facePosX.position.set(faceOffsetX, height - 0.45, 0);
   facePosX.rotation.y = Math.PI / 2;
 
   gantry.add(beam, faceNegX, facePosX);
@@ -3380,21 +3387,20 @@ function addSpectatorSnowman(
   parent.add(g);
 }
 
-/** Sculpted organic glacial monolith / crystal spire using high-resolution LatheGeometry profile */
+/** Sculpted angular faceted glacial monolith / crystal ridge with flat-shaded non-indexed facets */
 function createFacetedIcebergGeo(radius = 4.0, height = 11.0): THREE.BufferGeometry {
   const pts = [
     new THREE.Vector2(0.0, -height * 0.5),
-    new THREE.Vector2(radius * 1.06, -height * 0.5),
-    new THREE.Vector2(radius * 0.96, -height * 0.32),
-    new THREE.Vector2(radius * 0.84, -height * 0.14),
-    new THREE.Vector2(radius * 0.7, 0.04),
-    new THREE.Vector2(radius * 0.52, height * 0.2),
-    new THREE.Vector2(radius * 0.34, height * 0.35),
-    new THREE.Vector2(radius * 0.15, height * 0.45),
+    new THREE.Vector2(radius * 1.12, -height * 0.5),
+    new THREE.Vector2(radius * 0.98, -height * 0.28),
+    new THREE.Vector2(radius * 0.82, -height * 0.08),
+    new THREE.Vector2(radius * 0.68, height * 0.14),
+    new THREE.Vector2(radius * 0.44, height * 0.34),
+    new THREE.Vector2(radius * 0.22, height * 0.45),
     new THREE.Vector2(0.0, height * 0.5),
   ];
-  const geo = new THREE.LatheGeometry(pts, 36);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const base = new THREE.LatheGeometry(pts, 11);
+  const pos = base.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const px = pos.getX(i);
     const py = pos.getY(i);
@@ -3402,12 +3408,15 @@ function createFacetedIcebergGeo(radius = 4.0, height = 11.0): THREE.BufferGeome
     const r = Math.hypot(px, pz);
     if (r > 0.05) {
       const ang = Math.atan2(pz, px);
-      const lobe = 1 + 0.15 * Math.sin(ang * 4 + py * 0.34) + 0.08 * Math.cos(ang * 3 - py * 0.2);
-      pos.setXYZ(i, px * lobe, py, pz * lobe);
+      const step = 1 + 0.24 * Math.sin(ang * 3 + py * 0.42) + 0.14 * Math.cos(ang * 5 - py * 0.28);
+      const shearX = (py / height) * radius * 0.22;
+      pos.setXYZ(i, px * step + shearX, py + Math.sin(ang * 2) * (r / radius) * 0.45, pz * step);
     }
   }
-  geo.computeVertexNormals();
-  return geo;
+  const faceted = base.toNonIndexed();
+  base.dispose();
+  faceted.computeVertexNormals();
+  return faceted;
 }
 
 /** Creates a soft-feathered aurora curtain material using smooth vertical UV alpha attenuation */
@@ -3841,23 +3850,21 @@ function addWorldScenery(
 
   switch (theme) {
     case 'polarbear': {
-      // Polar Bear Arctic Glacier Fjord: turquoise sea-ice, carved natural ice arches over track, aurora curtains, floating icebergs & arctic outpost beacons
-      const glacierMat = new THREE.MeshPhysicalMaterial({
-        color: '#4de1ff',
-        emissive: new THREE.Color('#004f7a'),
-        emissiveIntensity: 0.3,
-        roughness: 0.14,
-        metalness: 0.15,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
+      // Polar Bear Arctic Glacier Fjord: crisp faceted sea-ice, carved natural ice arches over track, aurora curtains, floating icebergs & arctic outpost beacons
+      const glacierMat = new THREE.MeshStandardMaterial({
+        color: '#5ccff0',
+        emissive: new THREE.Color('#0c4870'),
+        emissiveIntensity: 0.22,
+        roughness: 0.34,
+        metalness: 0.08,
+        flatShading: true,
       });
-      const snowCapMat = new THREE.MeshStandardMaterial({ color: '#effaff', roughness: 0.72 });
-      const fjordWaterMat = new THREE.MeshPhysicalMaterial({
-        color: '#063b5e',
-        roughness: 0.12,
-        metalness: 0.28,
-        clearcoat: 0.95,
-        envMapIntensity: 1.8,
+      const snowCapMat = new THREE.MeshStandardMaterial({ color: '#effaff', roughness: 0.86, flatShading: true });
+      const fjordWaterMat = new THREE.MeshStandardMaterial({
+        color: '#084166',
+        roughness: 0.16,
+        metalness: 0.34,
+        envMapIntensity: 1.5,
       });
       const beaconPostMat = new THREE.MeshStandardMaterial({ color: '#243447', roughness: 0.35, metalness: 0.65 });
       const beaconGlowMat = new THREE.MeshStandardMaterial({
@@ -5709,8 +5716,8 @@ export function buildRaceWorld(
   const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : defaultNight;
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
-  // Subtle horizon-matched atmospheric depth fog separates distant mountain ranges while keeping track & racers razor sharp
-  scene.fog = new THREE.FogExp2(skyHorizonHex, isNight ? 0.0021 : 0.0019);
+  // Ultra-subtle horizon-matched aerial perspective keeps foreground & midground crystal clear with zero haze
+  scene.fog = new THREE.FogExp2(skyHorizonHex, isNight ? 0.00105 : 0.0009);
   scene.background = new THREE.Color(skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(skyTopHex, skyHorizonHex, isNight);

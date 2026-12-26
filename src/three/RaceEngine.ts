@@ -75,6 +75,180 @@ export function resolveQualityTier(
   return 'high';
 }
 
+export function shouldEnableAntialias(
+  resolvedTier: ResolvedQualityTier,
+  isSoftwareGl: boolean
+): boolean {
+  if (isSoftwareGl) return false;
+  return resolvedTier !== 'performance';
+}
+
+export interface LabelCandidate {
+  idx: number;
+  sx: number;
+  sy: number;
+  priority: number;
+  pinned?: boolean;
+}
+
+export interface PlacedLabel {
+  idx: number;
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+/**
+ * Pure screen-space 2D AABB collision avoidance for floating racer labels.
+ * Sorts highest-priority racers first (leaders / winner), clamps inside HUD safe
+ * margins, nudges overlaps vertically, and hides overflow labels on crowded phones.
+ */
+export function resolveLabelCollisions(
+  candidates: LabelCandidate[],
+  viewportW: number,
+  viewportH: number,
+  labelW: number,
+  labelH: number,
+  maxVisible: number,
+  marginTop = 68,
+  marginBottom = 96
+): PlacedLabel[] {
+  const ordered = candidates.slice().sort((a, b) => {
+    if (a.pinned && !b.pinned) return -1;
+    if (!a.pinned && b.pinned) return 1;
+    return b.priority - a.priority;
+  });
+  const halfW = labelW * 0.5;
+  const minX = halfW + 8;
+  const maxX = Math.max(minX, viewportW - halfW - 8);
+  const minY = marginTop + labelH;
+  const maxY = Math.max(minY, viewportH - marginBottom);
+
+  const placed: Array<{ x: number; y: number }> = [];
+  const results: PlacedLabel[] = [];
+
+  for (let i = 0; i < ordered.length; i++) {
+    const c = ordered[i];
+    if (placed.length >= maxVisible && !c.pinned) {
+      results.push({ idx: c.idx, x: c.sx, y: c.sy, visible: false });
+      continue;
+    }
+
+    const x = Math.max(minX, Math.min(maxX, c.sx));
+    let y = Math.max(minY, Math.min(maxY, c.sy));
+    let fits = false;
+
+    // Try anchor, then step upward/downward cleanly in discrete rows
+    const step = labelH + 4;
+    const offsets = [0, -step, step, -step * 2, step * 2, -step * 3];
+    for (let k = 0; k < offsets.length; k++) {
+      const testY = y + offsets[k];
+      if (testY < minY || testY > maxY) continue;
+      let overlaps = false;
+      for (let p = 0; p < placed.length; p++) {
+        const other = placed[p];
+        if (Math.abs(x - other.x) < labelW && Math.abs(testY - other.y) < labelH + 2) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (!overlaps) {
+        y = testY;
+        fits = true;
+        break;
+      }
+    }
+
+    if (fits || c.pinned) {
+      placed.push({ x, y });
+      results.push({ idx: c.idx, x, y, visible: true });
+    } else {
+      results.push({ idx: c.idx, x, y, visible: false });
+    }
+  }
+
+  return results;
+}
+
+export interface RacePerfSnapshot {
+  eventId: string;
+  phase: RacePhase;
+  racerCount: number;
+  resolvedTier: ResolvedQualityTier;
+  antialias: boolean;
+  isSoftwareGl: boolean;
+  gpuRenderer: string;
+  pixelRatio: number;
+  avgFps: number;
+  avgFrameMs: number;
+  p95FrameMs: number;
+  maxFrameMs: number;
+  longFrames33: number;
+  longFrames50: number;
+  samples: number;
+  bootMs: number;
+  lastTransitionMs: number;
+  lastRaceStartMs: number;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  webglErrors: number;
+}
+
+interface LabelCacheEntry {
+  node: HTMLDivElement;
+  lastOpacity: string;
+  lastBorder: string;
+  lastTransform: string;
+  lastZIndex: string;
+}
+
+interface LabelSlotBuffer {
+  idx: number;
+  sx: number;
+  sy: number;
+  priority: number;
+  pinned: boolean;
+}
+
+/** Lightweight throwaway WebGL GPU probe run before creating the real renderer so AA can be decided cleanly. */
+function probeGpuInfo(): { rendererName: string; isSoftwareGl: boolean } {
+  if (typeof document === 'undefined') {
+    return { rendererName: '', isSoftwareGl: true };
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  let gl: WebGLRenderingContext | WebGL2RenderingContext | null = null;
+  let rendererName = '';
+  try {
+    gl = (canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' }) ||
+      canvas.getContext('webgl', { antialias: false, powerPreference: 'high-performance' })) as
+      | WebGLRenderingContext
+      | WebGL2RenderingContext
+      | null;
+    if (gl && typeof gl.getParameter === 'function') {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+      rendererName = String(gl.getParameter(param) || '');
+    }
+  } catch {
+    rendererName = '';
+  } finally {
+    try {
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      // ignore probe cleanup errors
+    }
+  }
+  const isSoftwareGl =
+    !gl ||
+    typeof gl.getParameter !== 'function' ||
+    /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererName);
+  return { rendererName, isSoftwareGl };
+}
+
 // Module-scope reusable math helpers (zero GC inside animation loop)
 const _camTarget = new THREE.Vector3();
 const _camPos = new THREE.Vector3();
@@ -89,7 +263,11 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 export class RaceEngine {
   private container: HTMLElement;
   private labelsLayer: HTMLElement | null = null;
-  private labelNodes: HTMLDivElement[] = [];
+  private labelCache: LabelCacheEntry[] = [];
+  private labelSlotPool: LabelSlotBuffer[] = [];
+  private labelPlacedPool: Array<{ x: number; y: number }> = [];
+  private labelSortIndices: number[] = [];
+  private labelsLayerOpacity = '';
 
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
@@ -100,10 +278,22 @@ export class RaceEngine {
   private shadowTex: THREE.CanvasTexture;
   private isSoftwareGl: boolean;
   private gpuRendererName = '';
+  private antialiasEnabled = false;
   private qualityTier: QualityTier = 'auto';
   private resolvedTier: ResolvedQualityTier = 'balanced';
   private maxDpr = 1.5;
   private maxAnisotropy: number;
+
+  // Lightweight zero-GC rolling performance diagnostics (exposed via window.__LRBR_PERF__)
+  private frameTimesMs = new Float32Array(120);
+  private frameTimeCursor = 0;
+  private frameTimeSamples = 0;
+  private longFrames33 = 0;
+  private longFrames50 = 0;
+  private bootMs = 0;
+  private lastTransitionMs = 0;
+  private lastRaceStartMs = 0;
+  private webglErrorCount = 0;
 
   private world: WorldHandles | null = null;
   private racersGroup: THREE.Group = new THREE.Group();
@@ -114,16 +304,10 @@ export class RaceEngine {
   private winnerHalo: THREE.Mesh | null = null;
   private winnerBeam: THREE.Mesh | null = null;
 
-  // Pooled zero-GC racer trail particle system
+  // Pooled zero-GC racer trail particle system (kept parked while crystal-clear mode disables haze trails)
   private trailPoints: THREE.Points | null = null;
-  private trailPos: Float32Array;
-  private trailVel: Float32Array;
-  private trailLife: Float32Array;
-  private trailCursor = 0;
-  private trailMax: number;
   private trailSprite: THREE.CanvasTexture;
   private trailMat: THREE.PointsMaterial;
-  private trailEmitAccum = 0;
 
   private currentEvent: RaceEventDef;
   private phase: RacePhase = 'title';
@@ -161,6 +345,7 @@ export class RaceEngine {
     initialLightingMode: LightingMode = 'auto',
     initialQualityTier: QualityTier = 'auto'
   ) {
+    const bootStartMs = performance.now();
     this.container = container;
     this.currentEvent = initialEvent;
     this.callbacks = callbacks;
@@ -169,21 +354,10 @@ export class RaceEngine {
 
     this.callbacks.onProgress?.(18, 'Starting 3D graphics engine…');
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
-    const gl = this.renderer.getContext();
-    try {
-      if (gl && typeof gl.getParameter === 'function') {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        this.gpuRendererName = String(gl.getParameter(param) || '');
-      }
-    } catch {
-      this.gpuRendererName = '';
-    }
-    this.isSoftwareGl = !gl || typeof gl.getParameter !== 'function' || /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(this.gpuRendererName);
+    // Pre-probe GPU before constructing the real WebGLRenderer so MSAA can be skipped on low-end/PowerVR/software GPUs
+    const probed = probeGpuInfo();
+    this.gpuRendererName = probed.rendererName;
+    this.isSoftwareGl = probed.isSoftwareGl;
 
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
     const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
@@ -195,6 +369,22 @@ export class RaceEngine {
       nav?.deviceMemory,
       nav?.hardwareConcurrency
     );
+    this.antialiasEnabled = shouldEnableAntialias(this.resolvedTier, this.isSoftwareGl);
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: this.antialiasEnabled,
+      powerPreference: 'high-performance',
+    });
+    const gl = this.renderer.getContext();
+    if (!this.gpuRendererName && gl && typeof gl.getParameter === 'function') {
+      try {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        this.gpuRendererName = String(gl.getParameter(param) || '');
+      } catch {
+        this.gpuRendererName = '';
+      }
+    }
 
     this.maxDpr =
       this.resolvedTier === 'performance' ? 1.0 : this.resolvedTier === 'balanced' ? 1.5 : 2.0;
@@ -234,15 +424,6 @@ export class RaceEngine {
 
     this.shadowTex = createContactShadowTexture();
     this.trailSprite = createParticleSpriteTexture('soft');
-    this.trailMax = this.isSoftwareGl ? 90 : 280;
-    this.trailPos = new Float32Array(this.trailMax * 3);
-    this.trailVel = new Float32Array(this.trailMax * 3);
-    this.trailLife = new Float32Array(this.trailMax);
-    for (let i = 0; i < this.trailMax; i++) {
-      this.trailPos[i * 3 + 1] = -999; // parked hidden below track
-    }
-    const trailGeo = new THREE.BufferGeometry();
-    trailGeo.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3));
     this.trailMat = new THREE.PointsMaterial({
       map: this.trailSprite,
       color: '#ffffff',
@@ -251,13 +432,10 @@ export class RaceEngine {
       opacity: 0,
       depthWrite: false,
     });
-    this.trailPoints = new THREE.Points(trailGeo, this.trailMat);
-    this.trailPoints.visible = false;
-    this.trailPoints.frustumCulled = false;
+    this.trailPoints = null;
 
     this.scene.add(this.racersGroup);
     this.scene.add(this.confettiGroup);
-    this.scene.add(this.trailPoints);
 
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost, false);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored, false);
@@ -327,10 +505,73 @@ export class RaceEngine {
     }
 
     this.callbacks.onProgress?.(94, 'Opening the starting gate…');
+    this.bootMs = Math.round((performance.now() - bootStartMs) * 10) / 10;
+    this.exposePerfHook();
     requestAnimationFrame(() => this.handleResize());
     this.lastFrameMs = performance.now();
     this.scheduleNextFrame();
     this.callbacks.onProgress?.(100, 'Ready!');
+  }
+
+  private exposePerfHook(): void {
+    if (typeof window === 'undefined') return;
+    const win = window as Window & { __LRBR_PERF__?: () => RacePerfSnapshot };
+    win.__LRBR_PERF__ = () => this.getPerfSnapshot();
+  }
+
+  public getPerfSnapshot(): RacePerfSnapshot {
+    const gl = this.renderer.getContext();
+    if (gl && !gl.isContextLost()) {
+      try {
+        let guard = 0;
+        while (gl.getError() !== gl.NO_ERROR && guard < 8) {
+          this.webglErrorCount++;
+          guard++;
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const n = this.frameTimeSamples;
+    let sum = 0;
+    let maxMs = 0;
+    const copy: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const v = this.frameTimesMs[i];
+      sum += v;
+      if (v > maxMs) maxMs = v;
+      copy.push(v);
+    }
+    copy.sort((a, b) => a - b);
+    const avgMs = n > 0 ? sum / n : 0;
+    const p95Ms = n > 0 ? copy[Math.min(n - 1, Math.floor(n * 0.95))] : 0;
+
+    return {
+      eventId: this.currentEvent.id,
+      phase: this.phase,
+      racerCount: this.racers.length,
+      resolvedTier: this.resolvedTier,
+      antialias: this.antialiasEnabled,
+      isSoftwareGl: this.isSoftwareGl,
+      gpuRenderer: this.gpuRendererName,
+      pixelRatio: this.renderer.getPixelRatio(),
+      avgFps: avgMs > 0 ? Math.round((1000 / avgMs) * 10) / 10 : 0,
+      avgFrameMs: Math.round(avgMs * 10) / 10,
+      p95FrameMs: Math.round(p95Ms * 10) / 10,
+      maxFrameMs: Math.round(maxMs * 10) / 10,
+      longFrames33: this.longFrames33,
+      longFrames50: this.longFrames50,
+      samples: n,
+      bootMs: this.bootMs,
+      lastTransitionMs: this.lastTransitionMs,
+      lastRaceStartMs: this.lastRaceStartMs,
+      drawCalls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+      geometries: this.renderer.info.memory.geometries,
+      textures: this.renderer.info.memory.textures,
+      webglErrors: this.webglErrorCount,
+    };
   }
 
   public attachLabelsLayer(el: HTMLElement | null): void {
@@ -343,6 +584,7 @@ export class RaceEngine {
   }
 
   public setQualityTier(tier: QualityTier): ResolvedQualityTier {
+    const prevTier = this.resolvedTier;
     this.qualityTier = tier;
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
     const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
@@ -359,7 +601,7 @@ export class RaceEngine {
 
     const enableShadows = this.resolvedTier !== 'performance' && !this.isSoftwareGl;
     this.renderer.shadowMap.enabled = enableShadows;
-    const shadowSize = this.resolvedTier === 'high' ? 2048 : 1024;
+    const shadowSize = this.resolvedTier === 'high' ? 2048 : this.resolvedTier === 'balanced' ? 1536 : 1024;
     this.scene.traverse((obj) => {
       if ((obj as THREE.DirectionalLight).isDirectionalLight) {
         const dl = obj as THREE.DirectionalLight;
@@ -377,6 +619,22 @@ export class RaceEngine {
       this.composer.dispose();
       this.composer = null;
       this.renderer.setRenderTarget(null);
+    }
+
+    if (prevTier !== this.resolvedTier && this.world) {
+      const seq = ++this.worldLoadSeq;
+      const isStale = () => this.disposed || seq !== this.worldLoadSeq;
+      this.world.dispose();
+      this.world = buildRaceWorld(
+        this.scene,
+        this.currentEvent,
+        Math.max(2, this.racers.length),
+        this.maxAnisotropy,
+        this.isSoftwareGl,
+        this.lightingMode,
+        this.resolvedTier
+      );
+      this.applyWorldEnvironment(isStale);
     }
 
     this.handleResize();
@@ -479,6 +737,7 @@ export class RaceEngine {
 
   public setLightingMode(mode: LightingMode): void {
     if (this.lightingMode === mode) return;
+    const t0 = performance.now();
     this.lightingMode = mode;
     const seq = ++this.worldLoadSeq;
     const isStale = () => this.disposed || seq !== this.worldLoadSeq;
@@ -492,12 +751,15 @@ export class RaceEngine {
       Math.max(2, this.racers.length),
       this.maxAnisotropy,
       this.isSoftwareGl,
-      this.lightingMode
+      this.lightingMode,
+      this.resolvedTier
     );
     this.applyWorldEnvironment(isStale);
+    this.lastTransitionMs = Math.round((performance.now() - t0) * 10) / 10;
   }
 
   public rebuildScene(event: RaceEventDef, slots: RacerSlot[]): void {
+    const t0 = performance.now();
     this.currentEvent = event;
     this.clearConfetti();
     const seq = ++this.worldLoadSeq;
@@ -514,7 +776,8 @@ export class RaceEngine {
       slots.length,
       this.maxAnisotropy,
       this.isSoftwareGl,
-      this.lightingMode
+      this.lightingMode,
+      this.resolvedTier
     );
     this.applyWorldEnvironment(isStale);
     this.trailMat.color.set(
@@ -527,9 +790,9 @@ export class RaceEngine {
       : event.id === 'gifts' || event.id === 'tree' || event.id === 'nutcracker' ? '#ffe08a'
       : '#eef6ff'
     );
-    this.resetTrailPool();
     this.rebuildRacers(slots);
     this.resetCameraImmediate();
+    this.lastTransitionMs = Math.round((performance.now() - t0) * 10) / 10;
   }
 
   private placeRacerAtTrack(r: RacerSimState): void {
@@ -541,16 +804,6 @@ export class RaceEngine {
     );
     r.rig.root.rotation.order = 'YXZ';
     r.rig.root.rotation.set(_trackSample.bank, _trackSample.yaw, _trackSample.pitch);
-  }
-
-  private resetTrailPool(): void {
-    for (let i = 0; i < this.trailMax; i++) {
-      this.trailLife[i] = 0;
-      this.trailPos[i * 3 + 1] = -999;
-    }
-    if (this.trailPoints) {
-      (this.trailPoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    }
   }
 
   public rebuildRacers(slots: RacerSlot[]): void {
@@ -618,9 +871,12 @@ export class RaceEngine {
   private rebuildLabelNodes(): void {
     if (!this.labelsLayer) return;
     this.labelsLayer.innerHTML = '';
-    this.labelNodes = [];
+    this.labelCache = [];
+    this.labelSlotPool = [];
+    this.labelSortIndices = [];
+    this.labelsLayerOpacity = '';
 
-    const dense = this.racers.length > 18;
+    const dense = this.racers.length > 16;
     for (let i = 0; i < this.racers.length; i++) {
       const r = this.racers[i];
       const el = document.createElement('div');
@@ -632,30 +888,31 @@ export class RaceEngine {
       el.style.whiteSpace = 'nowrap';
       el.style.display = 'flex';
       el.style.alignItems = 'center';
-      el.style.gap = dense ? '5px' : '6px';
-      el.style.padding = dense ? '2px 6px' : '3px 8px';
+      el.style.gap = dense ? '4px' : '6px';
+      el.style.padding = dense ? '2px 5px' : '3px 7px';
       el.style.borderRadius = '8px';
-      el.style.background = 'rgba(9, 13, 22, 0.94)';
+      el.style.background = 'rgba(9, 13, 22, 0.92)';
       el.style.border = `1.5px solid ${r.slot.colorHex}`;
       el.style.color = '#fffaf0';
       el.style.fontFamily = '"Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-      el.style.fontSize = dense ? '10.5px' : '12px';
+      el.style.fontSize = dense ? '10px' : '11.5px';
       el.style.fontWeight = '700';
       el.style.letterSpacing = '0.015em';
       el.style.lineHeight = '1.2';
       el.style.textShadow = '0 1px 2px rgba(0,0,0,0.9)';
-      el.style.boxShadow = '0 4px 14px rgba(0,0,0,0.62)';
+      el.style.boxShadow = '0 4px 12px rgba(0,0,0,0.58)';
+      el.style.opacity = '0';
 
       const num = document.createElement('span');
       num.textContent = String(r.slot.displayNumber);
       num.style.display = 'inline-block';
-      num.style.minWidth = '16px';
+      num.style.minWidth = '15px';
       num.style.textAlign = 'center';
       num.style.fontFamily = '"JetBrains Mono", monospace';
       num.style.fontVariantNumeric = 'tabular-nums';
-      num.style.fontSize = dense ? '9.5px' : '10.5px';
+      num.style.fontSize = dense ? '9px' : '10px';
       num.style.fontWeight = '700';
-      num.style.padding = '1px 4px';
+      num.style.padding = '1px 3px';
       num.style.borderRadius = '4px';
       num.style.background = r.slot.colorHex;
       num.style.color = '#ffffff';
@@ -663,14 +920,22 @@ export class RaceEngine {
 
       const name = document.createElement('span');
       name.textContent = r.slot.name;
-      name.style.maxWidth = dense ? '82px' : '116px';
+      name.style.maxWidth = dense ? '72px' : '104px';
       name.style.overflow = 'hidden';
       name.style.textOverflow = 'ellipsis';
 
       el.appendChild(num);
       el.appendChild(name);
       this.labelsLayer.appendChild(el);
-      this.labelNodes.push(el);
+      this.labelCache.push({
+        node: el,
+        lastOpacity: '0',
+        lastBorder: r.slot.colorHex,
+        lastTransform: '',
+        lastZIndex: '',
+      });
+      this.labelSlotPool.push({ idx: i, sx: 0, sy: 0, priority: 0, pinned: false });
+      this.labelSortIndices.push(i);
     }
   }
 
@@ -679,6 +944,7 @@ export class RaceEngine {
    * independent of visual speed, lane number, or name length.
    */
   public startRace(slots: RacerSlot[], poolSize: number, durationSec: number, skipCountdown = false): void {
+    const startT0 = performance.now();
     this.durationSec = Math.max(5, Math.min(7200, Math.round(durationSec)));
     this.totalLaps = this.durationSec <= 24 ? 1 : Math.max(2, Math.round(this.durationSec / 15));
     this.lastLapNumber = 1;
@@ -755,6 +1021,7 @@ export class RaceEngine {
     } else {
       this.phase = 'countdown';
     }
+    this.lastRaceStartMs = Math.round((performance.now() - startT0) * 10) / 10;
   }
 
   public pause(): void {
@@ -803,6 +1070,8 @@ export class RaceEngine {
       : aspect > 2.0 ? 0.94
       : 1.0;
     getTrackProfile(this.currentEvent.id, TRACK_START_X + 6.5, _trackSample);
+    this.camera.fov = 46;
+    this.camera.updateProjectionMatrix();
     this.camera.position.set(
       TRACK_START_X + 15.2,
       _trackSample.y + Math.min(9.5, 4.1 + hw * 0.22),
@@ -949,9 +1218,16 @@ export class RaceEngine {
     }
 
     const nowMs = performance.now();
-    const rawDt = (nowMs - this.lastFrameMs) / 1000;
+    const rawFrameMs = Math.max(0, nowMs - this.lastFrameMs);
     this.lastFrameMs = nowMs;
-    const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+    if (rawFrameMs > 0 && rawFrameMs < 5000) {
+      this.frameTimesMs[this.frameTimeCursor] = rawFrameMs;
+      this.frameTimeCursor = (this.frameTimeCursor + 1) % this.frameTimesMs.length;
+      if (this.frameTimeSamples < this.frameTimesMs.length) this.frameTimeSamples++;
+      if (rawFrameMs > 33.4) this.longFrames33++;
+      if (rawFrameMs > 50.0) this.longFrames50++;
+    }
+    const dt = Math.min(Math.max(rawFrameMs / 1000, 0.001), 0.05);
     this.globalClock += dt;
 
     // 1. Update living world animations & ambient particles
@@ -1336,38 +1612,43 @@ export class RaceEngine {
   }
 
   private updateLabelProjections(): void {
-    if (!this.labelsLayer || this.labelNodes.length !== this.racers.length) return;
+    if (!this.labelsLayer || this.labelCache.length !== this.racers.length) return;
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
     if (width === 0 || height === 0) return;
 
     const showLabels = this.phase !== 'title';
-    this.labelsLayer.style.opacity = showLabels ? '1' : '0';
+    const nextLayerOpacity = showLabels ? '1' : '0';
+    if (this.labelsLayerOpacity !== nextLayerOpacity) {
+      this.labelsLayerOpacity = nextLayerOpacity;
+      this.labelsLayer.style.opacity = nextLayerOpacity;
+    }
     if (!showLabels) return;
 
     const hideNonWinners = this.phase === 'finished';
-    const isHugePack = this.racers.length > 26;
-    let visibleSet: Set<number> | null = null;
-    if (isHugePack && !hideNonWinners) {
-      visibleSet = new Set(
-        this.racers
-          .map((r, idx) => ({ idx, x: r.currentX }))
-          .sort((a, b) => b.x - a.x)
-          .slice(0, 14)
-          .map((item) => item.idx)
-      );
-    }
+    const isNarrow = width < 520;
+    const isShort = height < 480;
+    const maxVisible = hideNonWinners ? 1 : isNarrow ? 7 : isShort ? 8 : 14;
+    const labelW = isNarrow ? 94 : 114;
+    const labelH = isNarrow ? 22 : 24;
+    const marginTop = isShort ? 52 : 68;
+    const marginBottom = isShort ? 70 : isNarrow ? 92 : 98;
+    const halfW = labelW * 0.5;
+    const minX = halfW + 8;
+    const maxX = Math.max(minX, width - halfW - 8);
+    const minY = marginTop + labelH;
+    const maxY = Math.max(minY, height - marginBottom);
 
+    let activeCount = 0;
     for (let i = 0; i < this.racers.length; i++) {
       const r = this.racers[i];
-      const node = this.labelNodes[i];
+      const entry = this.labelCache[i];
 
       if (hideNonWinners && !r.slot.isWinner) {
-        node.style.opacity = '0';
-        continue;
-      }
-      if (visibleSet && !visibleSet.has(i)) {
-        node.style.opacity = '0';
+        if (entry.lastOpacity !== '0') {
+          entry.lastOpacity = '0';
+          entry.node.style.opacity = '0';
+        }
         continue;
       }
 
@@ -1378,28 +1659,123 @@ export class RaceEngine {
       );
       _projVec.project(this.camera);
 
-      // Clip behind camera or outside viewport bounds
       if (_projVec.z > 1 || _projVec.z < -1) {
-        node.style.opacity = '0';
+        if (entry.lastOpacity !== '0') {
+          entry.lastOpacity = '0';
+          entry.node.style.opacity = '0';
+        }
         continue;
       }
 
       const sx = (_projVec.x * 0.5 + 0.5) * width;
       const sy = (-_projVec.y * 0.5 + 0.5) * height;
-      const staggerY = this.racers.length > 14 ? (i % 3 - 1) * 14 : 0;
-
       if (sx < -60 || sx > width + 60 || sy < -30 || sy > height + 30) {
-        node.style.opacity = '0';
+        if (entry.lastOpacity !== '0') {
+          entry.lastOpacity = '0';
+          entry.node.style.opacity = '0';
+        }
         continue;
       }
 
-      node.style.opacity = '1';
-      if (hideNonWinners && r.slot.isWinner) {
-        node.style.borderColor = '#f7d560';
-        node.style.transform = `translate3d(${sx.toFixed(1)}px, ${(sy - 14).toFixed(1)}px, 0) translate(-50%, -100%) scale(1.18)`;
-      } else {
-        node.style.borderColor = r.slot.colorHex;
-        node.style.transform = `translate3d(${sx.toFixed(1)}px, ${(sy + staggerY).toFixed(1)}px, 0) translate(-50%, -100%)`;
+      const slot = this.labelSlotPool[activeCount];
+      slot.idx = i;
+      slot.sx = sx;
+      slot.sy = sy;
+      slot.pinned = hideNonWinners && r.slot.isWinner;
+      slot.priority = r.currentX + (r.slot.isWinner && hideNonWinners ? 1000 : 0);
+      this.labelSortIndices[activeCount] = activeCount;
+      activeCount++;
+    }
+
+    // Insertion sort on pooled indices (zero allocations, fast for <= 100 racers)
+    for (let i = 1; i < activeCount; i++) {
+      const curIdx = this.labelSortIndices[i];
+      const cur = this.labelSlotPool[curIdx];
+      let j = i - 1;
+      while (j >= 0) {
+        const prev = this.labelSlotPool[this.labelSortIndices[j]];
+        const prevWins = prev.pinned && !cur.pinned;
+        const curWins = cur.pinned && !prev.pinned;
+        if (prevWins || (!curWins && prev.priority >= cur.priority)) break;
+        this.labelSortIndices[j + 1] = this.labelSortIndices[j];
+        j--;
+      }
+      this.labelSortIndices[j + 1] = curIdx;
+    }
+
+    this.labelPlacedPool.length = 0;
+    const step = labelH + 4;
+    const offsets = [0, -step, step, -step * 2, step * 2, -step * 3];
+
+    for (let s = 0; s < activeCount; s++) {
+      const cand = this.labelSlotPool[this.labelSortIndices[s]];
+      const entry = this.labelCache[cand.idx];
+      const r = this.racers[cand.idx];
+
+      if (this.labelPlacedPool.length >= maxVisible && !cand.pinned) {
+        if (entry.lastOpacity !== '0') {
+          entry.lastOpacity = '0';
+          entry.node.style.opacity = '0';
+        }
+        continue;
+      }
+
+      const x = Math.max(minX, Math.min(maxX, cand.sx));
+      let y = Math.max(minY, Math.min(maxY, cand.sy));
+      let fits = false;
+
+      for (let k = 0; k < offsets.length; k++) {
+        const testY = y + offsets[k];
+        if (testY < minY || testY > maxY) continue;
+        let overlaps = false;
+        for (let p = 0; p < this.labelPlacedPool.length; p++) {
+          const other = this.labelPlacedPool[p];
+          if (Math.abs(x - other.x) < labelW && Math.abs(testY - other.y) < labelH + 2) {
+            overlaps = true;
+            break;
+          }
+        }
+        if (!overlaps) {
+          y = testY;
+          fits = true;
+          break;
+        }
+      }
+
+      if (!fits && !cand.pinned) {
+        if (entry.lastOpacity !== '0') {
+          entry.lastOpacity = '0';
+          entry.node.style.opacity = '0';
+        }
+        continue;
+      }
+
+      this.labelPlacedPool.push({ x, y });
+
+      const nextOpacity = '1';
+      const nextBorder = cand.pinned ? '#f7d560' : r.slot.colorHex;
+      const nextZ = String(maxVisible + 5 - s);
+      const qx = Math.round(x * 2) * 0.5;
+      const qy = Math.round((cand.pinned ? y - 10 : y) * 2) * 0.5;
+      const nextTransform = cand.pinned
+        ? `translate3d(${qx}px, ${qy}px, 0) translate(-50%, -100%) scale(1.16)`
+        : `translate3d(${qx}px, ${qy}px, 0) translate(-50%, -100%)`;
+
+      if (entry.lastOpacity !== nextOpacity) {
+        entry.lastOpacity = nextOpacity;
+        entry.node.style.opacity = nextOpacity;
+      }
+      if (entry.lastBorder !== nextBorder) {
+        entry.lastBorder = nextBorder;
+        entry.node.style.borderColor = nextBorder;
+      }
+      if (entry.lastZIndex !== nextZ) {
+        entry.lastZIndex = nextZ;
+        entry.node.style.zIndex = nextZ;
+      }
+      if (entry.lastTransform !== nextTransform) {
+        entry.lastTransform = nextTransform;
+        entry.node.style.transform = nextTransform;
       }
     }
   }
@@ -1414,6 +1790,19 @@ export class RaceEngine {
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
+
+    if (typeof window !== 'undefined') {
+      const win = window as Window & { __LRBR_PERF__?: () => RacePerfSnapshot };
+      delete win.__LRBR_PERF__;
+    }
+
+    if (this.labelsLayer) {
+      this.labelsLayer.innerHTML = '';
+    }
+    this.labelCache = [];
+    this.labelSlotPool = [];
+    this.labelPlacedPool = [];
+    this.labelSortIndices = [];
 
     if (this.world) this.world.dispose();
     while (this.racersGroup.children.length > 0) {

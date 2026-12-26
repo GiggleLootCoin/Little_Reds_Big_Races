@@ -32,7 +32,7 @@ import { raceAudio } from './lib/audio';
 import { CHRISTMAS_TRACKS, christmasMusic, getRecommendedTrackSlug, type MusicTrackInfo } from './lib/christmasMusic';
 import { secureShuffle } from './lib/random';
 import { loadPersistedState, savePersistedState } from './lib/storage';
-import { RaceEngine } from './three/RaceEngine';
+import { RaceEngine, type RacePerfSnapshot } from './three/RaceEngine';
 import type {
   CameraMode,
   LightingMode,
@@ -103,6 +103,15 @@ export default function App() {
       return false;
     }
   }, []);
+  const perfParam = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return new URLSearchParams(window.location.search).get('perf') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+  const [perfSnap, setPerfSnap] = useState<RacePerfSnapshot | null>(null);
 
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
   const [showOpeningScreen, setShowOpeningScreen] = useState(() => !autostartParam);
@@ -181,6 +190,18 @@ export default function App() {
             : 'playing';
     document.body.dataset.state = mapped;
   }, [phase]);
+
+  // Opt-in hidden performance readout (?perf=1 only — completely inert for normal users)
+  useEffect(() => {
+    if (!perfParam) return;
+    const poll = () => {
+      const snap = engineRef.current?.getPerfSnapshot();
+      if (snap) setPerfSnap(snap);
+    };
+    poll();
+    const id = window.setInterval(poll, 500);
+    return () => window.clearInterval(id);
+  }, [perfParam]);
 
   // Safety timeout only if opening screen somehow stalls past engine init
   useEffect(() => {
@@ -1303,11 +1324,11 @@ export default function App() {
             </div>
 
             {/* Top-right Utility Controls */}
-            <div className="pointer-events-auto order-3 grid w-full grid-cols-6 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end sm:gap-2">
+            <div className="pointer-events-auto order-3 grid w-full grid-cols-6 gap-1.5 sm:flex sm:w-auto sm:flex-nowrap sm:items-center sm:justify-end sm:gap-1.5 lg:gap-2">
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
-                className="flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#f5d27a]/55 bg-[#12161f]/92 px-2 sm:min-w-[40px] sm:px-2.5 lg:px-3 text-xs font-bold text-[#ffe08a] hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Choose or preview music"
                 title="Open Music & Preview menu"
               >
@@ -1317,7 +1338,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleMusic}
-                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[40px] sm:px-2.5 lg:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   christmasMusicOn
                     ? 'border-emerald-300/75 bg-emerald-700/90 text-white hover:bg-emerald-600/90'
                     : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
@@ -1326,12 +1347,13 @@ export default function App() {
                 title={christmasMusicOn ? `Music On (${currentTrack.title})` : 'Turn music on'}
               >
                 {christmasMusicOn ? <Volume2 className="h-4 w-4 shrink-0 text-emerald-200" /> : <VolumeX className="h-4 w-4 shrink-0 text-slate-300" />}
-                <span className="hidden sm:inline">{christmasMusicOn ? 'Music On' : 'Music Off'}</span>
+                <span className="hidden xl:inline">{christmasMusicOn ? 'Music On' : 'Music Off'}</span>
+                <span className="hidden sm:inline xl:hidden">{christmasMusicOn ? 'Music' : 'Muted'}</span>
               </button>
               <button
                 type="button"
                 onClick={handleToggleSfx}
-                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[40px] sm:px-2.5 lg:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   !sfxMuted
                     ? 'border-sky-300/75 bg-sky-700/90 text-white hover:bg-sky-600/90'
                     : 'border-white/20 bg-[#12161f]/90 text-slate-200 hover:bg-[#1e2634]'
@@ -1340,12 +1362,12 @@ export default function App() {
                 title={sfxMuted ? 'Turn race sounds on (M)' : 'Turn race sounds off (M)'}
               >
                 {!sfxMuted ? <Bell className="h-4 w-4 shrink-0 text-sky-200" /> : <BellOff className="h-4 w-4 shrink-0 text-slate-300" />}
-                <span className="hidden sm:inline">{!sfxMuted ? 'SFX On' : 'SFX Off'}</span>
+                <span className="hidden sm:inline">{!sfxMuted ? 'SFX' : 'No SFX'}</span>
               </button>
               <button
                 type="button"
                 onClick={handleCycleLightingMode}
-                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[44px] sm:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 sm:min-w-[40px] sm:px-2.5 lg:px-3 text-xs font-bold transition-colors whitespace-nowrap ${
                   state.lightingMode === 'day'
                     ? 'border-amber-300/80 bg-amber-600/90 text-white hover:bg-amber-500/90'
                     : state.lightingMode === 'night'
@@ -1362,24 +1384,24 @@ export default function App() {
                 ) : (
                   <Sparkles className="h-4 w-4 shrink-0 text-[#ffe08a]" />
                 )}
-                <span className="hidden md:inline">
+                <span className="hidden lg:inline">
                   {state.lightingMode === 'day' ? 'Day' : state.lightingMode === 'night' ? 'Night' : 'Auto'}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={handleCycleCamera}
-                className="flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-2 sm:min-w-[44px] sm:px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
+                className="flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-[#12161f]/90 px-2 sm:min-w-[40px] sm:px-2.5 lg:px-3 text-xs font-semibold text-white hover:bg-[#1e2634] transition-colors whitespace-nowrap"
                 aria-label="Switch camera view"
                 title="Switch camera (C)"
               >
                 <Camera className="h-4 w-4 shrink-0 text-[#ffe08a]" />
-                <span className="hidden md:inline">{activeCameraLabel}</span>
+                <span className="hidden lg:inline">{activeCameraLabel}</span>
               </button>
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="flex h-11 min-w-0 items-center justify-center rounded-xl border border-white/14 bg-[#12161f]/90 text-white hover:bg-[#1e2634] transition-colors sm:w-11 sm:shrink-0"
+                className="flex h-11 min-w-0 items-center justify-center rounded-xl border border-white/14 bg-[#12161f]/90 text-white hover:bg-[#1e2634] transition-colors sm:w-10 lg:w-11 sm:shrink-0"
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
                 title="Fullscreen (F)"
               >
@@ -1742,6 +1764,24 @@ export default function App() {
         onChangeVolume={handleChangeVolume}
         onSelectTrack={handleSelectMusicTrack}
       />
+
+      {/* Opt-in diagnostics overlay (?perf=1 only; invisible in normal gameplay) */}
+      {perfParam && perfSnap && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed left-2 top-2 z-[95] rounded-lg border border-emerald-400/50 bg-[#05080f]/90 px-2.5 py-1.5 font-mono text-[10px] leading-tight text-emerald-200 shadow-xl"
+        >
+          <div>
+            {perfSnap.avgFps.toFixed(1)} FPS · {perfSnap.avgFrameMs.toFixed(1)}ms (p95 {perfSnap.p95FrameMs.toFixed(1)} / max {perfSnap.maxFrameMs.toFixed(1)})
+          </div>
+          <div>
+            {perfSnap.resolvedTier} · AA:{perfSnap.antialias ? 'on' : 'off'} · DPR:{perfSnap.pixelRatio.toFixed(1)} · DC:{perfSnap.drawCalls} · Tri:{perfSnap.triangles}
+          </div>
+          <div>
+            Geo:{perfSnap.geometries} · Tex:{perfSnap.textures} · Boot:{perfSnap.bootMs}ms · Sw:{perfSnap.lastTransitionMs}ms · GLerr:{perfSnap.webglErrors}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

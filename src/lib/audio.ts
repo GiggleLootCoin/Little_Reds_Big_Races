@@ -22,8 +22,7 @@ type VerifiedSfxId =
   | 'engine_5'
   | 'snow_step'
   | 'bell'
-  | 'animal'
-  | 'applause';
+  | 'animal';
 
 const VERIFIED_SFX_PATHS: Record<VerifiedSfxId, string> = {
   engine_0: 'audio/engine/loop_0.wav',
@@ -35,7 +34,6 @@ const VERIFIED_SFX_PATHS: Record<VerifiedSfxId, string> = {
   snow_step: 'audio/snow/footstep-snow.wav',
   bell: 'audio/bells/bell_01.ogg',
   animal: 'audio/animals/animal-voice.wav',
-  applause: 'audio/crowd/applause.wav',
 };
 
 const audioBaseUrl = () => (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
@@ -178,7 +176,7 @@ class RaceAudioEngine {
 
   /** Preloads core CC0 recordings after first user gesture so race cues fire cleanly. */
   public preloadCore(): void {
-    const core: VerifiedSfxId[] = ['bell', 'applause', 'snow_step'];
+    const core: VerifiedSfxId[] = ['bell', 'snow_step'];
     for (const id of core) {
       void this.loadBuffer(id);
     }
@@ -518,6 +516,77 @@ class RaceAudioEngine {
     }
   }
 
+  /**
+   * 100% original procedural stereo stadium cheer & applause synthesis.
+   * Replaces public/audio/crowd/applause.wav while that AI-generated clip remains
+   * excluded from active playback pending independent licence verification.
+   */
+  private playSynthCrowdApplause(peak = 0.22, dur = 2.4, delaySec = 0.04): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const t0 = ctx.currentTime + delaySec;
+
+    // 1. Warm stereo crowd roar / cheer formant swell
+    const bands: Array<{ freq: number; q: number; pan: number; amp: number }> = [
+      { freq: 620, q: 0.9, pan: -0.42, amp: 0.48 },
+      { freq: 1180, q: 1.15, pan: 0.36, amp: 0.42 },
+      { freq: 2150, q: 0.8, pan: 0.0, amp: 0.28 },
+    ];
+    for (const b of bands) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      src.loop = true;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(b.freq * 0.92, t0);
+      bp.frequency.linearRampToValueAtTime(b.freq * 1.1, t0 + dur * 0.28);
+      bp.frequency.exponentialRampToValueAtTime(b.freq * 0.86, t0 + dur);
+      bp.Q.value = b.q;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(peak * b.amp, t0 + Math.min(0.32, dur * 0.18));
+      g.gain.setValueAtTime(peak * b.amp * 0.82, t0 + Math.max(0.4, dur * 0.52));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      src.connect(bp);
+      bp.connect(g);
+      this.connectPanned(g, b.pan);
+      src.start(t0, Math.random() * 1.2);
+      src.stop(t0 + dur + 0.08);
+    }
+
+    // 2. Layered stereo micro-clap bursts giving crisp natural hand-clap texture
+    const clapCount = Math.min(34, Math.max(12, Math.round(dur * 10)));
+    for (let i = 0; i < clapCount; i++) {
+      const progress = i / clapCount;
+      const offset = progress * dur * 0.88 + Math.random() * 0.09;
+      const env = Math.sin(Math.min(1, progress) * Math.PI);
+      const ct = t0 + offset;
+
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 1450 + Math.random() * 1650;
+      hp.Q.value = 2.0 + Math.random() * 1.5;
+
+      const cg = ctx.createGain();
+      const amp = peak * (0.16 + 0.24 * env) * (0.65 + Math.random() * 0.55);
+      cg.gain.setValueAtTime(0.0001, ct);
+      cg.gain.linearRampToValueAtTime(amp, ct + 0.004);
+      cg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.042 + Math.random() * 0.025);
+
+      src.connect(hp);
+      hp.connect(cg);
+      this.connectPanned(cg, (Math.random() * 2 - 1) * 0.72);
+      src.start(ct, Math.random() * 1.8);
+      src.stop(ct + 0.09);
+    }
+  }
+
   private startNoiseBed(
     filterType: BiquadFilterType,
     freq: number,
@@ -691,7 +760,7 @@ class RaceAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
 
-    this.playSample('applause', 0.24, 1.0, 0.04, 2.2, 0);
+    this.playSynthCrowdApplause(0.16, 2.0, 0.04);
     this.richChime(523.25, 0.6, 0.08, 0, -0.18);
     this.richChime(659.25, 0.6, 0.07, 0.02, 0);
     this.richChime(783.99, 0.68, 0.065, 0.04, 0.18);
@@ -851,14 +920,14 @@ class RaceAudioEngine {
     this.richChime(659.25, 0.22, 0.085, 0, 0);
   }
 
-  /** Wide-stereo original brass victory fanfare + CC0 applause + sparkling trophy chord */
+  /** Wide-stereo original brass victory fanfare + procedural crowd cheer + sparkling trophy chord */
   public playFinishFanfare(isHoliday = true): void {
     this.stopAtmosphere();
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
 
     this.playSynthBrassFanfare(0.16);
-    this.playSample('applause', 0.44, 1.0, 0.08, 4.4, 0);
+    this.playSynthCrowdApplause(0.24, 3.8, 0.08);
     this.richChime(523.25, 1.25, 0.075, 0.1, -0.35);
     this.richChime(659.25, 1.25, 0.07, 0.2, -0.12);
     this.richChime(783.99, 1.3, 0.07, 0.3, 0.12);

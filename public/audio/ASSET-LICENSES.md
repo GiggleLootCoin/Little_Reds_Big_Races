@@ -12,8 +12,13 @@ No remote audio files are fetched at runtime. All audio works offline and withou
 | `public/audio/engine/loop_0.wav` .. `loop_5.wav` | Six RPM engine layers crossfaded dynamically during engine-profile races (`src/lib/audio.ts`) | domasx2, OpenGameArt — *Racing Car Engine Sound Loops* | CC0 1.0 |
 | `public/audio/snow/footstep-snow.wav` | Crisp snow footstep accents in snow/ice races | Kenney, Jinglescript SFX collection | CC0 1.0 |
 | `public/audio/bells/bell_01.ogg` | Holiday bell start/accent/finish cue | Lavender CC0 Sounds, 100-CC0-SFX collection | CC0 1.0 |
-| `public/audio/animals/animal-voice.wav` | Subtle hoof/animal world accent | Lavender CC0 Sounds, beast_or_animal collection | CC0 1.0 |
-| `public/audio/crowd/applause.wav` | Start cheer and finish celebration applause layer | receptron, Jinglescript SFX collection (Stable Audio 3 generated) | CC0 1.0 |
+| `public/audio/animals/animal-voice.wav` | Subtle hoof/animal world accent (species unspecified upstream) | Lavender CC0 Sounds, beast_or_animal collection | CC0 1.0 |
+
+## Excluded From Active Playback (Pending Independent Licence Verification)
+
+| Local file | Reason excluded | Runtime replacement |
+|---|---|---|
+| `public/audio/crowd/applause.wav` | Documented by upstream catalogue as AI-generated (`receptron`, Jinglescript SFX, Stable Audio 3). Because commercial / AI-model licence provenance cannot be independently verified from this build container, the file is **not loaded or played** at runtime. | Original stereo procedural Web Audio stadium cheer & applause (`playSynthCrowdApplause` in `src/lib/audio.ts`). |
 
 ## Upstream Reference Links
 
@@ -27,7 +32,7 @@ No remote audio files are fetched at runtime. All audio works offline and withou
 |---|---|---|
 | `src/lib/christmasMusic.ts` | 26 original procedural orchestral compositions (including 5 newly renamed orchestral synth holiday suites) + Web Audio lookahead scheduler, hall reverb, and Auto-DJ | 100% original code synthesis — no third-party recordings |
 | `src/lib/holidayCarols.ts` | 12 note-score arrangements of traditional **public-domain** Christmas carols synthesized live with Web Audio oscillators | Public-domain compositions + original real-time synthesis |
-| `src/lib/audio.ts` | Procedural airhorn, steam train whistle, brass victory fanfare, river stream, winter wind, ice-skate glide, duck quack, turkey gobble, wooden hoofbeats, sleigh shimmer, UI clicks, and countdown chimes | 100% original code synthesis — no third-party recordings |
+| `src/lib/audio.ts` | Procedural airhorn, steam train whistle, brass victory fanfare, stereo crowd cheer/applause, river stream, winter wind, ice-skate glide, duck quack, turkey gobble, wooden hoofbeats, sleigh shimmer, UI clicks, and countdown chimes | 100% original code synthesis — no third-party recordings |
 
 ## Removed / Quarantined Audio (`public/assets/audio/` — Deleted)
 
@@ -39,6 +44,6 @@ All 24 files formerly in `public/assets/audio/` were removed on 26 December 2026
 
 ## Important Provenance & Risk Notes
 
-1. **AI-generated & unspecified CC0 clips:** `crowd/applause.wav` is documented by its upstream collection as AI-generated (Stable Audio 3, CC0 1.0), and `animals/animal-voice.wav` does not list a specific species in its source catalogue. Neither is represented as an authentic stadium or species-specific field recording.
+1. **Excluded AI-generated clip & unspecified species clip:** `crowd/applause.wav` is excluded from active playback pending independent licence verification; `animals/animal-voice.wav` does not list a specific species in its source catalogue and is not represented as a species-specific field recording.
 2. **Remote tracks not used:** Earlier drafts of this file listed 7 remote MP3 URLs from `S3M1TR4SH/asset-library`. Those files are **not** downloaded or referenced anywhere in the current codebase.
-3. **No absolute Content ID guarantee:** Original Web Audio synthesis and CC0 1.0 audio greatly reduce copyright and monetisation risk, **but no developer can guarantee zero automated false-positive Content ID matches** (for example, on well-known public-domain melodies such as *Jingle Bells* or *Joy to the World*). Default playback starts on **Snowglobe Waltz** (an original procedural composition) and Music / Race Sounds can be muted independently at any time.
+3. **No absolute Content ID guarantee:** Original Web Audio synthesis and CC0 1.0 audio greatly reduce copyright and YouTube Monetisation risk, **but no developer can guarantee zero automated false-positive Content ID matches** (for example, on well-known public-domain melodies such as *Jingle Bells* or *Joy to the World*). Default playback starts on **Snowglobe Waltz** (an original procedural composition) and Music / Race Sounds can be muted independently at any time.

@@ -7,7 +7,7 @@ import { CHRISTMAS_TRACKS, getRecommendedTrackSlug } from './christmasMusic';
 import { HOLIDAY_CAROL_SCORES } from './holidayCarols';
 import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
 import { getDefaultState, loadPersistedState } from './storage';
-import { resolveQualityTier } from '../three/RaceEngine';
+import { resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
 import { getTrackProfile } from '../three/environments';
 
 test('RACE_EVENTS defines 21 unique valid worlds mapped in EVENT_MAP', () => {
@@ -75,6 +75,52 @@ test('storage loadPersistedState safely falls back when window is undefined', ()
   assert.equal(loaded.audio.selectedTrackId, 'snowglobe-waltz');
   assert.equal(loaded.qualityTier, 'auto');
   assert.ok(loaded.activeNames.length >= 2);
+});
+
+test('shouldEnableAntialias disables expensive MSAA on performance tier and software GL', () => {
+  assert.equal(shouldEnableAntialias('performance', false), false);
+  assert.equal(shouldEnableAntialias('balanced', true), false);
+  assert.equal(shouldEnableAntialias('high', true), false);
+  assert.equal(shouldEnableAntialias('balanced', false), true);
+  assert.equal(shouldEnableAntialias('high', false), true);
+});
+
+test('resolveLabelCollisions keeps overlapping labels separated and prioritizes leaders', () => {
+  const placed = resolveLabelCollisions(
+    [
+      { idx: 0, sx: 200, sy: 300, priority: 10 },
+      { idx: 1, sx: 202, sy: 300, priority: 20 },
+      { idx: 2, sx: 204, sy: 300, priority: 30 },
+    ],
+    390,
+    844,
+    94,
+    22,
+    7
+  );
+  assert.equal(placed.length, 3);
+  const vis = placed.filter((p) => p.visible);
+  assert.equal(vis.length, 3);
+  // Leader (idx 2) gets placed first at exact target Y
+  assert.equal(vis[0].idx, 2);
+  // Verify pairwise vertical separation >= label height
+  for (let i = 0; i < vis.length; i++) {
+    for (let j = i + 1; j < vis.length; j++) {
+      assert.ok(Math.abs(vis[i].y - vis[j].y) >= 22, `Labels ${vis[i].idx} and ${vis[j].idx} overlapped`);
+    }
+  }
+});
+
+test('audio.ts excludes crowd/applause.wav from active playback while documenting it in register', () => {
+  const audioSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/audio.ts'), 'utf8');
+  assert.ok(!/['"]audio\/crowd\/applause\.wav['"]/.test(audioSrc), 'applause.wav must not be loaded by active audio engine');
+  assert.ok(audioSrc.includes('playSynthCrowdApplause'), 'procedural stereo crowd applause replacement missing');
+
+  const register = fs.readFileSync(path.resolve(process.cwd(), 'AUDIO_RIGHTS_REGISTER.md'), 'utf8');
+  assert.ok(register.includes('CC0'));
+  assert.ok(register.includes('Content ID'));
+  assert.ok(register.includes('YouTube Monetisation'));
+  assert.ok(register.includes('EXCLUDED'));
 });
 
 test('getTrackProfile produces finite geometry metrics across all 21 worlds', () => {

@@ -2374,26 +2374,45 @@ export function createBannerTextTexture(
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  g.addColorStop(0, 'rgba(255,255,255,0.24)');
-  g.addColorStop(0.48, 'rgba(255,255,255,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.28)');
+  g.addColorStop(0, 'rgba(255,255,255,0.26)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.03)');
+  g.addColorStop(1, 'rgba(0,0,0,0.34)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  // Crisp checkered racing end-caps for instant broadcast sports readability
+  const sq = 24;
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 2; col++) {
+      const dark = (row + col) % 2 === 0;
+      ctx.fillStyle = dark ? '#141923' : '#fff8eb';
+      ctx.fillRect(14 + col * sq, row * sq, sq, sq);
+      ctx.fillRect(canvas.width - 14 - (2 - col) * sq, row * sq, sq, sq);
+    }
+  }
+
   ctx.strokeStyle = borderHex;
-  ctx.lineWidth = 14;
-  ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = 'rgba(255,248,220,0.65)';
-  ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+  ctx.lineWidth = 12;
+  ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,248,220,0.72)';
+  ctx.strokeRect(68, 22, canvas.width - 136, canvas.height - 44);
+
+  const upper = text.toUpperCase();
+  let fontSize = upper.length > 18 ? 64 : upper.length > 12 ? 78 : 96;
+  ctx.font = `900 ${fontSize}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
+  const maxTextW = canvas.width - 180;
+  while (fontSize > 44 && ctx.measureText(upper).width > maxTextW) {
+    fontSize -= 4;
+    ctx.font = `900 ${fontSize}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
+  }
 
   ctx.fillStyle = textHex;
-  ctx.font = '900 100px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0,0,0,0.52)';
-  ctx.shadowBlur = 14;
-  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 4);
+  ctx.shadowColor = 'rgba(0,0,0,0.58)';
+  ctx.shadowBlur = 12;
+  ctx.fillText(upper, canvas.width / 2, canvas.height / 2 + 3, maxTextW);
   ctx.shadowBlur = 0;
 
   const tex = new THREE.CanvasTexture(canvas);
