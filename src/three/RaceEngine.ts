@@ -94,7 +94,7 @@ export function guessInitialAntialias(
   if (tier === 'performance') return false;
   if (tier === 'high') return true;
   if (typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 2) return false;
-  if (tier === 'balanced') return !(isSmallScreen && typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 3);
+  if (tier === 'balanced') return !isSmallScreen && !(typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 3);
   if (isSmallScreen && typeof cpuCores === 'number' && cpuCores > 0 && cpuCores <= 2) return false;
   return true;
 }
@@ -485,10 +485,10 @@ export class RaceEngine {
     this.antialiasEnabled = actualAA && shouldEnableAntialias(this.resolvedTier, this.isSoftwareGl);
 
     this.maxDpr =
-      this.resolvedTier === 'performance' ? 1.0 : this.resolvedTier === 'balanced' ? 1.5 : 2.0;
+      this.resolvedTier === 'performance' ? 1.0 : isSmallScreen ? (this.resolvedTier === 'balanced' ? 1.15 : 1.35) : this.resolvedTier === 'balanced' ? 1.5 : 2.0;
     this.dynamicDpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.maxDpr);
-    this.currentShadowSize = this.resolvedTier === 'high' ? 2048 : this.resolvedTier === 'balanced' ? 1536 : 1024;
-    this.particleStride = this.resolvedTier === 'performance' ? 2 : 1;
+    this.currentShadowSize = isSmallScreen ? 1024 : this.resolvedTier === 'high' ? 2048 : this.resolvedTier === 'balanced' ? 1536 : 1024;
+    this.particleStride = isSmallScreen || this.resolvedTier === 'performance' ? 2 : 1;
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -544,12 +544,7 @@ export class RaceEngine {
     this.rebuildScene(initialEvent, initialSlots);
     this.callbacks.onProgress?.(78, 'Preparing racers & stadium lighting…');
 
-    // Direct WebGL rendering with native hardware MSAA avoids fragile HalfFloat multisampled RT cloning on real GPUs
-    if (gl && !gl.isContextLost()) {
-      while (gl.getError() !== gl.NO_ERROR) {
-        // intentionally drain any non-fatal flag from extension queries
-      }
-    }
+    // Do not synchronously drain WebGL errors here: a persistent driver error can trap startup in an unbounded loop.
 
     this.callbacks.onProgress?.(94, 'Opening the starting gate…');
     this.bootMs = Math.round((performance.now() - bootStartMs) * 10) / 10;
@@ -650,16 +645,16 @@ export class RaceEngine {
       nav?.hardwareConcurrency
     );
     this.maxDpr =
-      this.resolvedTier === 'performance' ? 1.0 : this.resolvedTier === 'balanced' ? 1.5 : 2.0;
+      this.resolvedTier === 'performance' ? 1.0 : isSmallScreen ? (this.resolvedTier === 'balanced' ? 1.15 : 1.35) : this.resolvedTier === 'balanced' ? 1.5 : 2.0;
     this.dynamicDpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.maxDpr);
-    this.particleStride = this.resolvedTier === 'performance' ? 2 : 1;
+    this.particleStride = isSmallScreen || this.resolvedTier === 'performance' ? 2 : 1;
     this.adaptiveNote = tier === 'auto' ? 'auto-baseline' : `manual-${tier}`;
     this.adaptiveWarmupSec = 1.6;
     this.frameTimeSamples = 0;
     this.frameTimeCursor = 0;
 
     const enableShadows = this.resolvedTier !== 'performance' && !this.isSoftwareGl;
-    const shadowSize: 1024 | 1536 | 2048 = this.resolvedTier === 'high' ? 2048 : this.resolvedTier === 'balanced' ? 1536 : 1024;
+    const shadowSize: 1024 | 1536 | 2048 = isSmallScreen ? 1024 : this.resolvedTier === 'high' ? 2048 : this.resolvedTier === 'balanced' ? 1536 : 1024;
     this.applyShadowConfig(enableShadows, shadowSize);
     this.renderer.setPixelRatio(this.dynamicDpr);
 
