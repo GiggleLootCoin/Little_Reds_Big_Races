@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { EVENT_MAP, RACE_EVENTS } from '../data/events';
+import { CHRISTMAS_TRACKS, getRecommendedTrackSlug } from './christmasMusic';
+import { HOLIDAY_CAROL_SCORES } from './holidayCarols';
+import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
+import { getDefaultState, loadPersistedState } from './storage';
+import { resolveQualityTier } from '../three/RaceEngine';
+import { getTrackProfile } from '../three/environments';
+
+test('RACE_EVENTS defines 21 unique valid worlds mapped in EVENT_MAP', () => {
+  assert.equal(RACE_EVENTS.length, 21);
+  const ids = new Set<string>();
+  for (const ev of RACE_EVENTS) {
+    assert.ok(ev.id && ev.name && ev.shortName && ev.soundProfile, `Missing metadata on ${ev.id}`);
+    assert.ok(!ids.has(ev.id), `Duplicate event id ${ev.id}`);
+    ids.add(ev.id);
+    assert.equal(EVENT_MAP[ev.id]?.id, ev.id);
+  }
+});
+
+test('Audio rights safety: default track is original, zero Studio Recording or USAF MP3 references', () => {
+  const def = getDefaultState();
+  assert.equal(def.audio.selectedTrackId, 'snowglobe-waltz');
+  assert.equal(def.qualityTier, 'auto');
+
+  const slugs = new Set(CHRISTMAS_TRACKS.map((t) => t.slug));
+  for (const track of CHRISTMAS_TRACKS) {
+    assert.notEqual(track.sourceTag as string, 'Studio Recording', `Track ${track.slug} mislabeled Studio Recording`);
+    assert.ok(!track.slug.endsWith('-master'), `Legacy master slug still exposed: ${track.slug}`);
+  }
+
+  for (const ev of RACE_EVENTS) {
+    const rec = getRecommendedTrackSlug(ev.id);
+    assert.ok(slugs.has(rec), `Recommended track "${rec}" missing for event "${ev.id}"`);
+  }
+
+  for (const carolSlug of Object.keys(HOLIDAY_CAROL_SCORES)) {
+    assert.ok(slugs.has(carolSlug), `Carol score "${carolSlug}" missing from CHRISTMAS_TRACKS`);
+  }
+
+  // Verify quarantined directory is gone
+  const quarantinedDir = path.resolve(process.cwd(), 'public/assets/audio');
+  assert.equal(fs.existsSync(quarantinedDir), false, 'public/assets/audio must be deleted');
+});
+
+test('resolveQualityTier tunes Samsung Galaxy A12 / PowerVR GE8320 and low-end mobile to performance', () => {
+  assert.equal(resolveQualityTier('auto', false, 'PowerVR Rogue GE8320', true, 3, 8), 'performance');
+  assert.equal(resolveQualityTier('auto', false, 'Mali-G52', true, 4, 8), 'performance');
+  assert.equal(resolveQualityTier('auto', true, 'SwiftShader', false, 8, 8), 'performance');
+  assert.equal(resolveQualityTier('auto', false, 'Apple GPU', true, 4, 6), 'balanced');
+  assert.equal(resolveQualityTier('auto', false, 'ANGLE (NVIDIA RTX 4070)', false, 16, 16), 'high');
+  assert.equal(resolveQualityTier('performance', false, 'ANGLE (NVIDIA RTX 4070)', false, 16, 16), 'performance');
+  assert.equal(resolveQualityTier('high', true, 'SwiftShader', true, 2, 2), 'high');
+});
+
+test('random helpers preserve fairness, deduplication, and draw codes', () => {
+  const parsed = parseNamesInput('Alice\nBob, alice\n\nCarol\r\nDave', false);
+  assert.deepEqual(parsed, ['Alice', 'Bob', 'alice', 'Carol', 'Dave']);
+  const deduped = dedupeNames(parsed);
+  assert.deepEqual(deduped, ['Alice', 'Bob', 'Carol', 'Dave']);
+
+  const shuffled = secureShuffle(['a', 'b', 'c', 'd', 'e']);
+  assert.equal(shuffled.length, 5);
+  assert.deepEqual([...shuffled].sort(), ['a', 'b', 'c', 'd', 'e']);
+
+  const code = generateDrawCode();
+  assert.match(code, /^[A-Z0-9-]{4,16}$/);
+});
+
+test('storage loadPersistedState safely falls back when window is undefined', () => {
+  const loaded = loadPersistedState();
+  assert.equal(loaded.audio.selectedTrackId, 'snowglobe-waltz');
+  assert.equal(loaded.qualityTier, 'auto');
+  assert.ok(loaded.activeNames.length >= 2);
+});
+
+test('getTrackProfile produces finite geometry metrics across all 21 worlds', () => {
+  for (const ev of RACE_EVENTS) {
+    for (const x of [-25, -10, 0, 25, 50, 75, 110]) {
+      const p = getTrackProfile(ev.id, x);
+      for (const [k, v] of Object.entries(p)) {
+        if (typeof v === 'number') {
+          assert.ok(Number.isFinite(v), `Non-finite track profile value ${ev.id}@${x}.${k}=${v}`);
+        }
+      }
+    }
+  }
+});

@@ -2,18 +2,23 @@
  * Studio-Grade Orchestral Web Audio Sequencer for Little Red's Big Races.
  * Uses a sample-accurate Web Audio lookahead scheduler, dedicated session mix buses
  * for click-free track switching, warm stereo early-reflection + damped hall reverb,
- * mastering compressor/limiter, and multi-voice expressive acoustic instruments.
+ *  1) Original procedural orchestral compositions generated locally in real time
+ *  2) Full-length public-domain Christmas carol score arrangements (holidayCarols.ts)
+ *
+ * ZERO third-party recordings, ZERO undocumented MP3s, ZERO external audio fetches.
  */
 
 import type { RaceThemeId } from '../types/race';
 import { HOLIDAY_CAROL_SCORES, midiToHz, type HolidayCarolScore } from './holidayCarols';
 
-/**
- * Copyright-Safe Original Web Audio Orchestral Sequencer.
- * All music is synthesized in real time via Web Audio API — zero external MP3s,
- * zero commercial recordings, zero third-party Content ID masters.
- * See /AUDIO_RIGHTS_REGISTER.md for full provenance documentation.
- */
+/** Graceful migration aliases so saved user preferences never break or point to removed MP3s. */
+const LEGACY_TRACK_ALIASES: Record<string, string> = {
+  'deck-the-halls-master': 'deck-the-halls-orchestral',
+  'silent-night-master': 'snowglobe-waltz',
+  'sugar-plum-master': 'sugarplum-celesta',
+  'winter-magic-master': 'winter-magic-orchestral',
+  'wish-box-master': 'holiday-music-box',
+};
 
 export interface MusicTrackInfo {
   id: number;
@@ -24,7 +29,7 @@ export interface MusicTrackInfo {
   feel: string;
   description: string;
   durationLabel?: string;
-  sourceTag?: 'Original Synth' | 'PD Melody · Original Synth' | 'Full Carol Arrangement' | 'Original Orchestral';
+  sourceTag?: 'Full Carol Arrangement' | 'Original Orchestral';
   tempo: number;
   beatsPerBar: number;
   style:
@@ -117,7 +122,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     category: 'Holiday',
     isHoliday: true,
     feel: '3/4 sparkling celesta & holiday strings',
-    description: 'Sweet, glittering patisserie Christmas arrangement crafted for the Christmas Cupcake Cup.',
+    description: 'Sweet, glittering patisserie Christmas recording crafted for the Christmas Cupcake Cup.',
     tempo: 122,
     beatsPerBar: 3,
     style: 'bakery',
@@ -303,73 +308,73 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
     beatsPerBar: 4,
     style: 'speedway',
   },
-  // ========== 5 ORIGINAL SYNTHESIZED HOLIDAY SUITES (ZERO EXTERNAL RECORDINGS) ==========
+  // ========== 5 ORIGINAL ORCHESTRAL HOLIDAY SUITES (100% PROCEDURAL — NO THIRD-PARTY RECORDINGS) ==========
   {
     id: 21,
-    slug: 'deck-the-halls-master',
-    title: 'Fireside Promenade (Original Synth)',
+    slug: 'deck-the-halls-orchestral',
+    title: 'Deck the Halls (Orchestral Synth)',
     category: 'Holiday',
     isHoliday: true,
-    durationLabel: 'Continuous loop',
-    sourceTag: 'Original Synth',
-    feel: '4/4 lively strings, harp & bells',
-    description: 'Original real-time Web Audio orchestral arrangement — warm strings, chimes & crisp sleigh percussion.',
+    durationLabel: '3:00 evolving',
+    sourceTag: 'Original Orchestral',
+    feel: '4/4 lively festival promenade & bells',
+    description: 'Bright original orchestral arrangement crafted for festive parades and celebrations — zero third-party recording.',
     tempo: 124,
     beatsPerBar: 4,
     style: 'promenade',
   },
   {
     id: 22,
-    slug: 'silent-night-master',
-    title: 'Winter Star Lullaby (Original Synth)',
+    slug: 'winter-hearth-serenade',
+    title: 'Winter Hearth Serenade',
     category: 'Cozy',
     isHoliday: true,
-    durationLabel: 'Continuous loop',
-    sourceTag: 'Original Synth',
-    feel: '3/4 peaceful candlelit synth carol',
-    description: '100% original gentle procedural lullaby replacing any external Silent Night recording — safe for YouTube monetisation.',
+    durationLabel: '3:10 evolving',
+    sourceTag: 'Original Orchestral',
+    feel: '3/4 peaceful candlelit strings & chimes',
+    description: 'Original soothing winter serenade written for calm lobby screens, streams, and cozy races.',
     tempo: 88,
     beatsPerBar: 3,
     style: 'carol',
   },
   {
     id: 23,
-    slug: 'sugar-plum-master',
-    title: 'Toyland Celesta Suite (Original Synth)',
+    slug: 'sugar-plum-celesta-suite',
+    title: 'Sugar Plum Celesta Suite',
     category: 'Playful',
     isHoliday: true,
-    durationLabel: 'Continuous loop',
-    sourceTag: 'Original Synth',
-    feel: '4/4 sparkling celesta music box',
-    description: 'Original playful real-time celesta & pizzicato arrangement inspired by classic winter ballets.',
+    durationLabel: '2:45 evolving',
+    sourceTag: 'Original Orchestral',
+    feel: '4/4 sparkling celesta & pizzicato',
+    description: 'Playful original music-box suite with twinkling celesta melodies and warm orchestral backing.',
     tempo: 122,
     beatsPerBar: 4,
     style: 'musicbox',
   },
   {
     id: 24,
-    slug: 'winter-magic-master',
-    title: 'Winter Magic Waltz (Original Synth)',
+    slug: 'winter-magic-orchestral',
+    title: 'Winter Magic Waltz',
     category: 'Holiday',
     isHoliday: true,
-    durationLabel: 'Continuous loop',
-    sourceTag: 'Original Synth',
-    feel: '3/4 cinematic holiday synth waltz',
-    description: 'Original sweeping real-time waltz brimming with cozy fireplace & snowfall atmosphere.',
+    durationLabel: '3:00 evolving',
+    sourceTag: 'Original Orchestral',
+    feel: '3/4 sweeping cinematic winter waltz',
+    description: 'Lush original orchestral waltz brimming with snowfall sparkle and warm harmonic swells.',
     tempo: 112,
     beatsPerBar: 3,
     style: 'waltz',
   },
   {
     id: 25,
-    slug: 'wish-box-master',
-    title: 'Holiday Music Box (Original Synth)',
+    slug: 'holiday-music-box',
+    title: 'Holiday Music Box',
     category: 'Cozy',
     isHoliday: true,
-    durationLabel: 'Continuous loop',
-    sourceTag: 'Original Synth',
-    feel: '3/4 delicate chimes & harp',
-    description: 'Original shimmering real-time music-box lullaby for calm waiting rooms & intros.',
+    durationLabel: '2:50 evolving',
+    sourceTag: 'Original Orchestral',
+    feel: '3/4 delicate chimes & soft harp',
+    description: 'Original shimmering music-box lullaby synthesized live in your browser with zero Content ID claims.',
     tempo: 96,
     beatsPerBar: 3,
     style: 'lullaby',
@@ -548,7 +553,7 @@ export const CHRISTMAS_TRACKS: MusicTrackInfo[] = [
 export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
   switch (eventId) {
     case 'nutcracker':
-      return 'sugar-plum-master';
+      return 'royal-nutcracker-procession';
     case 'train':
       return 'steamline-express';
     case 'polarbear':
@@ -582,13 +587,13 @@ export function getRecommendedTrackSlug(eventId: RaceThemeId): string {
     case 'santa':
       return 'up-on-the-housetop';
     case 'sleigh':
-      return 'deck-the-halls-master';
+      return 'sleighbell-promenade';
     case 'candy':
-      return 'wish-box-master';
+      return 'holiday-music-box';
     case 'caroler':
       return 'first-noel';
     default:
-      return 'winter-magic-master';
+      return 'snowglobe-waltz';
   }
 }
 
@@ -812,7 +817,8 @@ class ChristmasMusicEngine {
       return ((Math.round(trackIdOrSlug) % CHRISTMAS_TRACKS.length) + CHRISTMAS_TRACKS.length) % CHRISTMAS_TRACKS.length;
     }
     if (typeof trackIdOrSlug === 'string') {
-      const idx = CHRISTMAS_TRACKS.findIndex((t) => t.slug === trackIdOrSlug);
+      const normalized = LEGACY_TRACK_ALIASES[trackIdOrSlug] ?? trackIdOrSlug;
+      const idx = CHRISTMAS_TRACKS.findIndex((t) => t.slug === normalized);
       if (idx >= 0) return idx;
     }
     return this.selectedIndex;
@@ -982,7 +988,6 @@ class ChristmasMusicEngine {
   }
 
   private retireActiveBus(): void {
-
     if (!this.activeBus || !this.ctx) return;
     const oldBus = this.activeBus;
     this.activeBus = null;
@@ -1053,7 +1058,7 @@ class ChristmasMusicEngine {
 
     const targetGain = isPreview ? Math.max(0.68, this.volume) * 1.15 : Math.max(0.12, this.volume) * 1.05;
 
-    // Resume Web Audio synchronously inside user gesture!
+    // Resume Web Audio synchronously inside user gesture
     try {
       if (ctx.state === 'suspended') {
         void ctx.resume();

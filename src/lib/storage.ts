@@ -24,7 +24,7 @@ export function getDefaultState(): PersistedState {
     audio: {
       muted: false,
       sfxMuted: false,
-      musicMuted: true,
+      musicMuted: false,
       volume: 0.78,
       selectedTrackId: 'snowglobe-waltz',
     },
@@ -86,9 +86,20 @@ export function loadPersistedState(): PersistedState {
         volume: typeof parsed.audio?.volume === 'number'
           ? Math.max(0, Math.min(1, parsed.audio.volume))
           : fallback.audio.volume,
-        selectedTrackId: typeof parsed.audio?.selectedTrackId === 'string' && parsed.audio.selectedTrackId.length > 0
-          ? parsed.audio.selectedTrackId
-          : 'snowglobe-waltz',
+        selectedTrackId:
+          typeof parsed.audio?.selectedTrackId === 'string' && parsed.audio.selectedTrackId.length > 0
+            ? parsed.audio.selectedTrackId === 'silent-night-master'
+              ? 'snowglobe-waltz'
+              : parsed.audio.selectedTrackId === 'deck-the-halls-master'
+                ? 'deck-the-halls-orchestral'
+                : parsed.audio.selectedTrackId === 'sugar-plum-master'
+                  ? 'sugarplum-celesta'
+                  : parsed.audio.selectedTrackId === 'winter-magic-master'
+                    ? 'winter-magic-orchestral'
+                    : parsed.audio.selectedTrackId === 'wish-box-master'
+                      ? 'holiday-music-box'
+                      : parsed.audio.selectedTrackId
+            : 'snowglobe-waltz',
       },
       history: Array.isArray(parsed.history) ? parsed.history.slice(0, 25) : [],
     };

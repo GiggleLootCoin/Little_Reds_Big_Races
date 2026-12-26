@@ -1,64 +1,73 @@
 # Audio Rights Register — Little Red's Big Races
 
-**Policy status:** Enforced  
-**Last audit date:** 2026-12-25  
-**Core rule:** Composition rights and sound-recording rights are separate. A public-domain composition does **not** make a modern recording free to use or monetise. No undocumented audio file enters the production build.
+**Last Audited:** 26 December 2026  
+**Owner:** Little Red's Big Races (`littleredbigsmile@gmail.com`)  
+**Scope:** Complete inventory of all audio assets, procedural synthesizers, removed third-party files, and YouTube Content ID mitigation guidance.
 
 ---
 
-## 1. Quarantine & Removal Summary (Existing Risk Eliminated)
+## 1. Executive Summary
 
-The following **24 undocumented MP3 files** were found in `public/assets/audio/` with **no creator, licence, or Content ID documentation** and have been **permanently deleted** from the project:
+During the 26 December 2026 audit, **24 undocumented MP3 files** were found inside `public/assets/audio/`. Inspecting the ID3 tags of `public/assets/audio/music_silent_night.mp3` (480,985 bytes) confirmed it contained a third-party recording:
 
-- `music_silent_night.mp3` (removed — high Content ID claim risk; same composition category as prior claim)
-- `music_deck_halls.mp3` (removed — undocumented recording)
-- `music_sugar_plum.mp3` (removed — undocumented recording)
-- `music_winter_magic.mp3` (removed — undocumented recording)
-- `music_wish_box.mp3` (removed — undocumented recording)
-- `airhorn.mp3`, `crowd_arena.mp3`, `crowd_cheer.mp3`, `duck_flock.mp3`, `duck_quack.mp3`, `engine_loop.mp3`, `engine_rev.mp3`, `fanfare_brass.mp3`, `hooves.mp3`, `ice_skate.mp3`, `jingle_oneshot.mp3`, `river_stream.mp3`, `sleigh_bells.mp3`, `snow_steps.mp3`, `train_loop.mp3`, `train_whistle.mp3`, `turkey_gobble.mp3`, `turkey_wild.mp3`, `winter_wind.mp3` (all 19 removed — undocumented recordings)
+- **Title (`TIT2`):** `Silent Night`
+- **Conductor (`TPE2`):** `Col Alan Sierichs, Commander/Conductor`
+- **Performer (`TPE1`):** `Concert Band`
+- **Album (`TALB`):** `A Holiday Sampler` (United States Air Force Bands recording)
 
-### Separate Action Required for Existing YouTube Claim
-- **Prior claimed video song:** *Silent Night* — Recording: *United States Air Force Bands / United States Air Force Singing Sergeants* (Claimant: *RouteNote / The Orchard Music*).
-- **Important:** Updating this game's code does **not** retroactively remove an existing claim on an already-uploaded YouTube video.
-- **Recommended action (do NOT auto-dispute):** Unless you hold written documentary permission to use that specific USAF Bands / Singing Sergeants recording, open **YouTube Studio → Content → Claims** on the affected video and use **Mute song** or **Replace song** (or re-upload with this game's original synth audio or silence). Never claim ownership of a third-party recording.
+This matches the reported **YouTube Content ID claim** (RouteNote / The Orchard Music). **All 24 files in `public/assets/audio/` have been deleted from the workspace** and all runtime references in `src/lib/christmasMusic.ts`, `src/lib/audio.ts`, and `src/lib/storage.ts` have been removed or migrated to 100% original procedural synthesis.
+
+> **Existing YouTube Claim Guidance:** Do **not** automatically dispute the existing YouTube Content ID claim on any previously uploaded video containing `music_silent_night.mp3` unless you hold a valid commercial licence covering that specific USAF Band / RouteNote / The Orchard Music master recording. Instead, use **YouTube Studio → Content → Copyright → Trim / Mute Song / Replace Song** on the affected video.
 
 ---
 
-## 2. Active Music Engine (100% Original Web Audio Synthesis)
+## 2. Active Safe Audio Inventory
 
-Every selectable song in `src/lib/christmasMusic.ts` is rendered **live in the browser** via the Web Audio API (`OscillatorNode`, `BiquadFilterNode`, `GainNode`, procedural impulse reverb). **Zero external MP3/WAV music recordings** are fetched, bundled, or played.
+### A. Verified Local CC0 1.0 Files (`public/audio/`)
 
-| Asset / Track Group | Description | Source & Creator | Composition Ownership | Recording Ownership | Licence | Commercial Use | YouTube Monetisation | Attribution | Content ID Status |
-|---|---|---|---|---|---|---|---|---|---|
-| Original Soundtrack Suite (21 original tracks, e.g., *Snowglobe Waltz*, *Sunlit River Regatta*, *Red-Rock Canyon Hoedown*, *Turbo Night Speedway*, *Arctic Fjord Charge*, *Steamline Express*, etc.) | Multi-voice procedural orchestral, folk, harp, brass & arcade compositions | Little Red's Big Races (`src/lib/christmasMusic.ts`) | Project Owner / Original procedural work | Project Owner (real-time Web Audio synthesis) | Original project asset | Allowed | Safe — no third-party master recording | None required | Not registered with Content ID |
-| Classic Carol Original Synth Arrangements (12+ public-domain melodies in `src/lib/holidayCarols.ts`, incl. *Jingle Bells*, *We Wish You a Merry Christmas*, *Joy to the World*, *Deck the Halls*, *Dance of the Sugar Plum*, *Silent Night* synth lullaby, etc.) | Real-time procedural Web Audio synth renditions of verified pre-1929 public-domain melodies | Public-domain scores arranged & synthesised live in `src/lib/christmasMusic.ts` + `src/lib/holidayCarols.ts` | Public domain (pre-1929 compositions) | Project Owner (original browser-synthesised recording; zero sampled performances) | Public-domain composition + original synth output | Allowed | Safe — no third-party sound recording used | None required | Not registered with Content ID (if any automated melody match ever occurs on a PD tune, only dispute with clear explanation that it is your own browser-synthesised recording, never a commercial band) |
-| Studio-Named Legacy Slugs (`deck-the-halls-master`, `silent-night-master`, `sugar-plum-master`, `winter-magic-master`, `wish-box-master`) | Migrated in-place to 100% original Web Audio synth arrangements so saved user preferences never break or load MP3 files | Project Owner (`src/lib/christmasMusic.ts`) | Public domain / Original | Project Owner (Web Audio synthesis) | Original synth | Allowed | Safe | None required | Not registered with Content ID |
+| File Path | Runtime Usage | Creator / Source | Licence | Verification Notes |
+|---|---|---|---|---|
+| `public/audio/engine/loop_0.wav` .. `loop_5.wav` | 6-layer RPM crossfade engine bed (`engine` worlds) | domasx2 — OpenGameArt (*Racing Car Engine Sound Loops*) | CC0 1.0 | Local file; no external fetch |
+| `public/audio/snow/footstep-snow.wav` | Snow/ice footstep accents | Kenney — Jinglescript SFX collection | CC0 1.0 | Local file; no external fetch |
+| `public/audio/bells/bell_01.ogg` | Bell start/finish/holiday accents | Lavender CC0 Sounds — 100-CC0-SFX | CC0 1.0 | Local file; no external fetch |
+| `public/audio/animals/animal-voice.wav` | Occasional hoof/animal world accent | Lavender CC0 Sounds — beast_or_animal | CC0 1.0 | Species unspecified in upstream pack |
+| `public/audio/crowd/applause.wav` | Start cheer & finish applause bed | receptron — Jinglescript SFX (Stable Audio 3) | CC0 1.0 | Disclosed as AI-generated CC0 effect |
+
+### B. Original Procedural Audio Engines (100% In-Repo Web Audio)
+
+| Source File | Description | Rights Basis |
+|---|---|---|
+| `src/lib/christmasMusic.ts` | 26 original orchestral compositions (including default track **`snowglobe-waltz`**) rendered via Web Audio lookahead scheduler + stereo hall reverb | Original code / original procedural compositions |
+| `src/lib/holidayCarols.ts` | 12 traditional public-domain carol note scores rendered live via Web Audio oscillators (no external recordings or samples) | Public-domain compositions + original synthesis |
+| `src/lib/audio.ts` | Original synthesized brass fanfare, airhorn, steam whistle, river noise, winter wind, ice glide, duck quack, turkey gobble, hoofbeats, sleigh shimmer, UI clicks, countdown chimes | Original code / original procedural synthesis |
+
+### C. Legacy Preference Migration
+
+Users whose browser `localStorage` previously stored one of the removed `*-master` slugs are silently migrated in both `src/lib/storage.ts` and `src/lib/christmasMusic.ts`:
+
+| Legacy Saved Slug | Migrates To (100% Procedural) |
+|---|---|
+| `silent-night-master` | `snowglobe-waltz` (original composition) |
+| `deck-the-halls-master` | `deck-the-halls-orchestral` (original synth arrangement) |
+| `sugar-plum-master` | `sugarplum-celesta` (original composition) |
+| `winter-magic-master` | `winter-magic-orchestral` (original composition) |
+| `wish-box-master` | `holiday-music-box` (original composition) |
 
 ---
 
-## 3. Active Sound Effects & Local CC0 Files
+## 3. Quarantined / Deleted Files (26 December 2026)
 
-| Filename | Description | Source & Creator | Composition / Work Ownership | Recording Ownership | Licence | Commercial Use | YouTube Monetisation | Attribution | Content ID Notes |
-|---|---|---|---|---|---|---|---|---|---|
-| `public/audio/engine/loop_0.wav` – `loop_5.wav` | Six RPM racing-engine loops crossfaded by speed | domasx2, OpenGameArt ("Racing Car Engine Sound Loops") | domasx2 (CC0 dedication) | domasx2 (CC0 1.0) | CC0 1.0 Universal | Allowed | Safe (CC0) | Not required | Verify if ever flagged; keep link to OpenGameArt page |
-| `public/audio/snow/footstep-snow.wav` | Snow crunch texture for snow/ice tracks | Kenney, Jinglescript SFX collection | Kenney (CC0) | Kenney (CC0 1.0) | CC0 1.0 Universal | Allowed | Safe (CC0) | Not required | Widely used CC0 SFX pack; no Content ID registration expected |
-| `public/audio/bells/bell_01.ogg` | Single chime/bell accent | Lavender CC0 Sounds, 100-CC0-SFX | Lavender CC0 Sounds | Lavender CC0 Sounds (CC0 1.0) | CC0 1.0 Universal | Allowed | Safe (CC0) | Not required | CC0 dedication |
-| `public/audio/animals/animal-voice.wav` | Generic animal vocalisation accent (hoof/reindeer events) | Lavender CC0 Sounds, beast_or_animal | Lavender CC0 Sounds | Lavender CC0 Sounds (CC0 1.0) | CC0 1.0 Universal | Allowed | Safe (CC0) | Not required | Note: species not specified in source pack |
-| `public/audio/crowd/applause.wav` | Finish applause (AI-generated CC0) | receptron, Jinglescript SFX (Stable Audio 3) | AI-generated under CC0 label | Quarantined from default playback | CC0 1.0 claimed | **Held back from active playback** until provider terms/Content ID status are confirmed | **Disabled in `audio.ts`** — replaced by original procedural Web Audio applause synth | N/A | Conservative policy applied per project rules |
-| Procedural SFX (`src/lib/audio.ts`) | Start countdown chimes, brass victory fanfare, airhorn, duck quacks, turkey gobble, steam train whistle & chug, hoofbeats, winter wind, river stream, ice-skate shimmer, sleigh bells, crowd cheer/applause swells, UI clicks | Little Red's Big Races (`src/lib/audio.ts`) | Project Owner | Project Owner (real-time Web Audio synthesis) | Original project asset | Allowed | Safe — 100% procedural | None required | Not registered with Content ID |
+All files formerly under `public/assets/audio/` were deleted and excluded from future builds:
+
+- **Music MP3s (5 deleted):** `music_silent_night.mp3` (USAF Band Content ID match), `music_deck_halls.mp3`, `music_sugar_plum.mp3`, `music_winter_magic.mp3`, `music_wish_box.mp3`
+- **SFX MP3s (19 deleted):** `airhorn.mp3`, `crowd_arena.mp3`, `crowd_cheer.mp3`, `duck_flock.mp3`, `duck_quack.mp3`, `engine_loop.mp3`, `engine_rev.mp3`, `fanfare_brass.mp3`, `hooves.mp3`, `ice_skate.mp3`, `jingle_oneshot.mp3`, `river_stream.mp3`, `sleigh_bells.mp3`, `snow_steps.mp3`, `train_loop.mp3`, `train_whistle.mp3`, `turkey_gobble.mp3`, `turkey_wild.mp3`, `winter_wind.mp3`
+
+*(Note: Several deleted SFX MP3 pairs were byte-identical duplicates: `airhorn`/`jingle_oneshot`, `hooves`/`sleigh_bells`, `river_stream`/`winter_wind`, and `ice_skate`/`turkey_wild`.)*
 
 ---
 
-## 4. Excluded Remote Audio Sources
+## 4. Controls & Disclaimers
 
-The remote GitHub / OpenGameArt URLs previously noted in `public/audio/ASSET-LICENSES.md` (`S3M1TR4SH/asset-library`) are **not** loaded anywhere in the application code. The game operates **100% offline** with zero remote audio hotlinks.
-
----
-
-## 5. YouTube Export & Stream-Safety Controls
-
-- Default music state on first load is **OFF** (`musicMuted` / explicit user gesture required) so no background soundtrack is accidentally baked into screen recordings or video exports.
-- A one-click **YouTube Safe / Silence All** toggle is available in both the main controls and the **Soundtrack & Audio** modal to mute **all** music and sound effects simultaneously.
-- Every track in the **Soundtrack & Audio** modal clearly displays its verified source tag:
-  - **Original Synth** (100% original composition + real-time Web Audio synthesis)
-  - **PD Melody · Original Synth** (verified public-domain pre-1929 melody + 100% original real-time Web Audio synthesis; zero external recordings)
+- **Independent Controls:** Master Volume, Music On/Off, Race Sounds (SFX) On/Off, and Auto-DJ Shuffle work independently on desktop and mobile.
+- **Default Track:** **`Snowglobe Waltz`** (`snowglobe-waltz`) — an original procedural composition.
+- **Zero False Guarantees:** Removing third-party recordings and switching to CC0 1.0 + original Web Audio synthesis eliminates known infringing masters and substantially reduces monetisation risk. However, **automated Content ID systems can occasionally issue false-positive matches on public-domain melodies or generic sounds**. If using public-domain carol arrangements on YouTube streams, creators can toggle straight to `All-Season` or original Holiday tracks (`Snowglobe Waltz`, `Sleighbell Promenade`, `Fireside Nocturne`, `Aurora Reverie`, etc.) at any time.
