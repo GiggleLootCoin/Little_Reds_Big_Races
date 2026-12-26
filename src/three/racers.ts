@@ -4496,12 +4496,18 @@ function getIdentityMaterial(hex: string): THREE.MeshStandardMaterial {
 }
 function addRacerIdentityDetails(parts: RigParts, theme: RaceThemeId, primary: string, secondary: string, index: number): void {
   const anchor = parts.head ?? parts.body;
-  const variant = index % 16;
-  const scale = 0.76 + ((index * 7) % 6) * 0.085;
-  const topper = new THREE.Mesh(getIdentityGeometry(variant), getIdentityMaterial(index % 2 ? secondary : primary));
-  topper.position.set(((index % 3) - 1) * 0.045, parts.head ? 0.27 : (theme === 'car' || theme === 'train' ? 0.58 : 0.72), 0);
-  topper.rotation.set((index % 4) * 0.13, (index % 7) * 0.31, ((index % 5) - 2) * 0.12);
-  topper.scale.setScalar(scale);
+  // A large-period deterministic identity seed: no small 16- or 52-racer visual cycle.
+  const seed = Math.abs(Math.trunc(index));
+  const variant = (seed * 7 + Math.floor(seed / 16) * 11) % 16;
+  const hue = (seed * 137.50776405) % 360;
+  const accentHex = new THREE.Color().setHSL(hue / 360, 0.78, 0.52 + (seed % 5) * 0.035).lerp(new THREE.Color(primary), 0.22).getStyle();
+  const trimHex = new THREE.Color().setHSL(((hue + 167) % 360) / 360, 0.82, 0.58).lerp(new THREE.Color(secondary), 0.18).getStyle();
+  const identityMat = getIdentityMaterial(accentHex);
+  const scale = 0.68 + ((seed * 73) % 997) / 997 * 0.62;
+  const topper = new THREE.Mesh(getIdentityGeometry(variant), identityMat);
+  topper.position.set((((seed * 37) % 101) / 100 - 0.5) * 0.22, parts.head ? 0.27 : (theme === 'car' || theme === 'train' ? 0.58 : 0.72), (((seed * 53) % 97) / 96 - 0.5) * 0.16);
+  topper.rotation.set(((seed * 29) % 251) / 250 * 0.72, ((seed * 47) % 359) / 359 * Math.PI * 2, (((seed * 61) % 241) / 240 - 0.5) * 0.72);
+  topper.scale.set(scale * (0.78 + ((seed * 17) % 223) / 223 * 0.48), scale * (0.82 + ((seed * 31) % 227) / 227 * 0.42), scale * (0.76 + ((seed * 43) % 229) / 229 * 0.5));
   topper.castShadow = false;
   topper.receiveShadow = false;
   anchor.add(topper);
@@ -4511,9 +4517,9 @@ function addRacerIdentityDetails(parts: RigParts, theme: RaceThemeId, primary: s
     _identityStudGeometry = new THREE.SphereGeometry(0.052, 8, 6);
     _identityStudGeometry.userData.sharedAsset = true;
   }
-  const stud = new THREE.Mesh(_identityStudGeometry, getIdentityMaterial(index % 3 ? secondary : '#fff0b5'));
-  stud.position.set(0.12, parts.head ? -0.08 : 0.18, 0.22);
-  stud.scale.set(1 + (index % 3) * 0.22, 0.8 + (index % 4) * 0.12, 0.7);
+  const stud = new THREE.Mesh(_identityStudGeometry, getIdentityMaterial(trimHex));
+  stud.position.set((((seed * 19) % 83) / 82 - 0.5) * 0.3, parts.head ? -0.08 : 0.18, 0.22 + (((seed * 23) % 79) / 78 - 0.5) * 0.18);
+  stud.scale.set(0.72 + ((seed * 13) % 193) / 193 * 0.72, 0.62 + ((seed * 41) % 197) / 197 * 0.82, 0.62 + ((seed * 59) % 199) / 199 * 0.76);
   stud.castShadow = false;
   stud.receiveShadow = false;
   parts.body.add(stud);
@@ -4596,15 +4602,16 @@ export function createRacerRig(
   }
 
   // Deterministic head, limb and overall proportion changes create visibly different silhouettes.
-  const headX = 0.92 + ((index * 7) % 8) * 0.025;
-  const headY = 0.93 + ((index * 5) % 7) * 0.026;
-  const headZ = 0.94 + ((index * 3) % 6) * 0.028;
+  const seed = Math.abs(Math.trunc(index));
+  const headX = 0.88 + ((seed * 71) % 401) / 400 * 0.24;
+  const headY = 0.88 + ((seed * 97) % 397) / 396 * 0.25;
+  const headZ = 0.88 + ((seed * 113) % 389) / 388 * 0.25;
   if (parts.head) parts.head.scale.set(headX, headY, headZ);
-  const limbScale = 0.94 + ((index * 11) % 7) * 0.025;
+  const limbScale = 0.88 + ((seed * 131) % 383) / 382 * 0.28;
   for (const limb of [parts.leftArm, parts.rightArm, parts.leftLeg, parts.rightLeg, parts.rearLeftLeg, parts.rearRightLeg]) {
     if (limb) limb.scale.multiplyScalar(limbScale);
   }
-  parts.root.scale.multiplyScalar(0.94 + ((index * 13) % 6) * 0.024);
+  parts.root.scale.multiplyScalar(0.88 + ((seed * 149) % 379) / 378 * 0.28);
 
   addRacerIdentityDetails(parts, theme, primary, secondary, index);
 
