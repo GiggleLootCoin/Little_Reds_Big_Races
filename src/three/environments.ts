@@ -5692,8 +5692,10 @@ export function buildRaceWorld(
   const shadowSize = resolvedTier === 'high' ? 2048 : resolvedTier === 'balanced' ? 1536 : 1024;
 
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
-  const defaultNight = ['reindeer', 'penguin', 'polarbear', 'car', 'elf', 'santa', 'caroler', 'gifts', 'tree', 'train', 'market', 'turkey', 'nutcracker'].includes(event.id);
-  const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : defaultNight;
+  // Auto follows the device's actual local clock: daytime 06:00–18:59, night 19:00–05:59.
+  // Explicit Day/Night always overrides the clock, regardless of event theme.
+  const localHour = new Date().getHours();
+  const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : (localHour < 6 || localHour >= 19);
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
   // Ultra-subtle horizon-matched aerial perspective keeps foreground & midground crystal clear with zero haze
