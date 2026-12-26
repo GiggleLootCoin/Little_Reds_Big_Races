@@ -5671,6 +5671,14 @@ const SKY_PALETTES: Record<RaceThemeId, { day: [string, string, string]; night: 
   car: { day: ['#1d84ce', '#caeaff', '#2a6c44'], night: ['#070d19', '#141f36', '#173e27'] },
 };
 
+/** Resolve Auto from the device clock; explicit modes always take precedence. */
+export function isNightForLightingMode(mode: LightingMode, now = new Date()): boolean {
+  if (mode === 'day') return false;
+  if (mode === 'night') return true;
+  const hour = now.getHours();
+  return hour < 6 || hour >= 19;
+}
+
 export function buildRaceWorld(
   scene: THREE.Scene,
   event: RaceEventDef,
@@ -5694,8 +5702,7 @@ export function buildRaceWorld(
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
   // Auto follows the device's actual local clock: daytime 06:00–18:59, night 19:00–05:59.
   // Explicit Day/Night always overrides the clock, regardless of event theme.
-  const localHour = new Date().getHours();
-  const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : (localHour < 6 || localHour >= 19);
+  const isNight = isNightForLightingMode(lightingMode);
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
   // Ultra-subtle horizon-matched aerial perspective keeps foreground & midground crystal clear with zero haze
@@ -5711,10 +5718,10 @@ export function buildRaceWorld(
   group.add(skyDome);
 
   // Calibrated Warm-Key vs Cool-Shadow 4-point storybook lighting rig matching event artwork contrast
-  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.68 : 0.92);
+  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.38 : 0.98);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(isNight ? '#cfe4ff' : '#ffe4b0', isNight ? 2.62 : 3.22);
+  const keyLight = new THREE.DirectionalLight(isNight ? '#b9d4ff' : '#ffe4b0', isNight ? 1.42 : 3.35);
   keyLight.position.set(22, 34, 24);
   keyLight.castShadow = enableShadows;
   keyLight.shadow.mapSize.width = shadowSize;
@@ -5735,7 +5742,7 @@ export function buildRaceWorld(
   const isGlacier = event.id === 'penguin' || event.id === 'polarbear' || event.id === 'reindeer';
   const fillLight = new THREE.DirectionalLight(
     isNight ? (isGlacier ? '#80b8ff' : '#ffa85c') : '#9bd0ff',
-    isNight ? 0.68 : 0.78
+    isNight ? 0.32 : 0.82
   );
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
@@ -5745,7 +5752,7 @@ export function buildRaceWorld(
     : event.id === 'unicorn' || event.id === 'candy' || event.id === 'cake' ? '#ff94dc'
     : event.id === 'car' || event.id === 'nutcracker' ? '#ffda62'
     : '#ffd89a',
-    isNight ? 2.35 : 1.95
+    isNight ? 1.15 : 2.05
   );
   rimLight.position.set(-22, 18, -28);
   group.add(rimLight);

@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { EVENT_MAP, RACE_EVENTS } from '../data/events';
+import { EVENT_MAP, RACE_EVENTS, RACER_COLORS, getRacerPalette } from '../data/events';
 import { CHRISTMAS_TRACKS, getRecommendedTrackSlug } from './christmasMusic';
 import { HOLIDAY_CAROL_SCORES } from './holidayCarols';
 import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
 import { getDefaultState, loadPersistedState } from './storage';
-import { computeAdaptiveStep, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
-import { getTrackProfile } from '../three/environments';
+import { computeAdaptiveStep, computeRacerGridPositions, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
+import { computeTrackHalfWidth, getTrackProfile, isNightForLightingMode } from '../three/environments';
 
 test('RACE_EVENTS defines 21 unique valid worlds mapped in EVENT_MAP', () => {
   assert.equal(RACE_EVENTS.length, 21);
@@ -178,4 +178,40 @@ test('RaceEngine avoids loseContext() probes and fragile HalfFloat MSAA EffectCo
   assert.ok(!engineSrc.includes('new EffectComposer'), 'RaceEngine must not attach fragile EffectComposer');
   assert.ok(!engineSrc.includes('SMAAPass'), 'RaceEngine must not use SMAAPass');
   assert.ok(!engineSrc.includes('HalfFloatType'), 'RaceEngine must not allocate HalfFloat multisampled RTs');
+});
+
+
+test('day/night lighting modes visibly resolve from manual overrides and device-local time', () => {
+  const at = (hour: number) => new Date(2026, 5, 21, hour, 0, 0, 0);
+  assert.equal(isNightForLightingMode('day', at(23)), false);
+  assert.equal(isNightForLightingMode('night', at(12)), true);
+  assert.equal(isNightForLightingMode('auto', at(5)), true);
+  assert.equal(isNightForLightingMode('auto', at(6)), false);
+  assert.equal(isNightForLightingMode('auto', at(18)), false);
+  assert.equal(isNightForLightingMode('auto', at(19)), true);
+});
+
+
+test('racer starting grids keep all racers on the track for small and full 100-racer fields', () => {
+  for (const count of [2, 5, 16, 41, 64, 100]) {
+    const roadHalfWidth = computeTrackHalfWidth(count);
+    const positions = computeRacerGridPositions(count, roadHalfWidth);
+    assert.equal(positions.length, count);
+    const safeHalfWidth = Math.max(0.8, Math.min(computeTrackHalfWidth(count) - 0.9, roadHalfWidth - 1.15));
+    for (const position of positions) {
+      assert.ok(Number.isFinite(position.laneZ));
+      assert.ok(Math.abs(position.laneZ) <= safeHalfWidth + 1e-9, `Racer outside track at count ${count}`);
+    }
+    assert.ok(positions.every((position) => position.row >= 0 && position.col >= 0));
+  }
+});
+
+
+test('racer colour assignments extend beyond the curated palette without repeating across 100 racers', () => {
+  const pairs = Array.from({ length: 100 }, (_, index) => getRacerPalette(index));
+  assert.equal(pairs.length, 100);
+  assert.equal(new Set(pairs.map((pair) => pair.primary)).size, 100);
+  assert.equal(pairs[0].primary, RACER_COLORS[0].primary);
+  assert.equal(pairs[RACER_COLORS.length - 1].primary, RACER_COLORS[RACER_COLORS.length - 1].primary);
+  assert.match(pairs[99].primary, /^#[0-9a-f]{6}$/i);
 });

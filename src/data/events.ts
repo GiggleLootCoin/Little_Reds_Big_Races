@@ -427,6 +427,31 @@ export function isHolidayEvent(id: RaceThemeId): boolean {
 }
 
 // High-saturation, vivid jewel-toned racing palette — zero dull or washed-out colors!
+function hslToHex(hue: number, saturation: number, lightness: number): string {
+  const h = ((hue % 360) + 360) % 360 / 360;
+  const s = Math.max(0, Math.min(1, saturation));
+  const l = Math.max(0, Math.min(1, lightness));
+  const channel = (n: number) => {
+    const k = (n + h * 12) % 12;
+    const a = s * Math.min(l, 1 - l);
+    return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return '#' + [channel(0), channel(8), channel(4)]
+    .map((v) => Math.round(v * 255).toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/** Curated palette first; deterministic high-variation colours extend it without a 52-racer repeat. */
+export function getRacerPalette(index: number): { primary: string; secondary: string } {
+  const safeIndex = Math.max(0, Math.floor(index));
+  if (safeIndex < RACER_COLORS.length) return RACER_COLORS[safeIndex];
+  const hue = (safeIndex * 137.50776405) % 360;
+  return {
+    primary: hslToHex(hue, 0.78, 0.52),
+    secondary: hslToHex(hue + 163.5, 0.82, 0.62),
+  };
+}
+
 export const RACER_COLORS: Array<{ primary: string; secondary: string }> = [
   { primary: '#ff1738', secondary: '#ffd900' },
   { primary: '#006eff', secondary: '#ffffff' },

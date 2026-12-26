@@ -4523,6 +4523,22 @@ function addRacerIdentityDetails(parts: RigParts, theme: RaceThemeId, primary: s
   stud.castShadow = false;
   stud.receiveShadow = false;
   parts.body.add(stud);
+
+  // Paired costume fins/ears/shoulder badges create a second silhouette cue.
+  // Their geometry is shared; per-racer scale, spread, rotation and placement are seeded.
+  const sideGeo = getIdentityGeometry((variant + 7 + (seed % 9)) % 16);
+  const sideMat = getIdentityMaterial(trimHex);
+  const spread = 0.13 + ((seed * 67) % 173) / 172 * 0.12;
+  for (const side of [-1, 1]) {
+    const ornament = new THREE.Mesh(sideGeo, sideMat);
+    ornament.position.set(side * spread, parts.head ? 0.13 : 0.22, (((seed * 31) % 89) / 88 - 0.5) * 0.16);
+    ornament.rotation.set(side * (((seed * 11) % 17) / 30), side * (0.12 + ((seed * 7) % 19) / 24), side * (0.16 + ((seed * 13) % 23) / 35));
+    const ornamentScale = 0.28 + ((seed * (side < 0 ? 83 : 89)) % 191) / 190 * 0.36;
+    ornament.scale.set(ornamentScale * 0.7, ornamentScale, ornamentScale * 0.72);
+    ornament.castShadow = false;
+    ornament.receiveShadow = false;
+    (parts.head ?? parts.body).add(ornament);
+  }
 }
 
 export function createRacerRig(

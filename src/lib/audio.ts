@@ -366,6 +366,52 @@ class RaceAudioEngine {
     this.richChime(2093 + Math.random() * 240, 0.28, peak * 0.22, delaySec, pan);
   }
 
+  /** Original woodland bird call built from two soft sine sweeps. */
+  private playSynthBirdChirp(peak = 0.045, pan = 0, delaySec = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const base = ctx.currentTime + delaySec;
+    for (let i = 0; i < 2; i++) {
+      const t = base + i * 0.13;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(i === 0 ? 1550 : 2050, t);
+      osc.frequency.exponentialRampToValueAtTime(i === 0 ? 2380 : 1680, t + 0.105);
+      filter.type = 'bandpass';
+      filter.frequency.value = 2250;
+      filter.Q.value = 1.4;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(peak, t + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      osc.connect(filter);
+      filter.connect(gain);
+      this.connectPanned(gain, pan);
+      osc.start(t);
+      osc.stop(t + 0.17);
+    }
+  }
+
+  /** Original soft wooden workshop tap with a quick falling pitch. */
+  private playSynthWoodTap(peak = 0.07, pan = 0, delaySec = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const t = ctx.currentTime + delaySec;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(245, t);
+    osc.frequency.exponentialRampToValueAtTime(82, t + 0.095);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(peak, t + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    osc.connect(gain);
+    this.connectPanned(gain, pan);
+    osc.start(t);
+    osc.stop(t + 0.14);
+  }
+
   private playSynthDuckQuack(peak = 0.13, pan = 0, rate = 1): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
@@ -815,6 +861,27 @@ class RaceAudioEngine {
         this.playSynthHoofbeats(0.13, -0.15);
         this.playSynthDonkeyBray(0.10, 0.12, 1.0);
         break;
+      case 'bakery':
+      case 'cupcake':
+        this.playSynthWoodTap(0.07, -0.12, 0.04);
+        this.richChime(659.25, 0.5, 0.075, 0.12, 0);
+        this.richChime(783.99, 0.62, 0.07, 0.24, 0.14);
+        this.playSynthSleighShimmer(0.045, 0.3, -0.18);
+        break;
+      case 'workshop':
+        this.playSynthWoodTap(0.09, -0.2, 0.04);
+        this.playSynthWoodTap(0.075, 0.2, 0.2);
+        this.richChime(987.77, 0.48, 0.065, 0.34, 0);
+        break;
+      case 'forest':
+        this.playSynthBirdChirp(0.055, -0.18, 0.06);
+        this.playSynthBirdChirp(0.04, 0.2, 0.34);
+        break;
+      case 'unicorn':
+        this.playSynthSleighShimmer(0.085, 0.08, 0);
+        this.richChime(1046.5, 0.7, 0.075, 0.18, 0.16);
+        this.richChime(1318.5, 0.8, 0.06, 0.32, -0.16);
+        break;
       case 'penguin':
       case 'polarbear':
       case 'ice':
@@ -828,11 +895,8 @@ class RaceAudioEngine {
       case 'gift':
       case 'caroler':
       case 'market':
-      case 'cupcake':
       case 'candy':
-      case 'workshop':
       case 'nutcracker':
-      case 'forest':
         this.playSample('bell', 0.36, 1.0, 0, 1.6, -0.16);
         this.playSynthSleighShimmer(0.065, 0.08, 0.2);
         break;
@@ -870,6 +934,19 @@ class RaceAudioEngine {
       case 'santa':
         this.startNoiseBed('bandpass', 480, 0.9, 0.045, -0.22, 0.12, 210);
         break;
+      case 'bakery':
+      case 'cupcake':
+        this.startNoiseBed('lowpass', 620, 0.7, 0.024, 0, 0.08, 120);
+        break;
+      case 'workshop':
+        this.startNoiseBed('bandpass', 880, 1.1, 0.032, -0.08, 0.12, 150);
+        break;
+      case 'forest':
+        this.startNoiseBed('lowpass', 1250, 0.8, 0.018, 0.12, 0.12, 160);
+        break;
+      case 'unicorn':
+        this.startNoiseBed('bandpass', 2200, 1.2, 0.02, 0, 0.08, 180);
+        break;
       default:
         this.startNoiseBed('lowpass', 360, 0.6, 0.028, 0, 0.09, 90);
         break;
@@ -899,7 +976,6 @@ class RaceAudioEngine {
           case 'bells':
           case 'santa':
           case 'reindeer':
-          case 'cupcake':
           case 'candy':
           case 'gift':
           case 'caroler':
@@ -917,6 +993,20 @@ class RaceAudioEngine {
           case 'hoof':
             if (count % 3 === 0) this.playSynthDonkeyBray(0.075, pan, rateJitter);
             else this.playSynthHoofbeats(0.085, pan);
+            break;
+          case 'bakery':
+          case 'cupcake':
+            if (count % 2 === 0) this.playSynthWoodTap(0.045, pan);
+            else this.richChime(880 + Math.random() * 180, 0.34, 0.035, 0, pan);
+            break;
+          case 'workshop':
+            this.playSynthWoodTap(0.055, pan);
+            break;
+          case 'forest':
+            this.playSynthBirdChirp(0.035, pan);
+            break;
+          case 'unicorn':
+            this.playSynthSleighShimmer(0.035, 0, pan);
             break;
           default:
             break;
