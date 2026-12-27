@@ -355,6 +355,7 @@ export class RaceEngine {
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private shadowTex: THREE.CanvasTexture;
   private isSoftwareGl: boolean;
+  private isSmallScreen = false;
   private gpuRendererName = '';
   private antialiasEnabled = false;
   private qualityTier: QualityTier = 'auto';
@@ -441,6 +442,7 @@ export class RaceEngine {
 
     // Pick initial native MSAA using pure JS hardware heuristics (never create/destroy a throwaway GL context)
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
+    this.isSmallScreen = isSmallScreen;
     const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
     const initialAA = guessInitialAntialias(
       this.qualityTier,
@@ -634,6 +636,7 @@ export class RaceEngine {
     const prevTier = this.resolvedTier;
     this.qualityTier = tier;
     const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768;
+    this.isSmallScreen = isSmallScreen;
     const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
     this.resolvedTier = resolveQualityTier(
       tier,
