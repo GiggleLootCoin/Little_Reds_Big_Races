@@ -94,7 +94,7 @@ export function guessInitialAntialias(
   if (tier === 'performance') return false;
   if (tier === 'high') return true;
   if (typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 2) return false;
-  if (tier === 'balanced') return !isSmallScreen && !(typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 3);
+  if (tier === 'balanced') return !(isSmallScreen && typeof deviceMemoryGb === 'number' && deviceMemoryGb <= 3);
   if (isSmallScreen && typeof cpuCores === 'number' && cpuCores > 0 && cpuCores <= 2) return false;
   return true;
 }
