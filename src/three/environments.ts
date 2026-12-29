@@ -3067,7 +3067,8 @@ export function buildRaceWorld(
   maxAnisotropy: number,
   isSoftwareGl: boolean,
   lightingMode: LightingMode = 'auto',
-  qualityTier: Exclude<QualityTier, 'auto'> = 'high'
+  qualityTier: Exclude<QualityTier, 'auto'> = 'high',
+  isSmallScreen = false
 ): WorldHandles {
   const disposables: Array<{ dispose: () => void }> = [];
   const anim = makeAnimators(disposables, event.id);
@@ -3076,7 +3077,7 @@ export function buildRaceWorld(
 
   const resolvedTier: Exclude<QualityTier, 'auto'> = isSoftwareGl ? 'performance' : qualityTier;
   const enableShadows = !isSoftwareGl && resolvedTier !== 'performance';
-  const shadowSize = resolvedTier === 'high' ? 2048 : resolvedTier === 'balanced' ? 1536 : 1024;
+  const shadowSize = isSmallScreen ? 1024 : resolvedTier === 'high' ? 2048 : resolvedTier === 'balanced' ? 1536 : 1024;
 
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
   const defaultNight = ['glacier', 'cyberlab', 'speedway', 'dragonpeak', 'chaos_carnival'].includes(event.id);
