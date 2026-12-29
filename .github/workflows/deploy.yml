@@ -21,17 +21,17 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.12.0
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Production source smoke checks
-        run: node scripts/production-smoke.mjs
       - name: Automated game logic tests
         run: npm test
       - name: TypeScript validation
         run: npm run lint
       - name: Build Vite app
         run: npm run build
+      - name: Production source and built-output smoke checks
+        run: node scripts/production-smoke.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
