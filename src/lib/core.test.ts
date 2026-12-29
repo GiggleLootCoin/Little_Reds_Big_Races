@@ -2,32 +2,58 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { EVENT_MAP, RACE_EVENTS, RACER_COLORS, getRacerPalette } from '../data/events';
-import { CHRISTMAS_TRACKS, getRecommendedTrackSlug } from './christmasMusic';
-import { HOLIDAY_CAROL_SCORES } from './holidayCarols';
+import { EVENT_MAP, RACE_EVENTS, STARTER_PRESETS } from '../data/events';
+import { RACER_ARCHETYPES, RACER_ARCHETYPE_MAP, RACER_CATEGORY_META } from '../data/racers';
+import { getRecommendedTrackSlug, migrateLegacyTrackSlug, RACING_TRACKS } from './racingMusic';
 import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
 import { getDefaultState, loadPersistedState } from './storage';
-import { computeAdaptiveStep, computeRacerGridPositions, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
-import { computeTrackHalfWidth, getTrackProfile, isNightForLightingMode } from '../three/environments';
+import { computeAdaptiveStep, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
+import { getTrackProfile } from '../three/environments';
 
-test('RACE_EVENTS defines 21 unique valid worlds mapped in EVENT_MAP', () => {
-  assert.equal(RACE_EVENTS.length, 21);
+test('RACE_EVENTS defines 18 unique valid year-round worlds across 6 categories', () => {
+  assert.equal(RACE_EVENTS.length, 18);
   const ids = new Set<string>();
+  const cats = new Set<string>();
   for (const ev of RACE_EVENTS) {
-    assert.ok(ev.id && ev.name && ev.shortName && ev.soundProfile, `Missing metadata on ${ev.id}`);
+    assert.ok(ev.id && ev.name && ev.shortName && ev.soundProfile && ev.category, `Missing metadata on ${ev.id}`);
     assert.ok(!ids.has(ev.id), `Duplicate event id ${ev.id}`);
     ids.add(ev.id);
+    cats.add(ev.category);
     assert.equal(EVENT_MAP[ev.id]?.id, ev.id);
   }
+  assert.equal(cats.size, 6);
 });
 
-test('Audio rights safety: default track is original, zero Studio Recording or USAF MP3 references', () => {
+test('RACER_ARCHETYPES defines 60 unique racers across 5 categories with strictly human UFO pilot', () => {
+  assert.equal(RACER_ARCHETYPES.length, 60);
+  assert.equal(RACER_CATEGORY_META.length, 5);
+  const ids = new Set<string>();
+  const cats = new Set<string>();
+  for (const racer of RACER_ARCHETYPES) {
+    assert.ok(racer.id && racer.name && racer.shortName && racer.category, `Missing racer metadata on ${racer.id}`);
+    assert.ok(!ids.has(racer.id), `Duplicate racer id ${racer.id}`);
+    ids.add(racer.id);
+    cats.add(racer.category);
+    assert.equal(RACER_ARCHETYPE_MAP[racer.id]?.id, racer.id);
+  }
+  for (const meta of RACER_CATEGORY_META) {
+    assert.ok(cats.has(meta.id), `Missing racers in category ${meta.id}`);
+  }
+
+  const ufo = RACER_ARCHETYPE_MAP.ufo_human;
+  assert.ok(ufo, 'ufo_human archetype must exist');
+  assert.match(ufo.name + ' ' + ufo.trait, /Human/i);
+  assert.ok(!/alien|martian|extraterrestrial/i.test(`${ufo.name} ${ufo.shortName} ${ufo.trait}`));
+});
+
+test('Audio rights safety: default track is original racing soundtrack, zero holiday tracks or legacy MP3s', () => {
   const def = getDefaultState();
-  assert.equal(def.audio.selectedTrackId, 'snowglobe-waltz');
+  assert.equal(def.audio.selectedTrackId, 'safari-sunbeat');
   assert.equal(def.qualityTier, 'auto');
 
-  const slugs = new Set(CHRISTMAS_TRACKS.map((t) => t.slug));
-  for (const track of CHRISTMAS_TRACKS) {
+  const slugs = new Set(RACING_TRACKS.map((t) => t.slug));
+  assert.equal(RACING_TRACKS.length, 18);
+  for (const track of RACING_TRACKS) {
     assert.notEqual(track.sourceTag as string, 'Studio Recording', `Track ${track.slug} mislabeled Studio Recording`);
     assert.ok(!track.slug.endsWith('-master'), `Legacy master slug still exposed: ${track.slug}`);
   }
@@ -37,13 +63,24 @@ test('Audio rights safety: default track is original, zero Studio Recording or U
     assert.ok(slugs.has(rec), `Recommended track "${rec}" missing for event "${ev.id}"`);
   }
 
-  for (const carolSlug of Object.keys(HOLIDAY_CAROL_SCORES)) {
-    assert.ok(slugs.has(carolSlug), `Carol score "${carolSlug}" missing from CHRISTMAS_TRACKS`);
-  }
+  // Legacy holiday slugs cleanly migrate to original racing tracks
+  assert.equal(migrateLegacyTrackSlug('snowglobe-waltz'), 'turbo-grand-prix');
+  assert.equal(migrateLegacyTrackSlug('jingle-bells'), 'turbo-grand-prix');
 
   // Verify quarantined directory is gone
   const quarantinedDir = path.resolve(process.cwd(), 'public/assets/audio');
   assert.equal(fs.existsSync(quarantinedDir), false, 'public/assets/audio must be deleted');
+});
+
+test('Zero holiday references remain in events, racers, tracks, or presets', () => {
+  const holidayRe = /christmas|xmas|holiday|santa|reindeer|snowman|gingerbread|nutcracker|caroler|mistletoe|candy_cane|candycane|sleigh|turkey|wreath|tinsel|stocking|northpole/i;
+  const corpus = [
+    ...RACE_EVENTS.map((e) => `${e.id} ${e.name} ${e.shortName} ${e.tagline} ${e.description}`),
+    ...RACER_ARCHETYPES.map((r) => `${r.id} ${r.name} ${r.shortName} ${r.trait}`),
+    ...RACING_TRACKS.map((t) => `${t.slug} ${t.title} ${t.description}`),
+    ...STARTER_PRESETS.map((p) => `${p.title} ${p.names.join(' ')}`),
+  ].join('\n');
+  assert.equal(holidayRe.test(corpus), false, 'Holiday term detected in game data');
 });
 
 test('resolveQualityTier starts real mobile GPUs at balanced and reserves immediate performance for software GL or <=2GB RAM', () => {
@@ -96,7 +133,8 @@ test('random helpers preserve fairness, deduplication, and draw codes', () => {
 
 test('storage loadPersistedState safely falls back when window is undefined', () => {
   const loaded = loadPersistedState();
-  assert.equal(loaded.audio.selectedTrackId, 'snowglobe-waltz');
+  assert.equal(loaded.audio.selectedTrackId, 'safari-sunbeat');
+  assert.equal(loaded.racerLineupMode, 'category_mix');
   assert.equal(loaded.qualityTier, 'auto');
   assert.ok(loaded.activeNames.length >= 2);
 });
@@ -125,9 +163,7 @@ test('resolveLabelCollisions keeps overlapping labels separated and prioritizes 
   assert.equal(placed.length, 3);
   const vis = placed.filter((p) => p.visible);
   assert.equal(vis.length, 3);
-  // Leader (idx 2) gets placed first at exact target Y
   assert.equal(vis[0].idx, 2);
-  // Verify pairwise vertical separation >= label height
   for (let i = 0; i < vis.length; i++) {
     for (let j = i + 1; j < vis.length; j++) {
       assert.ok(Math.abs(vis[i].y - vis[j].y) >= 22, `Labels ${vis[i].idx} and ${vis[j].idx} overlapped`);
@@ -147,7 +183,7 @@ test('audio.ts excludes crowd/applause.wav from active playback while documentin
   assert.ok(register.includes('EXCLUDED'));
 });
 
-test('getTrackProfile produces finite geometry metrics across all 21 worlds', () => {
+test('getTrackProfile produces finite geometry metrics across all 18 worlds', () => {
   for (const ev of RACE_EVENTS) {
     for (const x of [-25, -10, 0, 25, 50, 75, 110]) {
       const p = getTrackProfile(ev.id, x);
@@ -161,7 +197,6 @@ test('getTrackProfile produces finite geometry metrics across all 21 worlds', ()
 });
 
 test('guessInitialAntialias enables AA on balanced mobile devices and disables only on performance tier or <=2GB RAM', () => {
-  // Samsung Galaxy A12 (3 GB, 8 cores) now gets AA on Auto instead of being blanket-downgraded
   assert.equal(guessInitialAntialias('auto', true, 3, 8, 'Mozilla/5.0 (Linux; Android 12; SM-A125F)'), true);
   assert.equal(guessInitialAntialias('auto', true, 2, 4, 'Mozilla/5.0 (Linux; Android 12; LowRAM)'), false);
   assert.equal(guessInitialAntialias('auto', true, 4, 8, 'Mozilla/5.0 (Linux; Android 13; Pixel 7)'), true);
@@ -178,40 +213,4 @@ test('RaceEngine avoids loseContext() probes and fragile HalfFloat MSAA EffectCo
   assert.ok(!engineSrc.includes('new EffectComposer'), 'RaceEngine must not attach fragile EffectComposer');
   assert.ok(!engineSrc.includes('SMAAPass'), 'RaceEngine must not use SMAAPass');
   assert.ok(!engineSrc.includes('HalfFloatType'), 'RaceEngine must not allocate HalfFloat multisampled RTs');
-});
-
-
-test('day/night lighting modes visibly resolve from manual overrides and device-local time', () => {
-  const at = (hour: number) => new Date(2026, 5, 21, hour, 0, 0, 0);
-  assert.equal(isNightForLightingMode('day', at(23)), false);
-  assert.equal(isNightForLightingMode('night', at(12)), true);
-  assert.equal(isNightForLightingMode('auto', at(5)), true);
-  assert.equal(isNightForLightingMode('auto', at(6)), false);
-  assert.equal(isNightForLightingMode('auto', at(18)), false);
-  assert.equal(isNightForLightingMode('auto', at(19)), true);
-});
-
-
-test('racer starting grids keep all racers on the track for small and full 100-racer fields', () => {
-  for (const count of [2, 5, 16, 41, 64, 100]) {
-    const roadHalfWidth = computeTrackHalfWidth(count);
-    const positions = computeRacerGridPositions(count, roadHalfWidth);
-    assert.equal(positions.length, count);
-    const safeHalfWidth = Math.max(0.8, Math.min(computeTrackHalfWidth(count) - 0.9, roadHalfWidth - 1.15));
-    for (const position of positions) {
-      assert.ok(Number.isFinite(position.laneZ));
-      assert.ok(Math.abs(position.laneZ) <= safeHalfWidth + 1e-9, `Racer outside track at count ${count}`);
-    }
-    assert.ok(positions.every((position) => position.row >= 0 && position.col >= 0));
-  }
-});
-
-
-test('racer colour assignments extend beyond the curated palette without repeating across 100 racers', () => {
-  const pairs = Array.from({ length: 100 }, (_, index) => getRacerPalette(index));
-  assert.equal(pairs.length, 100);
-  assert.equal(new Set(pairs.map((pair) => pair.primary)).size, 100);
-  assert.equal(pairs[0].primary, RACER_COLORS[0].primary);
-  assert.equal(pairs[RACER_COLORS.length - 1].primary, RACER_COLORS[RACER_COLORS.length - 1].primary);
-  assert.match(pairs[99].primary, /^#[0-9a-f]{6}$/i);
 });

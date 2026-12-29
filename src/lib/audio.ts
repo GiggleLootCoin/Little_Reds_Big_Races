@@ -1,16 +1,13 @@
 import type { RaceEventDef } from '../types/race';
 
 /**
- * Spatial Audio & SFX Engine for Little Red's Big Races.
+ * Spatial Audio & SFX Engine for Little Red's Big Races (100% Year-Round).
  *
  * Uses ONLY:
  *  1) Verified CC0 1.0 local sound effects in /public/audio/ (documented in
  *     public/audio/ASSET-LICENSES.md and AUDIO_RIGHTS_REGISTER.md)
  *  2) 100% original procedural Web Audio synthesis (zero third-party recordings,
- *     zero undocumented MP3s, zero external network audio dependencies)
- *
- * Routed through a clean Web Audio console (high-pass rumble cut, warm body shelf,
- * gentle presence clarity, stereo panning, and transparent limiter).
+ *     zero undocumented MP3s, zero holiday bells/carols, zero external network calls)
  */
 
 type VerifiedSfxId =
@@ -20,8 +17,6 @@ type VerifiedSfxId =
   | 'engine_3'
   | 'engine_4'
   | 'engine_5'
-  | 'snow_step'
-  | 'bell'
   | 'animal';
 
 const VERIFIED_SFX_PATHS: Record<VerifiedSfxId, string> = {
@@ -31,8 +26,6 @@ const VERIFIED_SFX_PATHS: Record<VerifiedSfxId, string> = {
   engine_3: 'audio/engine/loop_3.wav',
   engine_4: 'audio/engine/loop_4.wav',
   engine_5: 'audio/engine/loop_5.wav',
-  snow_step: 'audio/snow/footstep-snow.wav',
-  bell: 'audio/bells/bell_01.ogg',
   animal: 'audio/animals/animal-voice.wav',
 };
 
@@ -107,7 +100,7 @@ class RaceAudioEngine {
         presence.connect(limiter);
         limiter.connect(this.ctx.destination);
 
-        // Soft pink-filtered noise buffer shared across procedural wind, river, steam & sleigh shimmer
+        // Soft pink-filtered noise buffer shared across waves, wind, steam & crowd applause
         const nLen = Math.floor(this.ctx.sampleRate * 2.5);
         this.noiseBuffer = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
         const data = this.noiseBuffer.getChannelData(0);
@@ -174,12 +167,8 @@ class RaceAudioEngine {
     return promise;
   }
 
-  /** Preloads core CC0 recordings after first user gesture so race cues fire cleanly. */
   public preloadCore(): void {
-    const core: VerifiedSfxId[] = ['bell', 'snow_step'];
-    for (const id of core) {
-      void this.loadBuffer(id);
-    }
+    void this.loadBuffer('animal');
   }
 
   public setSettings(muted: boolean, volume: number): void {
@@ -307,112 +296,51 @@ class RaceAudioEngine {
     }
   }
 
-  private playSynthTrainWhistle(peak = 0.14, dur = 1.45, pan = 0): void {
+  private playSynthShipHorn(peak = 0.14, dur = 1.2, pan = 0): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
     const t0 = ctx.currentTime;
-
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 1650;
+    lp.frequency.value = 780;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(peak, t0 + 0.09);
-    g.gain.setValueAtTime(peak * 0.85, t0 + 0.48);
-    g.gain.linearRampToValueAtTime(peak * 0.2, t0 + 0.56);
-    g.gain.linearRampToValueAtTime(peak * 0.95, t0 + 0.68);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.08);
+    g.gain.setValueAtTime(peak * 0.85, t0 + dur * 0.65);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
     lp.connect(g);
     this.connectPanned(g, pan);
-
-    // Warm classic steam-chord whistle (F5, Ab5, C6)
-    for (const f of [349.23, 415.3, 523.25]) {
+    for (const f of [130.81, 164.81, 196.0]) {
       const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f * 0.985, t0);
-      osc.frequency.linearRampToValueAtTime(f, t0 + 0.12);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f * 0.98, t0);
+      osc.frequency.linearRampToValueAtTime(f, t0 + 0.1);
       osc.connect(lp);
       osc.start(t0);
       osc.stop(t0 + dur + 0.06);
     }
   }
 
-  private playSynthSleighShimmer(peak = 0.055, delaySec = 0, pan = 0): void {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain || this.muted || !this.noiseBuffer) return;
-    const t0 = ctx.currentTime + delaySec;
-
-    for (let hit = 0; hit < 2; hit++) {
-      const ht = t0 + hit * 0.085;
-      const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'bandpass';
-      hp.frequency.value = hit === 0 ? 6400 : 7200;
-      hp.Q.value = 3.2;
-
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, ht);
-      g.gain.linearRampToValueAtTime(peak * (hit === 0 ? 1 : 0.72), ht + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, ht + 0.16);
-
-      src.connect(hp);
-      hp.connect(g);
-      this.connectPanned(g, pan);
-      src.start(ht);
-      src.stop(ht + 0.19);
-    }
-    this.richChime(2093 + Math.random() * 240, 0.28, peak * 0.22, delaySec, pan);
-  }
-
-  /** Original woodland bird call built from two soft sine sweeps. */
-  private playSynthBirdChirp(peak = 0.045, pan = 0, delaySec = 0): void {
+  private playSynthUfoWarp(peak = 0.11, pan = 0): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
-    const base = ctx.currentTime + delaySec;
-    for (let i = 0; i < 2; i++) {
-      const t = base + i * 0.13;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(i === 0 ? 1550 : 2050, t);
-      osc.frequency.exponentialRampToValueAtTime(i === 0 ? 2380 : 1680, t + 0.105);
-      filter.type = 'bandpass';
-      filter.frequency.value = 2250;
-      filter.Q.value = 1.4;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(peak, t + 0.018);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      osc.connect(filter);
-      filter.connect(gain);
-      this.connectPanned(gain, pan);
-      osc.start(t);
-      osc.stop(t + 0.17);
-    }
-  }
-
-  /** Original soft wooden workshop tap with a quick falling pitch. */
-  private playSynthWoodTap(peak = 0.07, pan = 0, delaySec = 0): void {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain || this.muted) return;
-    const t = ctx.currentTime + delaySec;
+    const t0 = ctx.currentTime;
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(245, t);
-    osc.frequency.exponentialRampToValueAtTime(82, t + 0.095);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(peak, t + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-    osc.connect(gain);
-    this.connectPanned(gain, pan);
-    osc.start(t);
-    osc.stop(t + 0.14);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, t0);
+    osc.frequency.exponentialRampToValueAtTime(880, t0 + 0.18);
+    osc.frequency.exponentialRampToValueAtTime(420, t0 + 0.36);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.38);
+    osc.connect(g);
+    this.connectPanned(g, pan);
+    osc.start(t0);
+    osc.stop(t0 + 0.42);
   }
 
-  private playSynthDuckQuack(peak = 0.13, pan = 0, rate = 1): void {
+  private playSynthDuckQuack(peak = 0.12, pan = 0, rate = 1): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
     const t0 = ctx.currentTime;
@@ -439,67 +367,44 @@ class RaceAudioEngine {
     osc.stop(t0 + 0.24);
   }
 
-  private playSynthTurkeyGobble(peak = 0.1, pan = 0, rate = 1): void {
+  private playSynthFrogRibbit(peak = 0.11, pan = 0, rate = 1): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const base = ctx.currentTime;
+    [0, 0.14].forEach((off, idx) => {
+      const t0 = base + off;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime((idx === 0 ? 185 : 230) * rate, t0);
+      osc.frequency.exponentialRampToValueAtTime((idx === 0 ? 320 : 390) * rate, t0 + 0.09);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(peak, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+      osc.connect(g);
+      this.connectPanned(g, pan);
+      osc.start(t0);
+      osc.stop(t0 + 0.13);
+    });
+  }
+
+  private playSynthToasterPop(peak = 0.12, pan = 0): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
     const t0 = ctx.currentTime;
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    osc.frequency.setValueAtTime(620 * rate, t0);
-    osc.frequency.exponentialRampToValueAtTime(420 * rate, t0 + 0.34);
-    lfo.frequency.value = 26;
-    lfoGain.gain.value = 95;
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc.frequency);
-
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 980;
-    bp.Q.value = 2.0;
-
+    osc.frequency.setValueAtTime(240, t0);
+    osc.frequency.exponentialRampToValueAtTime(760, t0 + 0.075);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(peak, t0 + 0.03);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.36);
-
-    osc.connect(bp);
-    bp.connect(g);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+    osc.connect(g);
     this.connectPanned(g, pan);
     osc.start(t0);
-    lfo.start(t0);
-    osc.stop(t0 + 0.38);
-    lfo.stop(t0 + 0.38);
-  }
-
-  /** Original synthesized donkey bray: a two-part nasal hee-haw, not the generic animal sample. */
-  private playSynthDonkeyBray(peak = 0.09, pan = 0, rate = 1): void {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain || this.muted) return;
-    const base = ctx.currentTime;
-    const notes = [{ delay: 0, duration: 0.24, from: 520, to: 760 }, { delay: 0.27, duration: 0.34, from: 390, to: 185 }];
-    for (const note of notes) {
-      const osc = ctx.createOscillator();
-      const formant = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-      const t = base + note.delay;
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(note.from * rate, t);
-      osc.frequency.exponentialRampToValueAtTime(note.to * rate, t + note.duration);
-      formant.type = 'bandpass';
-      formant.frequency.setValueAtTime(1050, t);
-      formant.frequency.exponentialRampToValueAtTime(620, t + note.duration);
-      formant.Q.value = 2.2;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(peak, t + 0.035);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + note.duration + 0.04);
-      osc.connect(formant);
-      formant.connect(gain);
-      this.connectPanned(gain, pan);
-      osc.start(t);
-      osc.stop(t + note.duration + 0.05);
-    }
+    osc.stop(t0 + 0.14);
+    this.richChime(1318.5, 0.25, peak * 0.45, 0.04, pan);
   }
 
   private playSynthHoofbeats(peak = 0.11, pan = 0): void {
@@ -601,7 +506,6 @@ class RaceAudioEngine {
     if (!ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
     const t0 = ctx.currentTime + delaySec;
 
-    // 1. Warm stereo crowd roar / cheer formant swell
     const bands: Array<{ freq: number; q: number; pan: number; amp: number }> = [
       { freq: 620, q: 0.9, pan: -0.42, amp: 0.48 },
       { freq: 1180, q: 1.15, pan: 0.36, amp: 0.42 },
@@ -632,7 +536,6 @@ class RaceAudioEngine {
       src.stop(t0 + dur + 0.08);
     }
 
-    // 2. Layered stereo micro-clap bursts giving crisp natural hand-clap texture
     const clapCount = Math.min(34, Math.max(12, Math.round(dur * 10)));
     for (let i = 0; i < clapCount; i++) {
       const progress = i / clapCount;
@@ -782,7 +685,8 @@ class RaceAudioEngine {
       const tickRpm = () => {
         if (!this.atmosphereActive || this.atmosphereSeq !== seq || !this.ctx || this.muted) return;
         rpmPhase += 0.25;
-        const normalizedRpm = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(rpmPhase * 0.7)) * (0.88 + 0.12 * Math.cos(rpmPhase * 1.9));
+        const normalizedRpm =
+          0.25 + 0.65 * (0.5 + 0.5 * Math.sin(rpmPhase * 0.7)) * (0.88 + 0.12 * Math.cos(rpmPhase * 1.9));
         const pos = normalizedRpm * (layers.length - 1);
         const nowT = this.ctx.currentTime;
         layers.forEach((l, i) => {
@@ -797,7 +701,6 @@ class RaceAudioEngine {
     });
   }
 
-  /** Crisp, tactile woody UI tap */
   public playClick(): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
@@ -816,7 +719,6 @@ class RaceAudioEngine {
     osc.stop(now + 0.05);
   }
 
-  /** Resonant concert-chime 3-2-1 countdown */
   public playCountdownBeep(step: number): void {
     if (step === 3) {
       this.richChime(392.0, 0.42, 0.12, 0, -0.15);
@@ -830,7 +732,64 @@ class RaceAudioEngine {
     }
   }
 
-  /** Start signal matched to each racing world using CC0 clips + original Web Audio synths */
+  public playBoostPad(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(320, t0);
+    osc.frequency.exponentialRampToValueAtTime(1040, t0 + 0.19);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.09, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(t0);
+    osc.stop(t0 + 0.26);
+  }
+
+  public playJump(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, t0);
+    osc.frequency.exponentialRampToValueAtTime(590, t0 + 0.15);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.085, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(t0);
+    osc.stop(t0 + 0.2);
+  }
+
+  public playSplash(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const t0 = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(980, t0);
+    bp.frequency.exponentialRampToValueAtTime(340, t0 + 0.22);
+    bp.Q.value = 1.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.095, t0 + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.26);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.masterGain);
+    src.start(t0, Math.random() * 0.8);
+    src.stop(t0 + 0.28);
+  }
+
   public playStartSignal(profile: RaceEventDef['soundProfile']): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
@@ -845,60 +804,38 @@ class RaceAudioEngine {
         this.playSynthAirhorn(0.14, 0.68, -0.1);
         this.playSynthDuckQuack(0.14, 0.22, 1.04);
         break;
-      case 'turkey':
-        this.playSynthAirhorn(0.14, 0.65, 0);
-        this.playSynthTurkeyGobble(0.12, -0.2, 1.0);
+      case 'pirate':
+        this.playSynthShipHorn(0.16, 1.35, 0);
+        break;
+      case 'marsh':
+        this.playSynthAirhorn(0.12, 0.56, -0.1);
+        this.playSynthFrogRibbit(0.13, 0.2, 1.0);
         break;
       case 'engine':
+      case 'dirt':
+      case 'street':
         this.playSynthAirhorn(0.18, 0.8, 0);
         this.playSample('engine_5', 0.26, 1.05, 0.05, 1.4, 0);
         break;
-      case 'steam':
-        this.playSynthTrainWhistle(0.16, 1.6, 0);
+      case 'skyway':
+      case 'cyber':
+        this.playSynthUfoWarp(0.13, 0);
+        this.playSynthBrassFanfare(0.11);
         break;
-      case 'hoof':
+      case 'kitchen':
+      case 'appliance':
+        this.playSynthToasterPop(0.14, 0);
+        this.playSynthAirhorn(0.11, 0.55, 0);
+        break;
+      case 'safari':
+      case 'barnyard':
+      case 'jungle':
         this.playSynthAirhorn(0.14, 0.68, 0);
         this.playSynthHoofbeats(0.13, -0.15);
-        this.playSynthDonkeyBray(0.10, 0.12, 1.0);
         break;
-      case 'bakery':
-      case 'cupcake':
-        this.playSynthWoodTap(0.07, -0.12, 0.04);
-        this.richChime(659.25, 0.5, 0.075, 0.12, 0);
-        this.richChime(783.99, 0.62, 0.07, 0.24, 0.14);
-        this.playSynthSleighShimmer(0.045, 0.3, -0.18);
-        break;
-      case 'workshop':
-        this.playSynthWoodTap(0.09, -0.2, 0.04);
-        this.playSynthWoodTap(0.075, 0.2, 0.2);
-        this.richChime(987.77, 0.48, 0.065, 0.34, 0);
-        break;
-      case 'forest':
-        this.playSynthBirdChirp(0.055, -0.18, 0.06);
-        this.playSynthBirdChirp(0.04, 0.2, 0.34);
-        break;
-      case 'unicorn':
-        this.playSynthSleighShimmer(0.085, 0.08, 0);
-        this.richChime(1046.5, 0.7, 0.075, 0.18, 0.16);
-        this.richChime(1318.5, 0.8, 0.06, 0.32, -0.16);
-        break;
-      case 'penguin':
-      case 'polarbear':
-      case 'ice':
-        this.playSample('bell', 0.34, 1.0, 0, 1.5, -0.18, () => this.playSynthSleighShimmer(0.06, 0, -0.18));
-        this.playSynthIceGlide(0.075, 0.2);
-        break;
-      case 'sleigh':
-      case 'bells':
-      case 'santa':
-      case 'reindeer':
-      case 'gift':
-      case 'caroler':
-      case 'market':
-      case 'candy':
-      case 'nutcracker':
-        this.playSample('bell', 0.36, 1.0, 0, 1.6, -0.16);
-        this.playSynthSleighShimmer(0.065, 0.08, 0.2);
+      case 'glacier':
+        this.playSynthAirhorn(0.12, 0.62, -0.1);
+        this.playSynthIceGlide(0.085, 0.2);
         break;
       default:
         this.playSynthBrassFanfare(0.13);
@@ -906,7 +843,6 @@ class RaceAudioEngine {
     }
   }
 
-  /** Authentic stereo ambience beds + naturally spaced, panned world accents */
   public startAtmosphere(profile: RaceEventDef['soundProfile']): void {
     this.stopAtmosphere();
     const ctx = this.ensureContext();
@@ -917,35 +853,17 @@ class RaceAudioEngine {
 
     switch (profile) {
       case 'splash':
+      case 'pirate':
+      case 'marsh':
         this.startNoiseBed('lowpass', 720, 0.8, 0.065, -0.18, 0.18, 220);
         break;
       case 'engine':
+      case 'dirt':
+      case 'street':
         this.startEngineRpmBed(seq);
         break;
-      case 'steam':
-        this.startNoiseBed('bandpass', 520, 1.2, 0.065, -0.12, 2.2, 180);
-        break;
-      case 'ice':
-      case 'penguin':
-      case 'polarbear':
-      case 'sleigh':
-      case 'bells':
-      case 'reindeer':
-      case 'santa':
+      case 'glacier':
         this.startNoiseBed('bandpass', 480, 0.9, 0.045, -0.22, 0.12, 210);
-        break;
-      case 'bakery':
-      case 'cupcake':
-        this.startNoiseBed('lowpass', 620, 0.7, 0.024, 0, 0.08, 120);
-        break;
-      case 'workshop':
-        this.startNoiseBed('bandpass', 880, 1.1, 0.032, -0.08, 0.12, 150);
-        break;
-      case 'forest':
-        this.startNoiseBed('lowpass', 1250, 0.8, 0.018, 0.12, 0.12, 160);
-        break;
-      case 'unicorn':
-        this.startNoiseBed('bandpass', 2200, 1.2, 0.02, 0, 0.08, 180);
         break;
       default:
         this.startNoiseBed('lowpass', 360, 0.6, 0.028, 0, 0.09, 90);
@@ -966,47 +884,28 @@ class RaceAudioEngine {
           case 'splash':
             this.playSynthDuckQuack(0.075, pan, rateJitter);
             break;
-          case 'turkey':
-            this.playSynthTurkeyGobble(0.065, pan, rateJitter);
+          case 'pirate':
+            if (count % 3 === 0) this.playSynthShipHorn(0.08, 0.85, pan * 0.5);
             break;
-          case 'steam':
-            if (count % 2 === 0) this.playSynthTrainWhistle(0.075, 1.15, pan * 0.5);
+          case 'marsh':
+            this.playSynthFrogRibbit(0.075, pan, rateJitter);
             break;
-          case 'sleigh':
-          case 'bells':
-          case 'santa':
-          case 'reindeer':
-          case 'candy':
-          case 'gift':
-          case 'caroler':
-          case 'market':
-          case 'nutcracker':
-            if (count % 3 === 0) this.playSample('bell', 0.18, rateJitter, 0, 1.2, pan);
-            else this.playSynthSleighShimmer(0.04, 0, pan);
+          case 'glacier':
+            this.playSynthIceGlide(0.055, pan);
             break;
-          case 'ice':
-          case 'penguin':
-          case 'polarbear':
-            if (count % 2 === 0) this.playSample('snow_step', 0.24, rateJitter, 0, 0.9, pan);
-            else this.playSynthIceGlide(0.055, pan);
+          case 'kitchen':
+          case 'appliance':
+            if (count % 2 === 0) this.playSynthToasterPop(0.07, pan);
             break;
-          case 'hoof':
-            if (count % 3 === 0) this.playSynthDonkeyBray(0.075, pan, rateJitter);
+          case 'skyway':
+          case 'cyber':
+            if (count % 2 === 0) this.playSynthUfoWarp(0.06, pan);
+            break;
+          case 'safari':
+          case 'barnyard':
+          case 'jungle':
+            if (count % 3 === 0) this.playSample('animal', 0.16, rateJitter, 0, 1.1, pan);
             else this.playSynthHoofbeats(0.085, pan);
-            break;
-          case 'bakery':
-          case 'cupcake':
-            if (count % 2 === 0) this.playSynthWoodTap(0.045, pan);
-            else this.richChime(880 + Math.random() * 180, 0.34, 0.035, 0, pan);
-            break;
-          case 'workshop':
-            this.playSynthWoodTap(0.055, pan);
-            break;
-          case 'forest':
-            this.playSynthBirdChirp(0.035, pan);
-            break;
-          case 'unicorn':
-            this.playSynthSleighShimmer(0.035, 0, pan);
             break;
           default:
             break;
@@ -1035,13 +934,11 @@ class RaceAudioEngine {
     }
   }
 
-  /** Clean subtle concert chime tick for final 5 seconds */
   public playFinalTick(): void {
     this.richChime(659.25, 0.22, 0.085, 0, 0);
   }
 
-  /** Wide-stereo original brass victory fanfare + procedural crowd cheer + sparkling trophy chord */
-  public playFinishFanfare(isHoliday = true): void {
+  public playFinishFanfare(): void {
     this.stopAtmosphere();
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
@@ -1052,10 +949,6 @@ class RaceAudioEngine {
     this.richChime(659.25, 1.25, 0.07, 0.2, -0.12);
     this.richChime(783.99, 1.3, 0.07, 0.3, 0.12);
     this.richChime(1046.5, 1.45, 0.065, 0.4, 0.35);
-    if (isHoliday) {
-      this.playSample('bell', 0.28, 1.0, 0.42, 1.8, 0);
-      this.playSynthSleighShimmer(0.055, 0.48, 0.2);
-    }
   }
 }
 

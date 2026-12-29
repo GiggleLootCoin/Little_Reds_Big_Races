@@ -367,7 +367,7 @@ export function createKnitTexturePair(
   return set;
 }
 
-/** Layered scalloped felt plumage/scale texture + normal pair for ducks, Christmas turkeys, unicorns & trees */
+/** Layered scalloped felt plumage/scale texture + normal pair for ducks, fantasy dragons & birds */
 export function createPlushFeatherTexturePair(
   baseHex: string,
   tipHex: string,
@@ -518,11 +518,11 @@ export function createSouthwestBlanketTexturePair(
 }
 
 /**
- * Soft glowing particle sprite texture so snow, sugar dust, sparks, steam, and
- * trail bursts render as lush bokeh/flakes instead of hard squares.
+ * Soft glowing particle sprite texture so water spray, sparks, dust, and
+ * trail bursts render as lush soft spheres, sparkles, or water droplets instead of squares.
  */
 export function createParticleSpriteTexture(
-  kind: 'soft' | 'sparkle' | 'flake'
+  kind: 'soft' | 'sparkle' | 'splash'
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
@@ -559,34 +559,24 @@ export function createParticleSpriteTexture(
     ctx.closePath();
     ctx.fill();
   } else {
+    // Translucent water splash / bubble droplet sprite
     const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
     g.addColorStop(0, 'rgba(255,255,255,0.95)');
-    g.addColorStop(0.5, 'rgba(235,246,255,0.55)');
-    g.addColorStop(1, 'rgba(235,246,255,0)');
+    g.addColorStop(0.55, 'rgba(186,238,255,0.62)');
+    g.addColorStop(1, 'rgba(140,220,255,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const x2 = 32 + Math.cos(a) * 20;
-      const y2 = 32 + Math.sin(a) * 20;
-      ctx.beginPath();
-      ctx.moveTo(32, 32);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(32, 32, 15, 0, Math.PI * 2);
+    ctx.stroke();
 
-      const mx = 32 + Math.cos(a) * 12;
-      const my = 32 + Math.sin(a) * 12;
-      for (const d of [-0.6, 0.6]) {
-        ctx.beginPath();
-        ctx.moveTo(mx, my);
-        ctx.lineTo(mx + Math.cos(a + d) * 6, my + Math.sin(a + d) * 6);
-        ctx.stroke();
-      }
-    }
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath();
+    ctx.arc(26, 25, 4.5, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -596,8 +586,8 @@ export function createParticleSpriteTexture(
 }
 
 /**
- * 19 completely distinct, high-resolution procedural track surfaces so no two
- * racing events share the same track look or border trim.
+ * 18 distinct, high-resolution procedural track surfaces across all year-round
+ * racing worlds so every biome feels tactile and unmistakable.
  */
 export function createTrackTexture(
   theme: RaceThemeId,
@@ -614,398 +604,228 @@ export function createTrackTexture(
   const lines = Math.min(Math.max(laneCount, 2), 30);
   const laneStep = h / lines;
 
-  if (theme === 'polarbear') {
-    // Wind-carved arctic fjord glacier track with glowing aurora ice & crisp frost drifts
+  if (theme === 'safari' || theme === 'dirtarena') {
+    // Rich compacted terracotta & savanna red-earth dirt with tire/hoof ruts, pebbles & sun dust
+    const isMud = theme === 'dirtarena';
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#9ce8ff');
-    grad.addColorStop(0.24, '#3ab7ec');
-    grad.addColorStop(0.5, '#72d8fa');
-    grad.addColorStop(0.76, '#3ab7ec');
-    grad.addColorStop(1, '#9ce8ff');
+    grad.addColorStop(0, isMud ? '#542612' : '#8d4323');
+    grad.addColorStop(0.16, isMud ? '#7a3c1d' : '#b86234');
+    grad.addColorStop(0.5, isMud ? '#924b24' : '#cc7a44');
+    grad.addColorStop(0.84, isMud ? '#7a3c1d' : '#b86234');
+    grad.addColorStop(1, isMud ? '#542612' : '#8d4323');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    const auroraWash = ctx.createLinearGradient(0, 0, w, h);
-    auroraWash.addColorStop(0, 'rgba(38, 240, 198, 0.22)');
-    auroraWash.addColorStop(0.5, 'rgba(120, 210, 255, 0.14)');
-    auroraWash.addColorStop(1, 'rgba(38, 240, 198, 0.22)');
-    ctx.fillStyle = auroraWash;
-    ctx.fillRect(0, 0, w, h);
-
-    // Sweeping organic snow-drift ribbons & subsurface ice depth cracks
-    for (let i = 0; i < 85; i++) {
-      const sx = seeded(i * 7) * w;
-      const sy = seeded(i * 13) * h;
-      const r = 32 + seeded(i * 3) * 76;
-      const rg = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
-      rg.addColorStop(0, i % 2 === 0 ? 'rgba(248, 253, 255, 0.45)' : 'rgba(8, 86, 145, 0.22)');
-      rg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    for (let i = 0; i < 95; i++) {
+      const sy = seeded(i * 7.3) * h;
+      const sx = seeded(i * 11.9) * w;
+      const rw = 65 + seeded(i * 3.1) * 180;
+      const rg = ctx.createRadialGradient(sx, sy, 2, sx, sy, rw * 0.5);
+      rg.addColorStop(0, i % 2 === 0 ? 'rgba(240,188,128,0.22)' : 'rgba(65,24,8,0.24)');
+      rg.addColorStop(1, 'rgba(180,100,50,0)');
       ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.ellipse(sx, sy, r, r * 0.24, (seeded(i * 11) - 0.5) * 0.25, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy, rw * 0.5, 10 + seeded(i * 5.3) * 18, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let i = 0; i < 55; i++) {
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(230,252,255,0.52)' : 'rgba(10,66,118,0.28)';
-      ctx.lineWidth = 1.5;
-      const sx = seeded(i * 17) * w;
-      const sy = seeded(i * 19) * h;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.quadraticCurveTo(sx + 48, sy + (seeded(i * 23) - 0.5) * 28, sx + 96, sy + (seeded(i * 29) - 0.5) * 36);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#e8fbff';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#0284c7';
-    ctx.fillRect(0, 12, w, 4);
-    ctx.fillRect(0, h - 16, w, 4);
-  } else if (theme === 'penguin') {
-    // Deep sapphire glacial ice sheet with layered frost fractures & crystal lane guides
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#5ad2ff');
-    grad.addColorStop(0.2, '#1d93df');
-    grad.addColorStop(0.5, '#3cbef5');
-    grad.addColorStop(0.8, '#1d93df');
-    grad.addColorStop(1, '#5ad2ff');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subsurface ice shear fractures
-    for (let i = 0; i < 65; i++) {
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(220,250,255,0.45)' : 'rgba(12,72,138,0.28)';
-      ctx.lineWidth = 1.4 + seeded(i * 5) * 1.8;
-      const sx = seeded(i * 7) * w;
-      const sy = seeded(i * 13) * h;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + 34 + seeded(i * 3) * 76, sy + (seeded(i * 11) - 0.5) * 34);
-      ctx.lineTo(sx + 72 + seeded(i * 17) * 90, sy + (seeded(i * 19) - 0.5) * 48);
-      ctx.stroke();
-    }
-    // Skate & belly-slide scrape streaks
-    for (let i = 0; i < 420; i++) {
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.34)' : 'rgba(168,242,255,0.24)';
-      ctx.fillRect(seeded(i * 3) * w, seeded(i * 9) * h, 18 + seeded(i * 5) * 60, 1.5);
-    }
-    // Frosted glacial border trim
-    for (let x = 0; x < w; x += 64) {
-      ctx.fillStyle = (x / 64) % 2 === 0 ? '#dff7ff' : '#0f5e9c';
-      ctx.fillRect(x, 0, 64, 14);
-      ctx.fillRect(x, h - 14, 64, 14);
-    }
-  } else if (theme === 'snowman') {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#eef6fd');
-    grad.addColorStop(0.5, '#d1e4f6');
-    grad.addColorStop(1, '#eef6fd');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    // Fine sculpted alpine corduroy groomer ridges
-    for (let y = 4; y < h; y += 8) {
-      ctx.fillStyle = 'rgba(255,255,255,0.52)';
-      ctx.fillRect(0, y, w, 2.2);
-      ctx.fillStyle = 'rgba(118,160,204,0.16)';
-      ctx.fillRect(0, y + 3, w, 2);
-    }
-    for (let i = 0; i < 1200; i++) {
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.88)' : 'rgba(110,155,198,0.15)';
-      ctx.beginPath();
-      ctx.arc(seeded(i * 3) * w, seeded(i * 5) * h, 0.8 + seeded(i * 7) * 2.0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    for (let x = 0; x < w; x += 64) {
-      ctx.fillStyle = (x / 64) % 2 === 0 ? '#1f5b99' : '#f8fcff';
-      ctx.fillRect(x, 0, 64, 14);
-      ctx.fillRect(x, h - 14, 64, 14);
-    }
-  } else if (theme === 'sleigh') {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#efe6f5');
-    grad.addColorStop(0.5, '#cddcf2');
-    grad.addColorStop(1, '#efe6f5');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 650; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,236,210,0.4)' : 'rgba(100,124,172,0.18)';
-      ctx.fillRect(seeded(i * 2) * w, seeded(i * 7) * h, 28 + seeded(i * 11) * 140, 2);
-    }
-    for (let i = 0; i < lines; i++) {
-      const y = (i + 0.5) * laneStep;
-      const gap = Math.min(7, laneStep * 0.2);
-      ctx.strokeStyle = 'rgba(58, 92, 144, 0.52)';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(0, y - gap);
-      ctx.lineTo(w, y - gap);
-      ctx.moveTo(0, y + gap);
-      ctx.lineTo(w, y + gap);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 224, 165, 0.55)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, y - gap + 2);
-      ctx.lineTo(w, y - gap + 2);
-      ctx.moveTo(0, y + gap + 2);
-      ctx.lineTo(w, y + gap + 2);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#a81c29';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#f5ce66';
-    ctx.fillRect(0, 12, w, 4);
-    ctx.fillRect(0, h - 16, w, 4);
-  } else if (theme === 'gingerbread') {
-    ctx.fillStyle = '#5c2c12';
-    ctx.fillRect(0, 0, w, h);
-    const tileW = 64;
-    const tileH = 32;
-    for (let row = 0; row < h / tileH; row++) {
-      const offset = (row % 2) * (tileW / 2);
-      for (let col = -1; col < w / tileW + 1; col++) {
-        const tx = col * tileW + offset;
-        const ty = row * tileH;
-        const shade = (row * 7 + col * 13 + 30) % 4;
-        ctx.fillStyle = shade === 0 ? '#a85f2e' : shade === 1 ? '#934e23' : shade === 2 ? '#ba6f3a' : '#9f5729';
+    for (let i = 0; i < 4800; i++) {
+      const px = seeded(i * 3.7) * w;
+      const py = seeded(i * 11.3) * h;
+      const sz = seeded(i * 5.9);
+      if (sz > 0.96) {
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(232,196,154,0.58)' : 'rgba(78,36,16,0.55)';
         ctx.beginPath();
-        ctx.roundRect(tx + 2, ty + 2, tileW - 4, tileH - 4, 6);
+        ctx.ellipse(px, py, 2.2 + seeded(i * 13) * 3.2, 1.4 + seeded(i * 17) * 2.1, seeded(i * 19) * Math.PI, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 245, 224, 0.42)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(255,220,170,0.14)';
-        ctx.fillRect(tx + 6, ty + 5, tileW - 14, 5);
+      } else {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(250,210,158,0.18)' : 'rgba(64,22,8,0.22)';
+        ctx.fillRect(px, py, 1.2 + sz * 1.8, 1.2 + sz * 1.4);
       }
     }
-    const sprinkleColors = ['#fff9f0', '#e83e4c', '#2bb072', '#f7ca56', '#f284b6'];
-    for (let i = 0; i < 620; i++) {
-      ctx.save();
-      ctx.translate(seeded(i * 5) * w, seeded(i * 9) * h);
-      ctx.rotate(seeded(i * 13) * Math.PI);
-      ctx.fillStyle = sprinkleColors[i % sprinkleColors.length];
-      ctx.globalAlpha = 0.72;
-      ctx.fillRect(-4, -1.4, 8, 2.8);
-      ctx.restore();
-    }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#fff9f0';
-    for (let x = 0; x <= w; x += 32) {
-      ctx.beginPath();
-      ctx.arc(x, 0, 17, 0, Math.PI);
-      ctx.arc(x, h, 17, Math.PI, Math.PI * 2);
-      ctx.fill();
-    }
-    const studs = ['#e03545', '#27a86c', '#f5c036'];
-    for (let x = 16; x < w; x += 64) {
-      ctx.fillStyle = studs[(x / 64) % studs.length];
-      ctx.beginPath();
-      ctx.arc(x, 6, 4.5, 0, Math.PI * 2);
-      ctx.arc(x, h - 6, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (theme === 'santa') {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#5a101b');
-    grad.addColorStop(0.5, '#a81e2f');
-    grad.addColorStop(1, '#5a101b');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1800; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,215,150,0.09)' : 'rgba(20,2,6,0.16)';
-      ctx.fillRect(seeded(i * 3) * w, seeded(i * 7) * h, 4, 4);
-    }
-    ctx.fillStyle = '#f5cb66';
+    ctx.fillStyle = isMud ? '#d97706' : '#6c2e16';
     ctx.fillRect(0, 0, w, 14);
     ctx.fillRect(0, h - 14, w, 14);
-    ctx.fillStyle = '#8b1522';
-    for (let x = 0; x < w; x += 24) {
-      ctx.fillRect(x + 4, 4, 12, 6);
-      ctx.fillRect(x + 4, h - 10, 12, 6);
-    }
-    ctx.fillStyle = 'rgba(255, 224, 130, 0.4)';
-    for (let x = 64; x < w; x += 128) {
-      for (let i = 0; i < lines; i++) {
-        const cy = (i + 0.5) * laneStep;
-        ctx.beginPath();
-        ctx.moveTo(x, cy - 9);
-        ctx.lineTo(x + 3, cy - 3);
-        ctx.lineTo(x + 9, cy);
-        ctx.lineTo(x + 3, cy + 3);
-        ctx.lineTo(x, cy + 9);
-        ctx.lineTo(x - 3, cy + 3);
-        ctx.lineTo(x - 9, cy);
-        ctx.lineTo(x - 3, cy - 3);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-  } else if (theme === 'nutcracker') {
-    // Plush royal crimson velvet palace runner with gilded damask embroidery & gold tassel borders
+    ctx.fillStyle = isMud ? '#fef08a' : '#d99e68';
+    ctx.fillRect(0, 14, w, 3);
+    ctx.fillRect(0, h - 17, w, 3);
+  } else if (theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier') {
+    // Rich translucent sunlit waterways / polar fjord channels with layered caustics & current bands
+    const isArctic = theme === 'glacier';
+    const isHarbor = theme === 'regatta';
+    const isMarsh = theme === 'lilymarsh';
+    const cEdge = isArctic ? '#0e7490' : isHarbor ? '#0c3a6e' : isMarsh ? '#0c5263' : '#0369a1';
+    const cMid = isArctic ? '#38bdf8' : isHarbor ? '#0284c7' : isMarsh ? '#1b9aaa' : '#0ea5e9';
+    const cCenter = isArctic ? '#7dd3fc' : isHarbor ? '#38bdf8' : isMarsh ? '#2ec4b6' : '#22d3ee';
+
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#5a0918');
-    grad.addColorStop(0.18, '#8d1026');
-    grad.addColorStop(0.5, '#b81533');
-    grad.addColorStop(0.82, '#8d1026');
-    grad.addColorStop(1, '#5a0918');
+    grad.addColorStop(0, cEdge);
+    grad.addColorStop(0.16, cMid);
+    grad.addColorStop(0.5, cCenter);
+    grad.addColorStop(0.84, cMid);
+    grad.addColorStop(1, cEdge);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle velvet nap grain
-    for (let i = 0; i < 2000; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,216,158,0.06)' : 'rgba(22,2,8,0.14)';
-      ctx.fillRect(seeded(i * 3) * w, seeded(i * 7) * h, 4, 4);
+    for (let i = 0; i < 85; i++) {
+      const cx = seeded(i * 4.3) * w;
+      const cy = seeded(i * 8.9) * h;
+      const rx = 42 + seeded(i * 6.1) * 95;
+      const ry = 14 + seeded(i * 3.7) * 32;
+      const wg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+      wg.addColorStop(0, i % 3 === 0 ? 'rgba(210,250,255,0.28)' : 'rgba(6,54,88,0.22)');
+      wg.addColorStop(1, 'rgba(20,120,155,0)');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, (seeded(i * 11) - 0.5) * 0.2, 0, Math.PI * 2);
+      ctx.fill();
     }
-
-    // Ornate golden damask medallions down the runner
-    ctx.strokeStyle = 'rgba(255, 214, 108, 0.42)';
-    ctx.lineWidth = 2.6;
-    for (let x = 64; x < w; x += 128) {
-      for (const cy of [h * 0.28, h * 0.5, h * 0.72]) {
-        ctx.beginPath();
-        ctx.moveTo(x, cy - 20);
-        ctx.lineTo(x + 18, cy);
-        ctx.lineTo(x, cy + 20);
-        ctx.lineTo(x - 18, cy);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(x, cy, 5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 224, 138, 0.36)';
-        ctx.fill();
+    for (let i = 0; i < 260; i++) {
+      const x = seeded(i * 3.3) * w;
+      const y = seeded(i * 7.7) * h;
+      const len = 36 + seeded(i * 9.1) * 72;
+      const amp = 3 + seeded(i * 5.7) * 5;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(235,253,255,0.4)' : 'rgba(8,72,108,0.22)';
+      ctx.lineWidth = 1.4 + seeded(i * 11.3) * 1.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x + len * 0.33, y - amp, x + len * 0.66, y + amp, x + len, y);
+      ctx.stroke();
+    }
+    if (isHarbor) {
+      for (let x = 0; x < w; x += 64) {
+        ctx.fillStyle = (x / 64) % 2 === 0 ? '#ef4444' : '#ffffff';
+        ctx.fillRect(x, 0, 64, 12);
+        ctx.fillRect(x, h - 12, 64, 12);
+      }
+    } else {
+      for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
+        const bankG = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 24);
+        bankG.addColorStop(0, isArctic ? 'rgba(224,248,255,0.75)' : 'rgba(12,62,72,0.62)');
+        bankG.addColorStop(1, 'rgba(12,62,72,0)');
+        ctx.fillStyle = bankG;
+        ctx.fillRect(0, dir > 0 ? 0 : h - 24, w, 24);
       }
     }
-
-    // Braided gold palace border trim
-    ctx.fillStyle = '#f5cb5c';
-    ctx.fillRect(0, 0, w, 16);
-    ctx.fillRect(0, h - 16, w, 16);
-    ctx.fillStyle = '#8e1026';
-    for (let x = 0; x < w; x += 28) {
-      ctx.fillRect(x + 6, 5, 14, 6);
-      ctx.fillRect(x + 6, h - 11, 14, 6);
-    }
-    ctx.fillStyle = '#fff3c4';
-    ctx.fillRect(0, 16, w, 3);
-    ctx.fillRect(0, h - 19, w, 3);
-  } else if (theme === 'caroler') {
-    ctx.fillStyle = '#2c303c';
+  } else if (theme === 'pasture' || theme === 'gnomegarden') {
+    // Packed sandy-loam country dirt / enchanted garden stone-moss trail
+    const isGarden = theme === 'gnomegarden';
+    ctx.fillStyle = isGarden ? '#606d5b' : '#b28352';
     ctx.fillRect(0, 0, w, h);
-    const cw = 40;
-    const ch = 26;
-    for (let r = 0; r < h / ch; r++) {
-      const off = (r % 2) * (cw / 2);
-      for (let c = -1; c < w / cw + 1; c++) {
-        const shade = 52 + Math.floor(seeded(r * 31 + c * 17) * 42);
-        ctx.fillStyle = `rgb(${shade + 6}, ${shade + 5}, ${shade + 14})`;
-        ctx.beginPath();
-        ctx.roundRect(c * cw + off + 2, r * ch + 2, cw - 4, ch - 4, 6);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(220,235,255,0.1)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+
+    if (isGarden) {
+      const cw = 44;
+      const ch = 28;
+      for (let r = 0; r < h / ch; r++) {
+        const off = (r % 2) * (cw / 2);
+        for (let c = -1; c < w / cw + 1; c++) {
+          const shade = 112 + Math.floor(seeded(r * 23 + c * 17) * 44);
+          ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade - 4})`;
+          ctx.beginPath();
+          ctx.roundRect(c * cw + off + 2.5, r * ch + 2.5, cw - 5, ch - 5, 8);
+          ctx.fill();
+        }
       }
-    }
-    const topFrost = ctx.createLinearGradient(0, 0, 0, 58);
-    topFrost.addColorStop(0, 'rgba(235,244,255,0.52)');
-    topFrost.addColorStop(1, 'rgba(235,244,255,0)');
-    ctx.fillStyle = topFrost;
-    ctx.fillRect(0, 0, w, 58);
-    const botFrost = ctx.createLinearGradient(0, h, 0, h - 58);
-    botFrost.addColorStop(0, 'rgba(235,244,255,0.52)');
-    botFrost.addColorStop(1, 'rgba(235,244,255,0)');
-    ctx.fillStyle = botFrost;
-    ctx.fillRect(0, h - 58, w, 58);
-    for (let x = 128; x < w; x += 256) {
-      for (const py of [h * 0.14, h * 0.86]) {
-        const g = ctx.createRadialGradient(x, py, 4, x, py, 96);
-        g.addColorStop(0, 'rgba(255, 208, 118, 0.34)');
-        g.addColorStop(1, 'rgba(255, 208, 118, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x - 100, py - 100, 200, 200);
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(0, 0, w, 12);
+      ctx.fillRect(0, h - 12, w, 12);
+    } else {
+      for (let i = 0; i < 3200; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(232,196,140,0.22)' : 'rgba(72,42,18,0.18)';
+        ctx.fillRect(seeded(i * 3.1) * w, seeded(i * 7.7) * h, 2.5, 2.5);
       }
+      ctx.fillStyle = '#4d7c0f';
+      ctx.fillRect(0, 0, w, 14);
+      ctx.fillRect(0, h - 14, w, 14);
     }
-  } else if (theme === 'market') {
-    ctx.fillStyle = '#4e352b';
+  } else if (theme === 'jungle') {
+    // Ancient mossy stone temple road threaded with vines & golden trims
+    ctx.fillStyle = '#3b4a3c';
     ctx.fillRect(0, 0, w, h);
-    const bw = 48;
-    const bh = 22;
+    const bw = 56;
+    const bh = 28;
     for (let r = 0; r < h / bh; r++) {
       const off = (r % 2) * (bw / 2);
       for (let c = -1; c < w / bw + 1; c++) {
         const pick = Math.floor(seeded(r * 19 + c * 29) * 3);
-        ctx.fillStyle = pick === 0 ? '#925842' : pick === 1 ? '#7d4d3e' : '#a4704f';
+        ctx.fillStyle = pick === 0 ? '#576852' : pick === 1 ? '#4d5d48' : '#65785d';
         ctx.beginPath();
-        ctx.roundRect(c * bw + off + 2, r * bh + 2, bw - 4, bh - 4, 3);
+        ctx.roundRect(c * bw + off + 2.5, r * bh + 2.5, bw - 5, bh - 5, 5);
         ctx.fill();
       }
     }
-    ctx.fillStyle = '#2d1c16';
-    ctx.fillRect(0, 0, w, 16);
-    ctx.fillRect(0, h - 16, w, 16);
-    for (let x = 18; x < w; x += 36) {
-      ctx.fillStyle = x % 72 === 18 ? '#ffd978' : '#e03e4d';
-      ctx.beginPath();
-      ctx.arc(x, 8, 5, 0, Math.PI * 2);
-      ctx.arc(x, h - 8, 5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (theme === 'turkey') {
-    // Festive Christmas snowy cobblestone village lane matching Christmas Turkeys artwork
-    ctx.fillStyle = '#333b4a';
-    ctx.fillRect(0, 0, w, h);
-    const cw = 42;
-    const ch = 26;
-    for (let r = 0; r < h / ch; r++) {
-      const off = (r % 2) * (cw / 2);
-      for (let c = -1; c < w / cw + 1; c++) {
-        const shade = 70 + Math.floor(seeded(r * 29 + c * 17) * 48);
-        ctx.fillStyle = `rgb(${shade + 14}, ${shade + 8}, ${shade + 10})`;
-        ctx.beginPath();
-        ctx.roundRect(c * cw + off + 2, r * ch + 2, cw - 4, ch - 4, 7);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(232,244,255,0.22)';
-        ctx.fillRect(c * cw + off + 5, r * ch + 3, cw - 10, 4);
-      }
-    }
-    // Snow drifts along both curbs & warm lantern golden pools
-    for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
-      const snowG = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 72);
-      snowG.addColorStop(0, 'rgba(244,250,255,0.88)');
-      snowG.addColorStop(1, 'rgba(244,250,255,0)');
-      ctx.fillStyle = snowG;
-      ctx.fillRect(0, dir > 0 ? 0 : h - 72, w, 72);
-    }
-    for (let x = 110; x < w; x += 220) {
-      for (const py of [h * 0.14, h * 0.86]) {
-        const g = ctx.createRadialGradient(x, py, 6, x, py, 94);
-        g.addColorStop(0, 'rgba(255, 212, 120, 0.36)');
-        g.addColorStop(1, 'rgba(255, 212, 120, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x - 96, py - 96, 192, 192);
-      }
-    }
-    ctx.fillStyle = '#a81c28';
-    ctx.fillRect(0, 0, w, 10);
-    ctx.fillRect(0, h - 10, w, 10);
-    ctx.fillStyle = '#f5cb66';
-    ctx.fillRect(0, 10, w, 3);
-    ctx.fillRect(0, h - 13, w, 3);
-  } else if (theme === 'gifts') {
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(0, 0, w, 12);
+    ctx.fillRect(0, h - 12, w, 12);
+  } else if (theme === 'dragonpeak') {
+    // Dark volcanic basalt stone track with glowing magma-orange curbs
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#271538');
-    grad.addColorStop(0.5, '#462b61');
-    grad.addColorStop(1, '#271538');
+    grad.addColorStop(0, '#2a2220');
+    grad.addColorStop(0.5, '#3d3330');
+    grad.addColorStop(1, '#2a2220');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(248, 212, 108, 0.44)';
-    ctx.lineWidth = 6;
-    for (let x = -64; x < w + 64; x += 96) {
+    for (let i = 0; i < 3600; i++) {
+      const s = 32 + Math.floor(seeded(i * 5) * 48);
+      ctx.fillStyle = `rgb(${s + 6}, ${s}, ${s - 2})`;
+      ctx.fillRect(seeded(i * 7) * w, seeded(i * 11) * h, 3, 3);
+    }
+    for (let i = 0; i < 42; i++) {
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.35)';
+      ctx.lineWidth = 2;
+      const fx = seeded(i * 13) * w;
+      const fy = seeded(i * 17) * h;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx + 26, fy + (seeded(i * 23) - 0.5) * 24);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(0, 0, w, 12);
+    ctx.fillRect(0, h - 12, w, 12);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 12, w, 3);
+    ctx.fillRect(0, h - 15, w, 3);
+  } else if (theme === 'skyway') {
+    // Radiant sunlit cloud-pearl & cerulean skyway bridge
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#7dd3fc');
+    grad.addColorStop(0.18, '#bae6fd');
+    grad.addColorStop(0.5, '#f0f9ff');
+    grad.addColorStop(0.82, '#bae6fd');
+    grad.addColorStop(1, '#7dd3fc');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 650; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.75)' : 'rgba(56,189,248,0.22)';
+      ctx.beginPath();
+      ctx.arc(seeded(i * 5) * w, seeded(i * 7) * h, 1.5 + seeded(i * 3) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(0, 0, w, 14);
+    ctx.fillRect(0, h - 14, w, 14);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 14, w, 4);
+    ctx.fillRect(0, h - 18, w, 4);
+  } else if (theme === 'cyberlab') {
+    // Sleek matte carbon-graphite neon circuit runway with cyan & magenta traces
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.22)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x < w; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 5;
+    for (let x = 48; x < w; x += 128) {
       for (let i = 0; i < lines; i++) {
         const cy = (i + 0.5) * laneStep;
-        const arm = Math.min(laneStep * 0.33, 17);
+        const arm = Math.min(laneStep * 0.3, 15);
         ctx.beginPath();
         ctx.moveTo(x - arm, cy - arm);
         ctx.lineTo(x, cy);
@@ -1013,264 +833,73 @@ export function createTrackTexture(
         ctx.stroke();
       }
     }
-    for (let x = 0; x < w; x += 40) {
-      ctx.fillStyle = (x / 40) % 2 === 0 ? '#e03545' : '#f7cf60';
-      ctx.fillRect(x, 0, 40, 14);
-      ctx.fillRect(x, h - 14, 40, 14);
-    }
-  } else if (theme === 'candy') {
-    ctx.fillStyle = '#fff5f8';
+    ctx.fillStyle = '#06b6d4';
+    ctx.fillRect(0, 0, w, 12);
+    ctx.fillRect(0, h - 12, w, 12);
+    ctx.fillStyle = '#ec4899';
+    ctx.fillRect(0, 12, w, 4);
+    ctx.fillRect(0, h - 16, w, 4);
+  } else if (theme === 'kitchen') {
+    // Warm honey butcher-block hardwood planks with gleaming brass trim
+    ctx.fillStyle = '#c88d55';
     ctx.fillRect(0, 0, w, h);
-    for (let x = -h; x < w + h; x += 96) {
-      ctx.fillStyle = x % 192 === 0 ? 'rgba(218, 42, 64, 0.24)' : 'rgba(64, 200, 152, 0.18)';
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x + 36, 0);
-      ctx.lineTo(x + 36 + h * 0.35, h);
-      ctx.lineTo(x + h * 0.35, h);
-      ctx.closePath();
-      ctx.fill();
+    const plankH = 32;
+    for (let y = 0; y < h; y += plankH) {
+      ctx.fillStyle = (y / plankH) % 2 === 0 ? 'rgba(255,236,205,0.22)' : 'rgba(110,60,22,0.16)';
+      ctx.fillRect(0, y, w, plankH);
+      ctx.fillStyle = 'rgba(72,38,14,0.36)';
+      ctx.fillRect(0, y, w, 2);
+      ctx.fillStyle = 'rgba(255,244,220,0.18)';
+      ctx.fillRect(0, y + 8, w, 4);
     }
-    for (let x = 0; x < w; x += 48) {
-      ctx.fillStyle = (x / 48) % 2 === 0 ? '#d21e32' : '#ffffff';
-      ctx.fillRect(x, 0, 48, 16);
-      ctx.fillRect(x, h - 16, 48, 16);
-    }
-  } else if (theme === 'train') {
-    ctx.fillStyle = '#564e47';
+    ctx.fillStyle = '#e11d48';
+    ctx.fillRect(0, 0, w, 12);
+    ctx.fillRect(0, h - 12, w, 12);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 12, w, 4);
+    ctx.fillRect(0, h - 16, w, 4);
+  } else if (theme === 'laundry') {
+    // Fresh glossy ceramic household laundry tiles with soapy suds highlights
+    ctx.fillStyle = '#e0f2fe';
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 3800; i++) {
-      const s = 48 + Math.floor(seeded(i * 3) * 96);
-      ctx.fillStyle = `rgb(${s + 6}, ${s}, ${s - 6})`;
-      ctx.fillRect(seeded(i * 7) * w, seeded(i * 11) * h, 3, 3);
-    }
-    for (let i = 0; i < lines; i++) {
-      const cy = (i + 0.5) * laneStep;
-      const railGap = Math.max(4, Math.min(10, laneStep * 0.24));
-      ctx.fillStyle = '#472a18';
-      for (let x = 0; x < w; x += 26) {
-        ctx.fillRect(x, cy - railGap * 1.45, 9, railGap * 2.9);
-      }
-      ctx.fillStyle = '#e5edf5';
-      ctx.fillRect(0, cy - railGap, w, 3.8);
-      ctx.fillRect(0, cy + railGap - 3.8, w, 3.8);
-      ctx.fillStyle = '#707985';
-      ctx.fillRect(0, cy - railGap + 3.8, w, 1.6);
-      ctx.fillRect(0, cy + railGap - 5.4, w, 1.6);
-    }
-  } else if (theme === 'tree') {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#18402d');
-    grad.addColorStop(0.5, '#2b6447');
-    grad.addColorStop(1, '#18402d');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2000; i++) {
-      ctx.fillStyle = i % 6 === 0 ? 'rgba(255,224,118,0.4)' : i % 3 === 0 ? 'rgba(232,248,242,0.22)' : 'rgba(14,36,24,0.32)';
-      ctx.fillRect(seeded(i * 3) * w, seeded(i * 9) * h, 7, 2);
-    }
-    ctx.fillStyle = '#f2c85c';
-    ctx.fillRect(0, 0, w, 10);
-    ctx.fillRect(0, h - 10, w, 10);
-  } else if (theme === 'cake') {
-    // Elegant patisserie marble & sugar glaze tile floor (replaces garish checkerboard blocks!)
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#fff2f7');
-    grad.addColorStop(0.5, '#ffe5f0');
-    grad.addColorStop(1, '#fff2f7');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle hexagonal/diamond French patisserie floor tiles
     const tile = 64;
     for (let y = 0; y < h; y += tile) {
       for (let x = 0; x < w; x += tile) {
         const alt = ((x / tile) + (y / tile)) % 2 === 0;
-        ctx.fillStyle = alt ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 206, 226, 0.45)';
+        ctx.fillStyle = alt ? '#f8fafc' : '#bae6fd';
         ctx.beginPath();
-        ctx.roundRect(x + 2, y + 2, tile - 4, tile - 4, 8);
+        ctx.roundRect(x + 2, y + 2, tile - 4, tile - 4, 6);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(222, 138, 174, 0.28)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
       }
     }
-    // Delicate gold-leaf border ribbons & pastel nonpareils
-    const nonpareils = ['#ff4f8b', '#4ecdc4', '#ffd166', '#9b5de5'];
-    for (let i = 0; i < 420; i++) {
-      ctx.fillStyle = nonpareils[i % nonpareils.length];
-      ctx.globalAlpha = 0.62;
+    for (let i = 0; i < 160; i++) {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
       ctx.beginPath();
-      ctx.arc(seeded(i * 5) * w, seeded(i * 7) * h, 2.2, 0, Math.PI * 2);
+      ctx.arc(seeded(i * 7) * w, seeded(i * 11) * h, 4 + seeded(i * 5) * 9, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#d9387a';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#f5cb66';
-    ctx.fillRect(0, 12, w, 4);
-    ctx.fillRect(0, h - 16, w, 4);
-  } else if (theme === 'reindeer') {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#0a649e');
-    grad.addColorStop(0.5, '#25aee8');
-    grad.addColorStop(1, '#0a649e');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(0, 0, w, 14);
+    ctx.fillRect(0, h - 14, w, 14);
+  } else if (theme === 'chaos_carnival') {
+    // Vivid boardwalk carnival timber deck & festive painted midway curbs
+    ctx.fillStyle = '#a86432';
     ctx.fillRect(0, 0, w, h);
-    const au = ctx.createLinearGradient(0, 0, w, h);
-    au.addColorStop(0, 'rgba(72, 255, 206, 0.26)');
-    au.addColorStop(0.5, 'rgba(138, 86, 240, 0.24)');
-    au.addColorStop(1, 'rgba(72, 255, 206, 0.26)');
-    ctx.fillStyle = au;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 240; i++) {
-      const sx = seeded(i * 3) * w;
-      const sy = seeded(i * 7) * h;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + 25 + seeded(i * 5) * 90, sy + (seeded(i * 11) - 0.5) * 20);
-      ctx.stroke();
-    }
-  } else if (theme === 'elf') {
-    ctx.fillStyle = '#733818';
-    ctx.fillRect(0, 0, w, h);
-    const plankH = 32;
+    const plankH = 28;
     for (let y = 0; y < h; y += plankH) {
-      ctx.fillStyle = (y / plankH) % 2 === 0 ? 'rgba(255,220,170,0.12)' : 'rgba(20,10,5,0.18)';
+      ctx.fillStyle = (y / plankH) % 2 === 0 ? 'rgba(255,228,186,0.16)' : 'rgba(54,28,10,0.22)';
       ctx.fillRect(0, y, w, plankH);
-      ctx.fillStyle = 'rgba(35,18,10,0.52)';
+      ctx.fillStyle = 'rgba(32,14,4,0.42)';
       ctx.fillRect(0, y, w, 2);
-      ctx.fillStyle = 'rgba(255,215,175,0.06)';
-      ctx.fillRect(0, y + 10, w, 3);
     }
-    ctx.fillStyle = '#ffd230';
-    for (let x = 32; x < w; x += 128) {
-      for (let y = 16; y < h; y += plankH) {
-        ctx.beginPath();
-        ctx.arc(x, y, 2.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.fillStyle = '#0e8f48';
-    ctx.fillRect(0, 0, w, 14);
-    ctx.fillRect(0, h - 14, w, 14);
-  } else if (theme === 'donkey') {
-    // Rich compacted canyon red-earth dirt with hoof/wagon ruts, mineral strata, pebbles & sunlit dust
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#8d4323');
-    grad.addColorStop(0.14, '#b86234');
-    grad.addColorStop(0.5, '#cc7a44');
-    grad.addColorStop(0.86, '#b86234');
-    grad.addColorStop(1, '#8d4323');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    // Subtle dusty swept wind drifts & compacted darker lane ruts
-    for (let i = 0; i < 95; i++) {
-      const sy = seeded(i * 7.3) * h;
-      const sx = seeded(i * 11.9) * w;
-      const rw = 65 + seeded(i * 3.1) * 180;
-      const rg = ctx.createRadialGradient(sx, sy, 2, sx, sy, rw * 0.5);
-      rg.addColorStop(0, i % 2 === 0 ? 'rgba(240,188,128,0.22)' : 'rgba(92,38,16,0.20)');
-      rg.addColorStop(1, 'rgba(180,100,50,0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, rw * 0.5, 10 + seeded(i * 5.3) * 18, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Fine compacted earth grain, quartz flecks & natural desert gravel pebbles
-    for (let i = 0; i < 4800; i++) {
-      const px = seeded(i * 3.7) * w;
-      const py = seeded(i * 11.3) * h;
-      const sz = seeded(i * 5.9);
-      if (sz > 0.96) {
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(232,196,154,0.58)' : 'rgba(98,48,26,0.55)';
-        ctx.beginPath();
-        ctx.ellipse(px, py, 2.2 + seeded(i * 13) * 3.2, 1.4 + seeded(i * 17) * 2.1, seeded(i * 19) * Math.PI, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(250,210,158,0.20)' : 'rgba(84,32,12,0.22)';
-        ctx.fillRect(px, py, 1.2 + sz * 1.8, 1.2 + sz * 1.4);
-      }
-    }
-    // Natural rocky bank shoulders instead of flat painted lines
-    ctx.fillStyle = '#6c2e16';
-    ctx.fillRect(0, 0, w, 14);
-    ctx.fillRect(0, h - 14, w, 14);
-    ctx.fillStyle = '#d99e68';
-    ctx.fillRect(0, 14, w, 3);
-    ctx.fillRect(0, h - 17, w, 3);
-  } else if (theme === 'unicorn') {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#ff64aa');
-    grad.addColorStop(0.2, '#ffd45b');
-    grad.addColorStop(0.4, '#6cf5c2');
-    grad.addColorStop(0.62, '#62ccf7');
-    grad.addColorStop(0.84, '#b285f0');
-    grad.addColorStop(1, '#ff64aa');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.36)';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 820; i++) {
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,244,140,0.9)' : 'rgba(255,255,255,0.85)';
-      ctx.beginPath();
-      ctx.arc(seeded(i * 5) * w, seeded(i * 7) * h, 1.0 + seeded(i * 3) * 2.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#f5cb66';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
-  } else if (theme === 'duck') {
-    // Deep sunlit garden river with organic layered caustics, current bands & mossy depth banks
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#0c526f');
-    grad.addColorStop(0.14, '#137ca3');
-    grad.addColorStop(0.5, '#25a7c9');
-    grad.addColorStop(0.86, '#137ca3');
-    grad.addColorStop(1, '#0c526f');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    // Soft organic subsurface depth patches & sunlit teal currents
-    for (let i = 0; i < 85; i++) {
-      const cx = seeded(i * 4.3) * w;
-      const cy = seeded(i * 8.9) * h;
-      const rx = 42 + seeded(i * 6.1) * 95;
-      const ry = 14 + seeded(i * 3.7) * 32;
-      const wg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-      wg.addColorStop(0, i % 3 === 0 ? 'rgba(130,235,250,0.24)' : 'rgba(6,62,92,0.22)');
-      wg.addColorStop(1, 'rgba(20,120,155,0)');
-      ctx.fillStyle = wg;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, (seeded(i * 11) - 0.5) * 0.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Delicate shimmering sinusoidal wavelets & caustic ribbons (no harsh straight strokes!)
-    for (let i = 0; i < 240; i++) {
-      const x = seeded(i * 3.3) * w;
-      const y = seeded(i * 7.7) * h;
-      const len = 36 + seeded(i * 9.1) * 68;
-      const amp = 3 + seeded(i * 5.7) * 5;
-      ctx.strokeStyle = i % 3 === 0 ? 'rgba(218,250,255,0.34)' : 'rgba(8,72,108,0.24)';
-      ctx.lineWidth = 1.2 + seeded(i * 11.3) * 1.4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.bezierCurveTo(x + len * 0.33, y - amp, x + len * 0.66, y + amp, x + len, y);
-      ctx.stroke();
-    }
-    // Soft mossy stone waterline edge fade
-    for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
-      const bankG = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 24);
-      bankG.addColorStop(0, 'rgba(12,62,72,0.62)');
-      bankG.addColorStop(1, 'rgba(12,62,72,0)');
-      ctx.fillStyle = bankG;
-      ctx.fillRect(0, dir > 0 ? 0 : h - 24, w, 24);
+    for (let x = 0; x < w; x += 48) {
+      ctx.fillStyle = (x / 48) % 2 === 0 ? '#ef4444' : '#facc15';
+      ctx.fillRect(x, 0, 48, 16);
+      ctx.fillRect(x, h - 16, 48, 16);
     }
   } else {
-    // High-grip motorsport asphalt with painted apex FIA red/white curbs & rubberized racing grooves
+    // Grand Prix / Speedway / Suburbia / Anything Goes — crisp motorsport asphalt with apex FIA curbs
+    const isGrand = theme === 'anything_goes';
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#2a2f3a');
     grad.addColorStop(0.5, '#171a22');
@@ -1288,44 +917,43 @@ export function createTrackTexture(
       ctx.fillRect(0, cy - laneStep * 0.25, w, laneStep * 0.5);
     }
     for (let x = 0; x < w; x += 48) {
-      ctx.fillStyle = (x / 48) % 2 === 0 ? '#d4202c' : '#f8f6f2';
+      ctx.fillStyle = (x / 48) % 2 === 0 ? (isGrand ? '#f59e0b' : '#d4202c') : '#f8f6f2';
       ctx.fillRect(x, 0, 48, 16);
       ctx.fillRect(x, h - 16, 48, 16);
     }
   }
 
-  if (theme !== 'train') {
-    ctx.lineWidth = theme === 'duck' ? 1.5 : lines > 18 ? 1.6 : 2.6;
-    ctx.setLineDash(theme === 'duck' ? [22, 34] : theme === 'donkey' ? [18, 30] : [36, 26]);
-    ctx.strokeStyle =
-      theme === 'snowman' || theme === 'sleigh' || theme === 'reindeer' ? 'rgba(34, 78, 126, 0.34)'
-      : theme === 'gingerbread' || theme === 'elf' || theme === 'santa' || theme === 'gifts' || theme === 'market' || theme === 'nutcracker' ? 'rgba(255, 240, 200, 0.68)'
-      : theme === 'candy' || theme === 'cake' ? 'rgba(182, 42, 66, 0.36)'
-      : theme === 'unicorn' ? 'rgba(145, 78, 165, 0.40)'
-      : theme === 'duck' ? 'rgba(215, 250, 255, 0.28)'
-      : theme === 'donkey' ? 'rgba(255, 224, 178, 0.32)'
-      : 'rgba(255, 255, 255, 0.52)';
+  // Crisp lane dividers
+  const isWater = theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier';
+  const isDirt = theme === 'safari' || theme === 'dirtarena' || theme === 'pasture';
+  ctx.lineWidth = isWater ? 1.5 : lines > 18 ? 1.6 : 2.6;
+  ctx.setLineDash(isWater ? [22, 34] : isDirt ? [18, 30] : [36, 26]);
+  ctx.strokeStyle =
+    isWater ? 'rgba(215, 250, 255, 0.3)'
+    : isDirt ? 'rgba(255, 224, 178, 0.32)'
+    : theme === 'cyberlab' ? 'rgba(34, 211, 238, 0.52)'
+    : theme === 'laundry' || theme === 'skyway' ? 'rgba(14, 116, 144, 0.38)'
+    : theme === 'anything_goes' ? 'rgba(250, 204, 21, 0.62)'
+    : 'rgba(255, 255, 255, 0.52)';
 
-    for (let i = 1; i < lines; i++) {
-      const y = i * laneStep;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
+  for (let i = 1; i < lines; i++) {
+    const y = i * laneStep;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
   }
+  ctx.setLineDash([]);
 
   return configureTexture(canvas, 8, 1, maxAnisotropy, true);
 }
 
 /**
- * Linear (NoColorSpace) height/bump map aligned with each track texture so light
- * rakes across cobble mortar, ski corduroy, rails, planks, ice cracks, and ripples.
+ * Linear (NoColorSpace) height/bump map aligned with each track texture.
  */
 export function createTrackBumpTexture(
   theme: RaceThemeId,
-  laneCount: number,
+  _laneCount: number,
   maxAnisotropy: number
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -1335,31 +963,15 @@ export function createTrackBumpTexture(
   ctx.scale(2, 2);
   const w = 512;
   const h = 256;
-  const lines = Math.min(Math.max(laneCount, 2), 30);
-  const laneStep = h / lines;
 
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, w, h);
 
-  if (theme === 'gingerbread') {
-    ctx.fillStyle = '#202020';
+  if (theme === 'jungle' || theme === 'gnomegarden') {
+    ctx.fillStyle = '#242424';
     ctx.fillRect(0, 0, w, h);
-    const tileW = 32;
-    const tileH = 16;
-    for (let row = 0; row < h / tileH; row++) {
-      const off = (row % 2) * (tileW / 2);
-      for (let col = -1; col < w / tileW + 1; col++) {
-        ctx.fillStyle = `rgb(${180 + Math.floor(seeded(row * 17 + col * 11) * 55)}, ${180}, ${180})`;
-        ctx.beginPath();
-        ctx.roundRect(col * tileW + off + 1.5, row * tileH + 1.5, tileW - 3, tileH - 3, 3);
-        ctx.fill();
-      }
-    }
-  } else if (theme === 'caroler' || theme === 'market' || theme === 'turkey') {
-    ctx.fillStyle = '#262626';
-    ctx.fillRect(0, 0, w, h);
-    const cw = theme === 'caroler' ? 20 : theme === 'turkey' ? 21 : 24;
-    const ch = theme === 'caroler' ? 13 : theme === 'turkey' ? 13 : 11;
+    const cw = 24;
+    const ch = 14;
     for (let r = 0; r < h / ch; r++) {
       const off = (r % 2) * (cw / 2);
       for (let c = -1; c < w / cw + 1; c++) {
@@ -1370,65 +982,26 @@ export function createTrackBumpTexture(
         ctx.fill();
       }
     }
-  } else if (theme === 'cake') {
-    ctx.fillStyle = '#505050';
+  } else if (theme === 'laundry') {
+    ctx.fillStyle = '#484848';
     ctx.fillRect(0, 0, w, h);
     const tile = 32;
     for (let y = 0; y < h; y += tile) {
       for (let x = 0; x < w; x += tile) {
         ctx.fillStyle = '#d4d4d4';
         ctx.beginPath();
-        ctx.roundRect(x + 1, y + 1, tile - 2, tile - 2, 4);
+        ctx.roundRect(x + 1, y + 1, tile - 2, tile - 2, 3);
         ctx.fill();
       }
     }
-  } else if (theme === 'snowman' || theme === 'sleigh') {
-    for (let y = 0; y < h; y += 4) {
-      ctx.fillStyle = (y / 4) % 2 === 0 ? '#a8a8a8' : '#646464';
-      ctx.fillRect(0, y, w, 2);
-    }
-    if (theme === 'sleigh') {
-      for (let i = 0; i < lines; i++) {
-        const y = (i + 0.5) * laneStep;
-        const gap = Math.min(3.5, laneStep * 0.2);
-        ctx.fillStyle = '#202020';
-        ctx.fillRect(0, y - gap - 1, w, 2.2);
-        ctx.fillRect(0, y + gap - 1, w, 2.2);
-      }
-    }
-  } else if (theme === 'train') {
-    for (let i = 0; i < 1600; i++) {
-      const v = 50 + Math.floor(seeded(i * 5) * 120);
-      ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(seeded(i * 3) * w, seeded(i * 7) * h, 2, 2);
-    }
-    for (let i = 0; i < lines; i++) {
-      const cy = (i + 0.5) * laneStep;
-      const railGap = Math.max(2, Math.min(5, laneStep * 0.24));
-      ctx.fillStyle = '#c8c8c8';
-      for (let x = 0; x < w; x += 13) {
-        ctx.fillRect(x, cy - railGap * 1.45, 4.5, railGap * 2.9);
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, cy - railGap, w, 2);
-      ctx.fillRect(0, cy + railGap - 2, w, 2);
-    }
-  } else if (theme === 'elf') {
+  } else if (theme === 'kitchen' || theme === 'chaos_carnival') {
     for (let y = 0; y < h; y += 16) {
       ctx.fillStyle = '#9a9a9a';
       ctx.fillRect(0, y + 1, w, 14);
       ctx.fillStyle = '#222222';
       ctx.fillRect(0, y, w, 1.5);
     }
-    ctx.fillStyle = '#ffffff';
-    for (let x = 16; x < w; x += 64) {
-      for (let y = 8; y < h; y += 16) {
-        ctx.beginPath();
-        ctx.arc(x, y, 1.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  } else if (theme === 'duck') {
+  } else if (theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier') {
     ctx.fillStyle = '#505050';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 200; i++) {
@@ -1439,19 +1012,6 @@ export function createTrackBumpTexture(
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.quadraticCurveTo(x + 14, y + (seeded(i * 5) - 0.5) * 10, x + 32, y);
-      ctx.stroke();
-    }
-  } else if (theme === 'reindeer' || theme === 'penguin' || theme === 'polarbear') {
-    ctx.fillStyle = '#b4b4b4';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#282828';
-    ctx.lineWidth = 1.4;
-    for (let i = 0; i < 120; i++) {
-      const sx = seeded(i * 3) * w;
-      const sy = seeded(i * 7) * h;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + 16 + seeded(i * 5) * 45, sy + (seeded(i * 11) - 0.5) * 12);
       ctx.stroke();
     }
   } else {
@@ -1466,12 +1026,11 @@ export function createTrackBumpTexture(
 }
 
 /**
- * Tangent-space RGB normal map generated directly from each course's relief heightfield
- * so directional sunlight carves deep mortar, frost ridges, steel rails, and ripples.
+ * Tangent-space RGB normal map generated directly from each course's relief heightfield.
  */
 export function createTrackNormalTexture(
   theme: RaceThemeId,
-  laneCount: number,
+  _laneCount: number,
   maxAnisotropy: number
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -1481,32 +1040,15 @@ export function createTrackNormalTexture(
   ctx.scale(2, 2);
   const w = 512;
   const h = 256;
-  const lines = Math.min(Math.max(laneCount, 2), 30);
-  const laneStep = h / lines;
 
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, w, h);
 
-  if (theme === 'gingerbread') {
-    ctx.fillStyle = '#181818';
-    ctx.fillRect(0, 0, w, h);
-    const tileW = 32;
-    const tileH = 16;
-    for (let row = 0; row < h / tileH; row++) {
-      const off = (row % 2) * (tileW / 2);
-      for (let col = -1; col < w / tileW + 1; col++) {
-        const s = 175 + Math.floor(seeded(row * 17 + col * 11) * 65);
-        ctx.fillStyle = `rgb(${s},${s},${s})`;
-        ctx.beginPath();
-        ctx.roundRect(col * tileW + off + 1.5, row * tileH + 1.5, tileW - 3, tileH - 3, 3);
-        ctx.fill();
-      }
-    }
-  } else if (theme === 'caroler' || theme === 'market' || theme === 'turkey') {
+  if (theme === 'jungle' || theme === 'gnomegarden') {
     ctx.fillStyle = '#1c1c1c';
     ctx.fillRect(0, 0, w, h);
-    const cw = theme === 'caroler' ? 20 : theme === 'turkey' ? 21 : 24;
-    const ch = theme === 'caroler' ? 13 : theme === 'turkey' ? 13 : 11;
+    const cw = 24;
+    const ch = 14;
     for (let r = 0; r < h / ch; r++) {
       const off = (r % 2) * (cw / 2);
       for (let c = -1; c < w / cw + 1; c++) {
@@ -1517,7 +1059,7 @@ export function createTrackNormalTexture(
         ctx.fill();
       }
     }
-  } else if (theme === 'cake') {
+  } else if (theme === 'laundry') {
     ctx.fillStyle = '#484848';
     ctx.fillRect(0, 0, w, h);
     const tile = 32;
@@ -1525,49 +1067,18 @@ export function createTrackNormalTexture(
       for (let x = 0; x < w; x += tile) {
         ctx.fillStyle = '#dcdcdc';
         ctx.beginPath();
-        ctx.roundRect(x + 1, y + 1, tile - 2, tile - 2, 4);
+        ctx.roundRect(x + 1, y + 1, tile - 2, tile - 2, 3);
         ctx.fill();
       }
     }
-  } else if (theme === 'snowman' || theme === 'sleigh') {
-    for (let y = 0; y < h; y += 4) {
-      ctx.fillStyle = (y / 4) % 2 === 0 ? '#b8b8b8' : '#585858';
-      ctx.fillRect(0, y, w, 2);
-    }
-    if (theme === 'sleigh') {
-      for (let i = 0; i < lines; i++) {
-        const y = (i + 0.5) * laneStep;
-        const gap = Math.min(3.5, laneStep * 0.2);
-        ctx.fillStyle = '#202020';
-        ctx.fillRect(0, y - gap - 1, w, 2.2);
-        ctx.fillRect(0, y + gap - 1, w, 2.2);
-      }
-    }
-  } else if (theme === 'train') {
-    for (let i = 0; i < 1600; i++) {
-      const v = 45 + Math.floor(seeded(i * 5) * 130);
-      ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(seeded(i * 3) * w, seeded(i * 7) * h, 2, 2);
-    }
-    for (let i = 0; i < lines; i++) {
-      const cy = (i + 0.5) * laneStep;
-      const railGap = Math.max(2, Math.min(5, laneStep * 0.24));
-      ctx.fillStyle = '#c8c8c8';
-      for (let x = 0; x < w; x += 13) {
-        ctx.fillRect(x, cy - railGap * 1.45, 4.5, railGap * 2.9);
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, cy - railGap, w, 2);
-      ctx.fillRect(0, cy + railGap - 2, w, 2);
-    }
-  } else if (theme === 'elf') {
+  } else if (theme === 'kitchen' || theme === 'chaos_carnival') {
     for (let y = 0; y < h; y += 16) {
       ctx.fillStyle = '#9a9a9a';
       ctx.fillRect(0, y + 1, w, 14);
       ctx.fillStyle = '#1a1a1a';
       ctx.fillRect(0, y, w, 1.5);
     }
-  } else if (theme === 'duck') {
+  } else if (theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier') {
     ctx.fillStyle = '#5a5a5a';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 280; i++) {
@@ -1580,19 +1091,6 @@ export function createTrackNormalTexture(
       ctx.quadraticCurveTo(x + 14, y + (seeded(i * 5) - 0.5) * 10, x + 32, y);
       ctx.stroke();
     }
-  } else if (theme === 'reindeer' || theme === 'penguin' || theme === 'polarbear') {
-    ctx.fillStyle = '#b4b4b4';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#383838';
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 160; i++) {
-      const sx = seeded(i * 3) * w;
-      const sy = seeded(i * 7) * h;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + 18 + seeded(i * 5) * 45, sy + (seeded(i * 11) - 0.5) * 14);
-      ctx.stroke();
-    }
   } else {
     for (let i = 0; i < 3200; i++) {
       const v = 64 + Math.floor(seeded(i * 3) * 130);
@@ -1602,16 +1100,16 @@ export function createTrackNormalTexture(
   }
 
   const strength =
-    theme === 'duck' ? 1.8
-    : theme === 'caroler' || theme === 'market' || theme === 'gingerbread' ? 3.1
+    theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier' ? 1.8
+    : theme === 'jungle' || theme === 'gnomegarden' ? 3.0
     : 2.2;
   const normalCanvas = buildNormalCanvasFromHeight(canvas, strength);
   return configureTexture(normalCanvas, 8, 1, maxAnisotropy, false);
 }
 
 /**
- * Linear (NoColorSpace) roughness map so rails, ice, sprinkles, gold trim, and
- * water crests gleam while snow, dirt, brick mortar, and plush carpet stay matte.
+ * Linear (NoColorSpace) roughness map so water crests, glazed tiles, cyber panels,
+ * and polished marble reflect while earth, asphalt, and timber stay tactile.
  */
 export function createTrackRoughnessTexture(
   theme: RaceThemeId,
@@ -1628,55 +1126,24 @@ export function createTrackRoughnessTexture(
   const lines = Math.min(Math.max(laneCount, 2), 30);
   const laneStep = h / lines;
 
-  if (theme === 'duck' || theme === 'reindeer' || theme === 'penguin' || theme === 'polarbear') {
-    ctx.fillStyle = theme === 'duck' ? '#585858' : theme === 'polarbear' ? '#484848' : '#383838';
+  if (theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier') {
+    ctx.fillStyle = theme === 'glacier' ? '#363636' : '#505050';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 320; i++) {
-      const v = theme === 'duck'
-        ? 58 + Math.floor(seeded(i * 7) * 76)
-        : 32 + Math.floor(seeded(i * 7) * 86);
+      const v = 32 + Math.floor(seeded(i * 7) * 86);
       ctx.fillStyle = `rgb(${v},${v},${v})`;
       ctx.beginPath();
       ctx.ellipse(seeded(i * 3) * w, seeded(i * 11) * h, 10 + seeded(i * 5) * 28, 2 + seeded(i * 9) * 3, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (theme === 'train') {
-    ctx.fillStyle = '#e0e0e0';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < lines; i++) {
-      const cy = (i + 0.5) * laneStep;
-      const railGap = Math.max(2, Math.min(5, laneStep * 0.24));
-      ctx.fillStyle = '#1f1f1f';
-      ctx.fillRect(0, cy - railGap, w, 2);
-      ctx.fillRect(0, cy + railGap - 2, w, 2);
-    }
-  } else if (theme === 'nutcracker') {
-    ctx.fillStyle = '#d8d8d8';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#525252';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
-    for (let i = 0; i < 650; i++) {
-      const v = 175 + Math.floor(seeded(i * 5) * 65);
-      ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(seeded(i * 3) * w, seeded(i * 7) * h, 4, 4);
-    }
-  } else if (theme === 'caroler' || theme === 'market' || theme === 'turkey') {
-    ctx.fillStyle = '#a8a8a8';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 650; i++) {
-      const v = 70 + Math.floor(seeded(i * 5) * 145);
-      ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(seeded(i * 3) * w, seeded(i * 7) * h, 10, 8);
-    }
-  } else if (theme === 'candy' || theme === 'cake' || theme === 'unicorn') {
-    ctx.fillStyle = '#5c5c5c';
+  } else if (theme === 'laundry' || theme === 'cyberlab' || theme === 'kitchen') {
+    ctx.fillStyle = theme === 'laundry' ? '#484848' : '#767676';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 400; i++) {
-      ctx.fillStyle = '#222222';
+      ctx.fillStyle = '#282828';
       ctx.fillRect(seeded(i * 3) * w, seeded(i * 9) * h, 5, 5);
     }
-  } else if (theme === 'car') {
+  } else if (theme === 'speedway' || theme === 'suburbia' || theme === 'anything_goes') {
     ctx.fillStyle = '#cfcfcf';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#787878';
@@ -1688,7 +1155,7 @@ export function createTrackRoughnessTexture(
     ctx.fillStyle = '#d4d4d4';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 520; i++) {
-      const v = seeded(i * 11) > 0.8 ? 42 : 175 + Math.floor(seeded(i * 5) * 65);
+      const v = seeded(i * 11) > 0.8 ? 48 : 175 + Math.floor(seeded(i * 5) * 65);
       ctx.fillStyle = `rgb(${v},${v},${v})`;
       ctx.beginPath();
       ctx.arc(seeded(i * 3) * w, seeded(i * 7) * h, 1.8, 0, Math.PI * 2);
@@ -1859,38 +1326,42 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
     const size = 1024;
 
     const palette: Record<RaceThemeId, [string, string, string]> = {
-      polarbear: ['#d4f0ff', '#7ac7f0', '#ffffff'],
-      penguin: ['#b8ecff', '#62c4f5', '#ffffff'],
-      snowman: ['#e0f2ff', '#a2d0f2', '#ffffff'],
-      gingerbread: ['#efba7c', '#c67d39', '#ffecd2'],
-      elf: ['#a0e0d0', '#4eb39a', '#e8faf5'],
-      donkey: ['#d46c2a', '#963b0d', '#f5a552'],
-      santa: ['#d8effe', '#94c9f8', '#ffffff'],
-      sleigh: ['#f2d2db', '#d198ac', '#fff5f8'],
-      caroler: ['#bdd6f5', '#7ea3d4', '#eef5ff'],
-      turkey: ['#dcebfb', '#9ab8dc', '#ffffff'],
-      gifts: ['#d4a4f5', '#9650d6', '#f8ebff'],
-      candy: ['#ffa3c4', '#db5484', '#fff2f7'],
-      reindeer: ['#9de0ff', '#48a4e4', '#e8f9ff'],
-      tree: ['#72cf9f', '#278f60', '#dffced'],
-      cake: ['#ffa4cd', '#d84a91', '#fff2f8'],
-      train: ['#c8e4fc', '#82b6e6', '#ffffff'],
-      market: ['#e8cbc7', '#bd7e78', '#fff4f1'],
-      nutcracker: ['#d6e2f2', '#9fb4d1', '#f6f9ff'],
-      unicorn: ['#3bc453', '#1e8c33', '#96f07e'],
-      duck: ['#35ad38', '#1a7520', '#84e352'],
-      car: ['#1b5a34', '#0e331e', '#2f824e'],
+      safari: ['#d46c2a', '#963b0d', '#f5a552'],
+      lilymarsh: ['#35ad38', '#1a7520', '#84e352'],
+      pasture: ['#57b847', '#2f7a24', '#9be66e'],
+      jungle: ['#1c6b39', '#0e3d1e', '#4ca662'],
+      glacier: ['#b8ecff', '#5cb6e5', '#eefaff'],
+      dragonpeak: ['#3b2a26', '#1e1412', '#704538'],
+      skyway: ['#8dd8fa', '#4ca3d8', '#e6f7ff'],
+      gnomegarden: ['#45a846', '#216927', '#8ee678'],
+      cyberlab: ['#151d2e', '#0a0f1c', '#263856'],
+      speedway: ['#1f6e3a', '#103b1f', '#389957'],
+      dirtarena: ['#9c5028', '#5e2c12', '#cf7d46'],
+      suburbia: ['#49a646', '#266828', '#8ee070'],
+      kitchen: ['#d9b88c', '#a88459', '#f5e2c6'],
+      laundry: ['#b8dcf0', '#79b2d4', '#eef8ff'],
+      pirate_cove: ['#f2cf88', '#c99b49', '#fff1c9'],
+      regatta: ['#2e8bc0', '#12507d', '#8fd6f7'],
+      anything_goes: ['#1b5a34', '#0e331e', '#2f824e'],
+      chaos_carnival: ['#2d7c54', '#164530', '#58b382'],
     };
 
     const [base, dark, light] = palette[theme];
-    const isGrass = theme === 'unicorn' || theme === 'duck' || theme === 'car';
-    const isDesert = theme === 'donkey';
-    const isSnow = !isGrass && !isDesert && theme !== 'gingerbread' && theme !== 'candy' && theme !== 'cake';
+    const isGrass =
+      theme === 'lilymarsh' ||
+      theme === 'pasture' ||
+      theme === 'jungle' ||
+      theme === 'gnomegarden' ||
+      theme === 'speedway' ||
+      theme === 'suburbia' ||
+      theme === 'anything_goes' ||
+      theme === 'chaos_carnival';
+    const isSandOrDirt = theme === 'safari' || theme === 'dirtarena' || theme === 'pirate_cove';
+    const isIce = theme === 'glacier';
 
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, size, size);
 
-    // Broad organic tonal patches for natural non-repeating macro breakup
     for (let i = 0; i < 420; i++) {
       const cx = seeded(i * 3.3) * size;
       const cy = seeded(i * 7.1) * size;
@@ -1907,7 +1378,6 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
 
     ctx.globalAlpha = 1;
     if (isGrass) {
-      // Crisp individual painted grass blade clusters across the meadow floor
       for (let i = 0; i < 5200; i++) {
         const x = seeded(i * 11.7) * size;
         const y = seeded(i * 17.3) * size;
@@ -1920,8 +1390,7 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
         ctx.quadraticCurveTo(x + lean * 0.5, y - len * 0.5, x + lean, y - len);
         ctx.stroke();
       }
-    } else if (isDesert) {
-      // Layered wind-swept sandstone ripples & grit
+    } else if (isSandOrDirt) {
       for (let y = 0; y < size; y += 16) {
         ctx.strokeStyle = y % 32 === 0 ? 'rgba(255,212,150,0.22)' : 'rgba(110,40,8,0.2)';
         ctx.lineWidth = 4;
@@ -1933,8 +1402,7 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
         }
         ctx.stroke();
       }
-    } else if (isSnow) {
-      // Wind-carved sastrugi drift streaks & diamond ice-crystal sparkle glints
+    } else if (isIce) {
       for (let i = 0; i < 320; i++) {
         const sx = seeded(i * 9.7) * size;
         const sy = seeded(i * 13.1) * size;
@@ -1951,13 +1419,8 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
         ctx.quadraticCurveTo(sx + len * 0.5, sy - 10, sx + len, sy + 12);
         ctx.stroke();
       }
-      for (let i = 0; i < 950; i++) {
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        ctx.fillRect(seeded(i * 19.3) * size, seeded(i * 29.7) * size, 2.2, 2.2);
-      }
     }
 
-    // Fine mineral micro-grain so close-up terrain stays crisp
     for (let i = 0; i < 4200; i++) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(16,24,38,0.1)';
       ctx.fillRect(seeded(i * 17.1) * size, seeded(i * 23.9) * size, 2.2, 2.2);
@@ -2032,67 +1495,6 @@ export function createGroundNormalTexture(maxAnisotropy: number): THREE.CanvasTe
   });
 }
 
-/** Rich procedural wall texture for 3D Gingerbread Houses */
-export function createGingerbreadWallTexture(
-  maxAnisotropy: number,
-  shadeHex = '#9c5629'
-): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 1024;
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(2, 2);
-
-  ctx.fillStyle = shadeHex;
-  ctx.fillRect(0, 0, 512, 512);
-
-  for (let i = 0; i < 2400; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(65,30,10,0.22)' : 'rgba(225,168,102,0.22)';
-    ctx.fillRect(seeded(i * 3) * 512, seeded(i * 7) * 512, 3, 3);
-  }
-
-  ctx.strokeStyle = '#fff8ef';
-  ctx.lineWidth = 14;
-  ctx.strokeRect(10, 10, 492, 492);
-  ctx.lineWidth = 6;
-  ctx.setLineDash([12, 8]);
-  ctx.strokeRect(24, 24, 464, 464);
-  ctx.setLineDash([]);
-
-  const drawWindow = (wx: number, wy: number, ww: number, wh: number) => {
-    const grad = ctx.createRadialGradient(wx + ww / 2, wy + wh / 2, 6, wx + ww / 2, wy + wh / 2, ww * 0.72);
-    grad.addColorStop(0, '#fff7c2');
-    grad.addColorStop(0.65, '#f5a638');
-    grad.addColorStop(1, '#c96f1e');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(wx, wy, ww, wh, 14);
-    ctx.fill();
-    ctx.strokeStyle = '#fff8ef';
-    ctx.lineWidth = 10;
-    ctx.stroke();
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(wx + ww / 2, wy);
-    ctx.lineTo(wx + ww / 2, wy + wh);
-    ctx.moveTo(wx, wy + wh / 2);
-    ctx.lineTo(wx + ww, wy + wh / 2);
-    ctx.stroke();
-  };
-
-  drawWindow(74, 150, 118, 128);
-  drawWindow(320, 150, 118, 128);
-
-  const gum = ['#e03c4a', '#26a66c', '#f5b82e'];
-  for (let x = 56; x <= 456; x += 48) {
-    ctx.fillStyle = gum[(x / 48) % gum.length];
-    ctx.beginPath();
-    ctx.arc(x, 456, 13, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  return configureTexture(canvas, 1, 1, maxAnisotropy, true);
-}
 
 /** Cozy brick/timber cottage wall texture with warm glowing windows & shutters */
 export function createCottageWallTexture(
@@ -2202,7 +1604,7 @@ export function createPlaidTexture(primary: string, secondary: string): THREE.Ca
 }
 
 /** High-resolution 512x512 brushed championship racing bib texture with corner grommets */
-export function createBibTexture(number: number, borderColor: string): THREE.CanvasTexture {
+export function createBibTexture(number: number, borderColor: string, bgHex = '#fff8e8'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
@@ -2210,7 +1612,7 @@ export function createBibTexture(number: number, borderColor: string): THREE.Can
 
   const bg = ctx.createLinearGradient(0, 0, 0, 512);
   bg.addColorStop(0, '#ffffff');
-  bg.addColorStop(1, '#f4efe2');
+  bg.addColorStop(1, bgHex);
   ctx.fillStyle = bg;
   ctx.beginPath();
   ctx.roundRect(14, 14, 484, 484, 62);
@@ -2263,8 +1665,8 @@ export function createBibTexture(number: number, borderColor: string): THREE.Can
   return tex;
 }
 
-/** High-resolution 512x512 metallic-accented luxury gift wrapping texture */
-export function createGiftWrapTexture(primary: string, secondary: string, style: number): THREE.CanvasTexture {
+/** High-resolution 512x512 championship banner pattern texture */
+export function createBannerPatternTexture(primary: string, secondary: string, style: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
@@ -3978,7 +3380,7 @@ export function createSandstoneNormalTexture(maxAnisotropy = 4): THREE.CanvasTex
   });
 }
 
-/** Tactile wood-grain normal map so timber fences, beams, sleighs & docks read as carved wood. */
+/** Tactile wood-grain normal map so timber fences, beams, boats & docks read as carved wood. */
 export function createWoodNormalTexture(maxAnisotropy = 4): THREE.CanvasTexture {
   return getOrCacheWorldTex('woodNormal:v1', () => {
     const w = 512;

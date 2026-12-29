@@ -1,6 +1,6 @@
 {
   "name": "Little Red's Big Races",
-  "description": "21 vivid 3D holiday, animal, and speedway racing worlds for up to 100 racers, livestreams, and mobile.",
+  "description": "18 vibrant 3D racing worlds and 60 unique racers across animals, fantasy, vehicles, appliances, and water tracks for up to 100 racers.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

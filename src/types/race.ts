@@ -1,25 +1,98 @@
 export type RaceThemeId =
-  | 'snowman'
-  | 'gingerbread'
-  | 'elf'
-  | 'donkey'
-  | 'santa'
-  | 'sleigh'
-  | 'caroler'
-  | 'turkey'
-  | 'gifts'
-  | 'candy'
-  | 'reindeer'
-  | 'penguin'
-  | 'polarbear'
-  | 'nutcracker'
-  | 'tree'
-  | 'cake'
-  | 'train'
-  | 'market'
+  | 'safari'
+  | 'lilymarsh'
+  | 'pasture'
+  | 'jungle'
+  | 'glacier'
+  | 'dragonpeak'
+  | 'skyway'
+  | 'gnomegarden'
+  | 'cyberlab'
+  | 'speedway'
+  | 'dirtarena'
+  | 'suburbia'
+  | 'kitchen'
+  | 'laundry'
+  | 'pirate_cove'
+  | 'regatta'
+  | 'anything_goes'
+  | 'chaos_carnival';
+
+export type RacerCategoryId =
+  | 'animals'
+  | 'fantasy'
+  | 'vehicles'
+  | 'appliances'
+  | 'water';
+
+export type RacerArchetypeId =
+  // Animal Racing (25)
+  | 'camel'
+  | 'frog'
+  | 'dog_spaniel'
+  | 'dog_husky'
+  | 'dog_pug'
+  | 'cat'
+  | 'horse'
+  | 'cow'
+  | 'fox'
+  | 'tiger'
+  | 'gorilla'
+  | 'turtle'
   | 'unicorn'
+  | 'snail'
+  | 'pig'
+  | 'chicken'
   | 'duck'
-  | 'car';
+  | 'kangaroo'
+  | 'penguin'
+  | 'rabbit'
+  | 'elephant'
+  | 'giraffe'
+  | 'dinosaur'
+  | 'donkey'
+  | 'polarbear'
+  // Fantasy & Imaginative (10)
+  | 'dragon'
+  | 'ufo_human'
+  | 'hot_air_balloon'
+  | 'airship'
+  | 'root_tree'
+  | 'smoking_tree'
+  | 'mushroom'
+  | 'gnome'
+  | 'robot'
+  | 'monster'
+  // Vehicle Racing (13)
+  | 'monster_truck'
+  | 'classic_car'
+  | 'sports_car'
+  | 'vintage_racer'
+  | 'delivery_van'
+  | 'food_car'
+  | 'ice_cream_van'
+  | 'go_kart'
+  | 'tractor'
+  | 'bicycle'
+  | 'skateboard'
+  | 'shopping_cart'
+  | 'lawn_mower'
+  // Appliance & Household (7)
+  | 'washing_machine'
+  | 'vacuum'
+  | 'toaster'
+  | 'kettle'
+  | 'coffee_mug'
+  | 'fridge'
+  | 'food_mixer'
+  // Pirate & Water Racing (5)
+  | 'pirate_ship'
+  | 'sailing_ship'
+  | 'speedboat'
+  | 'wooden_boat'
+  | 'sea_creature';
+
+export type RacerLineupMode = 'category_mix' | 'anything_goes' | RacerArchetypeId;
 
 export type RacePhase =
   | 'title'
@@ -38,17 +111,39 @@ export type RaceDramaStyle =
   | 'front-duel';
 
 export type EventCategory =
-  | 'Holiday Classics'
-  | 'Village & Sweets'
-  | 'Animal Derby'
-  | 'Fantasy & Speed';
+  | 'Animal Racing'
+  | 'Fantasy & Imaginative'
+  | 'Vehicle Racing'
+  | 'Appliance & Household'
+  | 'Pirate & Water Racing'
+  | 'Anything Goes Championship';
+
+export type WorldSoundProfile =
+  | 'safari'
+  | 'marsh'
+  | 'barnyard'
+  | 'jungle'
+  | 'glacier'
+  | 'dragon'
+  | 'skyway'
+  | 'garden'
+  | 'cyber'
+  | 'engine'
+  | 'dirt'
+  | 'street'
+  | 'kitchen'
+  | 'appliance'
+  | 'pirate'
+  | 'splash'
+  | 'stadium'
+  | 'carnival';
 
 export interface RaceEventDef {
   id: RaceThemeId;
   name: string;
   shortName: string;
   category: EventCategory;
-  isHoliday?: boolean;
+  isWaterTrack?: boolean;
   tagline: string;
   description: string;
   accentHex: string;
@@ -61,7 +156,8 @@ export interface RaceEventDef {
   cardGradient: string;
   isFeatured?: boolean;
   startCallout: string;
-  soundProfile: 'sleigh' | 'bakery' | 'bells' | 'hoof' | 'sparkle' | 'splash' | 'engine' | 'turkey' | 'chime' | 'penguin' | 'polarbear' | 'nutcracker' | 'ice' | 'santa' | 'caroler' | 'market' | 'gift' | 'candy' | 'workshop' | 'reindeer' | 'forest' | 'steam' | 'cupcake' | 'unicorn';
+  soundProfile: WorldSoundProfile;
+  defaultLineup: RacerArchetypeId[];
 }
 
 export interface SavedNameList {
@@ -77,6 +173,7 @@ export interface RacerSlot {
   name: string;
   colorHex: string;
   secondaryColorHex: string;
+  archetypeId: RacerArchetypeId;
   isWinner: boolean;
 }
 
@@ -97,6 +194,7 @@ export interface RaceHistoryItem {
   id: string;
   winnerName: string;
   laneNumber: number;
+  archetypeId?: RacerArchetypeId;
   eventId: RaceThemeId;
   eventName: string;
   totalRacers: number;
@@ -121,6 +219,7 @@ export interface PersistedState {
   activeNames: string[];
   savedLists: SavedNameList[];
   selectedEventId: RaceThemeId;
+  racerLineupMode: RacerLineupMode;
   durationSec: number;
   maxParticipants: number;
   randomSampleFromPool: boolean;

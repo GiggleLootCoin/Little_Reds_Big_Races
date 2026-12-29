@@ -860,13 +860,27 @@ export class RaceEngine {
 
   private placeRacerAtTrack(r: RacerSimState): void {
     getTrackProfile(this.currentEvent.id, r.currentX, _trackSample);
+    let jumpOffsetY = 0;
+    let jumpPitch = 0;
+    if (this.world?.jumpRamps) {
+      for (const ramp of this.world.jumpRamps) {
+        const arcLen = ramp.len * 1.45;
+        const dx = r.currentX - ramp.x;
+        if (dx >= 0 && dx <= arcLen) {
+          const u = dx / arcLen;
+          jumpOffsetY = 4 * u * (1 - u) * ramp.height;
+          jumpPitch = (1 - 2 * u) * 0.24;
+          break;
+        }
+      }
+    }
     r.rig.root.position.set(
       r.currentX,
-      _trackSample.y + r.laneZ * Math.sin(_trackSample.bank),
+      _trackSample.y + jumpOffsetY + r.laneZ * Math.sin(_trackSample.bank),
       _trackSample.z + r.laneZ * Math.cos(_trackSample.bank)
     );
     r.rig.root.rotation.order = 'YXZ';
-    r.rig.root.rotation.set(_trackSample.bank, _trackSample.yaw, _trackSample.pitch);
+    r.rig.root.rotation.set(_trackSample.bank, _trackSample.yaw, _trackSample.pitch + jumpPitch);
   }
 
   public rebuildRacers(slots: RacerSlot[]): void {
@@ -890,12 +904,13 @@ export class RaceEngine {
       const startX = TRACK_START_X - 1.1 - row * 1.95;
 
       const rig = createRacerRig(
-        this.currentEvent.id,
+        slot.archetypeId || this.currentEvent.id,
         slot.colorHex,
         slot.secondaryColorHex,
-        this.shadowTex,
-        Math.min(count, 28),
-        i
+        i,
+        slot.displayNumber,
+        count,
+        this.shadowTex
       );
       if (count > 40) {
         rig.root.scale.multiplyScalar(0.84);
@@ -1356,8 +1371,8 @@ export class RaceEngine {
         posAttr.needsUpdate = true;
       }
 
-      // Subtle animated water scroll for Duck Derby
-      if (this.currentEvent.id === 'duck') {
+      // Animated water current scroll on water courses
+      if (this.currentEvent.isWaterTrack) {
         this.world.trackTexture.offset.x -= dt * 0.14;
       }
     }
@@ -1472,17 +1487,27 @@ export class RaceEngine {
         const gridFade = currentLap === 1 ? 1 - smoothstep(0.0, 0.22, lapProgress) : 0;
         const startOffset = (r.startX - (TRACK_START_X - 1.1)) * gridFade;
         const rawX = TRACK_START_X + startOffset + fraction * targetLineLen;
+        let boostMult = 1.0;
+        if (this.world?.boostPads) {
+          for (const pad of this.world.boostPads) {
+            if (Math.abs(rawX - pad.x) <= pad.halfLen) {
+              boostMult = pad.mult;
+              break;
+            }
+          }
+        }
+        const boostLead = boostMult > 1 ? (boostMult - 1) * 2.2 * (1 - lockIn) : 0;
         // Hard physical stop clamp every single frame so racers NEVER cross past the trophy gantry
-        r.currentX = Math.min(rawX, r.slot.isWinner ? stopLineX : runnerStopX);
+        r.currentX = Math.min(rawX + boostLead, r.slot.isWinner ? stopLineX : runnerStopX);
         this.placeRacerAtTrack(r);
 
         // Always animate at lively full race stride velocity (never slow motion on long races!)
         const naturalLapSpeed = Math.max(1.05, Math.min(1.65, 16 / Math.max(8, lapLenSec)));
         const finishEase = isFinalLap ? 1 - smoothstep(0.94, 1.0, lapProgress) * 0.72 : 1.0;
-        const instSpeed = crossedNewLap
+        const instSpeed = (crossedNewLap
           ? naturalLapSpeed
-          : Math.max(0.85 * finishEase, Math.min(1.75, Math.max(naturalLapSpeed * 0.9, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 5.4)));
-        animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, instSpeed, false);
+          : Math.max(0.85 * finishEase, Math.min(1.75, Math.max(naturalLapSpeed * 0.9, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 5.4)))) * boostMult;
+        animateRacerRig(r.rig, r.slot.archetypeId || this.currentEvent.id, this.globalClock, instSpeed, false);
 
         if (r.currentX > leadX) {
           leadX = r.currentX;
@@ -1551,7 +1576,7 @@ export class RaceEngine {
         const rawProgress = (this.globalClock * 7.2 * speedMult + i * 2.15 + Math.sin(this.globalClock * 0.8 + i) * 1.6) % loopSpan;
         r.currentX = Math.min(TRACK_FINISH_X - 0.8, TRACK_START_X + 0.5 + rawProgress);
         this.placeRacerAtTrack(r);
-        animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, 1.35 * speedMult, false);
+        animateRacerRig(r.rig, r.slot.archetypeId || this.currentEvent.id, this.globalClock, 1.35 * speedMult, false);
         if (r.currentX > leadX) {
           leadX = r.currentX;
           leaderRacer = r;
@@ -1564,7 +1589,7 @@ export class RaceEngine {
       // Idle / Paused / Finished animations
       for (const r of this.racers) {
         const isCeleb = this.phase === 'finished' && r.slot.isWinner;
-        animateRacerRig(r.rig, this.currentEvent.id, this.globalClock, 0, isCeleb);
+        animateRacerRig(r.rig, r.slot.archetypeId || this.currentEvent.id, this.globalClock, 0, isCeleb);
         if (r.currentX > leadX) {
           leadX = r.currentX;
           leaderRacer = r;
