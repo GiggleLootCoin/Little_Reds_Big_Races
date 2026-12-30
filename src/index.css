@@ -419,7 +419,8 @@ a:focus-visible {
 
 .magic-bar-rail {
   position: relative;
-  overflow: visible;
+  overflow: hidden;
+  isolation: isolate;
   border-radius: 9999px;
   background: #090d16;
   border: 2px solid #ffe08a;
