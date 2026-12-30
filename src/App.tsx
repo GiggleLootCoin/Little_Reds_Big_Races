@@ -1024,7 +1024,7 @@ export default function App() {
                       </div>
 
                       {/* Brilliant Leading-Edge Starburst Orb */}
-                      <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-20 pointer-events-none">
+                      <div className="absolute right-0 top-1/2 -translate-y-1/2 -translate-x-1/2 z-20 pointer-events-none">
                         <div className="relative flex items-center justify-center">
                           {/* Pulsing outer halo */}
                           <div className="absolute h-7 w-7 sm:h-9 sm:w-9 rounded-full bg-[#ffea85] opacity-80 blur-[3px] animate-halo-pulse" />
