@@ -78,7 +78,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
   };
 
   const handleChoose = (track: MusicTrackInfo) => {
-    racingMusic.selectTrack(track.slug, true);
+    racingMusic.selectTrack(track.slug, false);
     setPreviewingSlug(null);
     onSelectTrack(track);
   };
@@ -174,7 +174,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
               <input
                 id="music-volume-slider"
                 type="range"
-                min={5}
+                min={0}
                 max={100}
                 value={Math.round(volume * 100)}
                 onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
@@ -194,6 +194,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
               <button
                 key={cat}
                 type="button"
+                aria-pressed={category === cat}
                 onClick={() => setCategory(cat)}
                 className={`min-h-[44px] shrink-0 rounded-xl px-4 text-xs sm:text-sm font-semibold transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                   category === cat

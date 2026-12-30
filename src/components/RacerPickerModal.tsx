@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Flame, Gauge, Search, Shuffle, Sparkles, Trophy, X, Zap } from 'lucide-react';
+import { Check, Flame, Gauge, Search, Shuffle, Sparkles, X, Zap } from 'lucide-react';
 import { RACER_ARCHETYPES, RACER_CATEGORY_META, type RacerArchetypeDef } from '../data/racers';
 import type { RacerArchetypeId, RacerCategoryId, RacerLineupMode } from '../types/race';
 import { getRacerIllustrationSvg, getRacerThumbnail } from '../three/racerThumbnailRenderer';
@@ -280,8 +280,17 @@ export const RacerPickerModal: React.FC<RacerPickerModalProps> = ({
               return (
                 <div
                   key={racer.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelectedPreview}
                   onClick={() => setPreviewRacer(racer)}
-                  className={`group relative flex min-h-[92px] items-center justify-between gap-3 rounded-2xl border p-2.5 text-left cursor-pointer transition-all ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setPreviewRacer(racer);
+                    }
+                  }}
+                  className={`group relative flex min-h-[92px] items-center justify-between gap-3 rounded-2xl border p-2.5 text-left cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-[#ffe08a] ${
                     active
                       ? 'border-[#ffe08a] bg-[#222738] shadow-[0_0_22px_rgba(255,224,138,0.22)]'
                       : isSelectedPreview

@@ -10,8 +10,8 @@ import { getDefaultState, loadPersistedState } from './storage';
 import { computeAdaptiveStep, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
 import { getTrackProfile } from '../three/environments';
 
-test('RACE_EVENTS defines 18 unique valid year-round worlds across 6 categories', () => {
-  assert.equal(RACE_EVENTS.length, 18);
+test('RACE_EVENTS defines 26 unique valid year-round worlds across 5 categories with strict isolation', () => {
+  assert.equal(RACE_EVENTS.length, 26);
   const ids = new Set<string>();
   const cats = new Set<string>();
   for (const ev of RACE_EVENTS) {
@@ -21,7 +21,20 @@ test('RACE_EVENTS defines 18 unique valid year-round worlds across 6 categories'
     cats.add(ev.category);
     assert.equal(EVENT_MAP[ev.id]?.id, ev.id);
   }
-  assert.equal(cats.size, 6);
+  assert.equal(cats.size, 5);
+  assert.deepEqual(EVENT_MAP.safari.defaultLineup, ['camel']);
+  assert.deepEqual(EVENT_MAP.lilymarsh.defaultLineup, ['frog']);
+  assert.equal(EVENT_MAP.lilymarsh.isWaterTrack, true);
+  assert.deepEqual(EVENT_MAP.dragonpeak.defaultLineup, ['dragon']);
+  assert.deepEqual(EVENT_MAP.turtle_park.defaultLineup, ['turtle']);
+  assert.deepEqual(EVENT_MAP.skyway.defaultLineup, ['ufo_human']);
+  assert.deepEqual(EVENT_MAP.balloon_fest.defaultLineup, ['hot_air_balloon']);
+  assert.deepEqual(EVENT_MAP.airship_harbor.defaultLineup, ['airship']);
+  assert.deepEqual(EVENT_MAP.pirate_cove.defaultLineup, ['pirate_ship']);
+  assert.equal(EVENT_MAP.pirate_cove.isWaterTrack, true);
+  assert.deepEqual(EVENT_MAP.suburbia.defaultLineup, ['delivery_van']);
+  assert.deepEqual(EVENT_MAP.uber_city.defaultLineup, ['food_car']);
+  assert.deepEqual(EVENT_MAP.mug_cafe.defaultLineup, ['coffee_mug']);
 });
 
 test('RACER_ARCHETYPES defines 60 unique racers across 5 categories with strictly human UFO pilot', () => {
@@ -183,7 +196,7 @@ test('audio.ts excludes crowd/applause.wav from active playback while documentin
   assert.ok(register.includes('EXCLUDED'));
 });
 
-test('getTrackProfile produces finite geometry metrics across all 18 worlds', () => {
+test('getTrackProfile produces finite geometry metrics across all 26 worlds', () => {
   for (const ev of RACE_EVENTS) {
     for (const x of [-25, -10, 0, 25, 50, 75, 110]) {
       const p = getTrackProfile(ev.id, x);

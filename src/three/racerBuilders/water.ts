@@ -17,6 +17,10 @@ import {
   type RigParts,
 } from './common';
 
+function pick<T>(list: readonly T[], v: number): T {
+  return list[Math.abs(v) % list.length];
+}
+
 export function buildWaterRacer(
   archetype: 'pirate_ship' | 'sailing_ship' | 'speedboat' | 'wooden_boat' | 'sea_creature',
   primary: string,
@@ -26,97 +30,109 @@ export function buildWaterRacer(
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const wakeRing = attachWakeRing(root, archetype === 'sea_creature' ? 0.85 : 1.1);
+  const wakeRing = attachWakeRing(root, archetype === 'sea_creature' ? 0.85 : 1.15);
+  const v = Math.max(0, bibNum - 1);
 
   if (archetype === 'pirate_ship') {
-    // Carved Timber Galleon Hull with Quarterdeck & Billowing Sails
-    const hull = new THREE.Mesh(
-      getRoundedBoxGeo(1.8, 0.56, 0.82, 0.08, 3),
-      makeWoodMat('#5a3016')
-    );
+    const woodPalettes = [
+      ['#5a3016', '#4a2510', '#6b3b1e'],
+      ['#3e2723', '#2e1a16', '#4e342e'],
+      ['#6d3b1e', '#522c14', '#854d0e'],
+      ['#451a03', '#2e1002', '#78350f'],
+      ['#523a28', '#3c291b', '#6b4e38'],
+      ['#7c2d12', '#5c1f0c', '#9a3412'],
+    ] as const;
+    const sailTones = ['#fef7e8', '#f5e6c8', '#e2e8f0', '#fef3c7', '#e5d3b3'];
+    const pennantColors = ['#0f172a', '#7f1d1d', '#1e3a8a', '#064e3b', '#581c87', '#9a3412'];
+    const [hullWood, bowWood, deckWood] = pick(woodPalettes, v);
+
+    const hull = new THREE.Mesh(getRoundedBoxGeo(1.88, 0.56, 0.86, 0.08, 3), makeWoodMat(hullWood));
     hull.position.y = 0.38;
     body.add(hull);
 
-    // Tapered Bow Prow
-    const bow = new THREE.Mesh(getConeGeo(0.44, 0.72, 16), makeWoodMat('#4a2510'));
+    // Side brass cannon ports
+    [-0.44, 0.44].forEach((zOff) => {
+      [-0.36, 0.08, 0.5].forEach((cx) => {
+        const cannon = new THREE.Mesh(getCylGeo(0.045, 0.055, 0.14, 12), makeMat('#18181b', 0.4, 0.8));
+        cannon.rotation.x = Math.PI * 0.5;
+        cannon.position.set(cx, 0.42, zOff);
+        body.add(cannon);
+      });
+    });
+
+    const bow = new THREE.Mesh(getConeGeo(0.45, 0.78, 16), makeWoodMat(bowWood));
     bow.rotation.z = -Math.PI * 0.5;
-    bow.position.set(1.22, 0.4, 0);
+    bow.position.set(1.26, 0.42, 0);
     body.add(bow);
 
-    // Elevated Poop Deck
-    const poopDeck = new THREE.Mesh(
-      getRoundedBoxGeo(0.66, 0.36, 0.84, 0.05, 3),
-      makeWoodMat('#6b3b1e')
-    );
-    poopDeck.position.set(-0.58, 0.74, 0);
+    // Bowsprit spar
+    const bowsprit = new THREE.Mesh(getCylGeo(0.03, 0.045, 0.7, 10), makeWoodMat('#3d1e0c'));
+    bowsprit.rotation.z = -Math.PI * 0.42;
+    bowsprit.position.set(1.42, 0.74, 0);
+    body.add(bowsprit);
+
+    const poopDeck = new THREE.Mesh(getRoundedBoxGeo(0.68, 0.38, 0.88, 0.05, 3), makeWoodMat(deckWood));
+    poopDeck.position.set(-0.6, 0.74, 0);
     body.add(poopDeck);
 
-    // Gilded Gold Gunwale Trim & Stern Lantern
-    const trim = new THREE.Mesh(getRoundedBoxGeo(1.84, 0.08, 0.86, 0.02, 2), makeGoldMat('#f5b82e'));
+    const trim = new THREE.Mesh(getRoundedBoxGeo(1.9, 0.08, 0.9, 0.02, 2), makeGoldMat('#f5b82e'));
     trim.position.y = 0.64;
-    const sternLantern = new THREE.Mesh(getCylGeo(0.06, 0.08, 0.16, 12), makeGoldMat('#f5b82e'));
-    sternLantern.position.set(-0.95, 0.98, 0);
+    const sternLantern = new THREE.Mesh(
+      getCylGeo(0.06, 0.08, 0.18, 12),
+      new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 1.4 })
+    );
+    sternLantern.position.set(-0.98, 1.0, 0);
     body.add(trim, sternLantern);
 
-    // Tall Wooden Mast with Spar Yardarm
-    const mast = new THREE.Mesh(getCylGeo(0.06, 0.08, 1.95, 18), makeWoodMat('#3d1e0c'));
-    mast.position.set(0.15, 1.44, 0);
-    const yard = new THREE.Mesh(getCylGeo(0.035, 0.035, 1.05, 14), makeWoodMat('#3d1e0c'));
+    // Main mast + secondary mizzen mast + billowing square sails
+    const mast = new THREE.Mesh(getCylGeo(0.06, 0.08, 2.05, 18), makeWoodMat('#3d1e0c'));
+    mast.position.set(0.16, 1.48, 0);
+    const yard = new THREE.Mesh(getCylGeo(0.035, 0.035, 1.1, 14), makeWoodMat('#3d1e0c'));
     yard.rotation.x = Math.PI * 0.5;
-    yard.position.set(0.2, 1.98, 0);
-    body.add(mast, yard);
+    yard.position.set(0.22, 2.06, 0);
+    const foreMast = new THREE.Mesh(getCylGeo(0.04, 0.055, 1.45, 14), makeWoodMat('#3d1e0c'));
+    foreMast.position.set(0.74, 1.18, 0);
+    body.add(mast, yard, foreMast);
 
-    // Billowing Canvas Square Sail
-    const sail = new THREE.Mesh(
-      getRoundedBoxGeo(0.08, 0.96, 1.02, 0.03, 2),
-      makeMat('#fef7e8', 0.8, 0.02)
-    );
-    sail.position.set(0.25, 1.54, 0);
+    const sailMat = makeMat(pick(sailTones, v), 0.78, 0.02);
+    const sail = new THREE.Mesh(getRoundedBoxGeo(0.1, 0.96, 1.06, 0.04, 2), sailMat);
+    sail.position.set(0.26, 1.6, 0);
     sail.rotation.y = 0.08;
-    body.add(sail);
+    const foreSail = new THREE.Mesh(getRoundedBoxGeo(0.08, 0.64, 0.68, 0.03, 2), sailMat);
+    foreSail.position.set(0.8, 1.32, 0);
+    body.add(sail, foreSail);
 
-    // Pirate Crossbones / Racing Stripe Band on Sail
-    const crossBand = new THREE.Mesh(getRoundedBoxGeo(0.09, 0.26, 1.02, 0.02, 2), makeMat(primary, 0.7, 0));
-    crossBand.position.set(0.26, 1.54, 0);
+    const crossBand = new THREE.Mesh(getRoundedBoxGeo(0.11, 0.28, 1.08, 0.02, 2), makeMat(primary, 0.65, 0));
+    crossBand.position.set(0.27, 1.6, 0);
     crossBand.rotation.y = 0.08;
     body.add(crossBand);
 
-    // Black Jolly Roger Pennant Flag
-    const pennant = new THREE.Mesh(getRoundedBoxGeo(0.34, 0.2, 0.04, 0.01, 2), makeMat('#0f172a', 0.7, 0));
-    pennant.position.set(0.02, 2.38, 0);
+    const pennant = new THREE.Mesh(getRoundedBoxGeo(0.38, 0.22, 0.04, 0.01, 2), makeMat(pick(pennantColors, v), 0.7, 0));
+    pennant.position.set(0.0, 2.48, 0);
     body.add(pennant);
 
-    addBibPlate(body, bibNum, primary, 0.1, 0.4, 0.45, 0.44, 0.28);
-    return { root, body, wakeRing, labelAnchorY: 2.7 };
+    addBibPlate(body, bibNum, primary, 0.1, 0.4, 0.47, 0.44, 0.28);
+    return { root, body, wakeRing, labelAnchorY: 2.82 };
   }
 
   if (archetype === 'sailing_ship') {
-    // High-Performance Blue Racing Yacht with Teak Deck & Full Rig
-    const hull = new THREE.Mesh(
-      getRoundedBoxGeo(1.64, 0.44, 0.72, 0.06, 3),
-      makeCarPaintMat('#1d4ed8')
-    );
+    const hull = new THREE.Mesh(getRoundedBoxGeo(1.64, 0.44, 0.72, 0.06, 3), makeCarPaintMat(primary));
     hull.position.y = 0.32;
     body.add(hull);
 
-    const stripe = new THREE.Mesh(
-      getRoundedBoxGeo(1.68, 0.1, 0.74, 0.02, 2),
-      makeCarPaintMat('#f8fafc')
-    );
+    const stripe = new THREE.Mesh(getRoundedBoxGeo(1.68, 0.1, 0.74, 0.02, 2), makeCarPaintMat(secondary));
     stripe.position.y = 0.48;
     body.add(stripe);
 
-    const prow = new THREE.Mesh(getConeGeo(0.38, 0.68, 16), makeCarPaintMat('#1e40af'));
+    const prow = new THREE.Mesh(getConeGeo(0.38, 0.68, 16), makeCarPaintMat(primary));
     prow.rotation.z = -Math.PI * 0.5;
     prow.position.set(1.12, 0.36, 0);
     body.add(prow);
 
-    // Tapered Aluminum Mast with Spreader Arms
     const mast = new THREE.Mesh(getCylGeo(0.045, 0.065, 2.15, 18), makeChromeMat());
     mast.position.set(0.1, 1.48, 0);
     body.add(mast);
 
-    // Contoured Mainsail & Jib
     const mainSail = new THREE.Mesh(getConeGeo(0.58, 1.55, 12), makeMat('#ffffff', 0.5, 0.02));
     mainSail.scale.set(0.18, 1, 1.3);
     mainSail.position.set(-0.24, 1.54, 0);
@@ -132,27 +148,19 @@ export function buildWaterRacer(
   }
 
   if (archetype === 'speedboat') {
-    // Offshore V-Hull Racing Speedboat with Wraparound Windshield
-    const hull = new THREE.Mesh(
-      getRoundedBoxGeo(1.82, 0.38, 0.76, 0.06, 3),
-      makeCarPaintMat('#00c8d6')
-    );
+    const hull = new THREE.Mesh(getRoundedBoxGeo(1.82, 0.38, 0.76, 0.06, 3), makeCarPaintMat(primary));
     hull.position.y = 0.3;
     body.add(hull);
 
-    const deckTrim = new THREE.Mesh(
-      getRoundedBoxGeo(1.74, 0.12, 0.6, 0.03, 2),
-      makeCarPaintMat(primary)
-    );
+    const deckTrim = new THREE.Mesh(getRoundedBoxGeo(1.74, 0.12, 0.6, 0.03, 2), makeCarPaintMat(secondary));
     deckTrim.position.y = 0.48;
     body.add(deckTrim);
 
-    const nose = new THREE.Mesh(getConeGeo(0.4, 0.74, 16), makeCarPaintMat('#ff5214'));
+    const nose = new THREE.Mesh(getConeGeo(0.4, 0.74, 16), makeCarPaintMat(secondary));
     nose.rotation.z = -Math.PI * 0.5;
     nose.position.set(1.24, 0.32, 0);
     body.add(nose);
 
-    // Tinted Acrylic Wraparound Windscreen
     const shield = new THREE.Mesh(
       getRoundedBoxGeo(0.42, 0.24, 0.56, 0.04, 2),
       makeMat('#0f172a', 0.04, 0.2, { transparent: true, opacity: 0.8, clearcoat: 1.0 })
@@ -161,17 +169,12 @@ export function buildWaterRacer(
     shield.rotation.z = -0.38;
     body.add(shield);
 
-    // Helmeted Pilot
     const helmet = new THREE.Mesh(getSphereGeo(0.19, 24, 18), makeCarPaintMat(secondary));
     helmet.position.set(-0.08, 0.74, 0);
     body.add(helmet);
 
-    // Twin High-Output Outboard Engines with Chrome Cowlings
     [-0.2, 0.2].forEach((zOff) => {
-      const motor = new THREE.Mesh(
-        getRoundedBoxGeo(0.28, 0.42, 0.18, 0.04, 2),
-        makeMat('#1e293b', 0.25, 0.6)
-      );
+      const motor = new THREE.Mesh(getRoundedBoxGeo(0.28, 0.42, 0.18, 0.04, 2), makeMat('#1e293b', 0.25, 0.6));
       motor.position.set(-0.98, 0.38, zOff);
       const prop = new THREE.Mesh(getCylGeo(0.04, 0.04, 0.1, 12), makeChromeMat());
       prop.rotation.z = Math.PI * 0.5;
@@ -184,27 +187,18 @@ export function buildWaterRacer(
   }
 
   if (archetype === 'wooden_boat') {
-    // Handcrafted Varnished Wood Rowboat with Carved Oars
-    const skiff = new THREE.Mesh(
-      getRoundedBoxGeo(1.7, 0.4, 0.72, 0.06, 3),
-      makeWoodMat('#92400e')
-    );
+    const skiff = new THREE.Mesh(getRoundedBoxGeo(1.7, 0.4, 0.72, 0.06, 3), makeWoodMat('#92400e'));
     skiff.position.y = 0.28;
     body.add(skiff);
 
-    const gunwale = new THREE.Mesh(
-      getRoundedBoxGeo(1.74, 0.09, 0.76, 0.02, 2),
-      makeWoodMat('#b45309')
-    );
+    const gunwale = new THREE.Mesh(getRoundedBoxGeo(1.74, 0.09, 0.76, 0.02, 2), makeWoodMat('#b45309'));
     gunwale.position.y = 0.48;
     body.add(gunwale);
 
-    // Polished Benches
     const bench = new THREE.Mesh(getRoundedBoxGeo(0.28, 0.06, 0.7, 0.01, 2), makeWoodMat('#78350f'));
     bench.position.set(0, 0.42, 0);
     body.add(bench);
 
-    // Carved Oars with Curved Blades
     const leftOar = new THREE.Mesh(getRoundedBoxGeo(0.08, 0.06, 0.98, 0.02, 2), makeWoodMat('#d97706'));
     leftOar.position.set(-0.08, 0.42, 0.62);
     leftOar.rotation.y = -0.3;
@@ -217,18 +211,15 @@ export function buildWaterRacer(
     return { root, body, leftArm: leftOar, rightArm: rightOar, wakeRing, labelAnchorY: 1.45 };
   }
 
-  // 'sea_creature' - Goggled Playful Octopus Racer with 8 Articulated Tentacles
+  // 'sea_creature'
   const head = new THREE.Group();
   body.add(head);
-
-  // Smooth Contoured Bulbous Mantle
-  const mantle = new THREE.Mesh(getSphereGeo(0.48, 28, 22), makeCarPaintMat('#ff642e'));
+  const mantle = new THREE.Mesh(getSphereGeo(0.48, 28, 22), makeCarPaintMat(primary));
   mantle.scale.set(1.08, 1.18, 0.98);
   mantle.position.y = 0.72;
   head.add(mantle);
 
-  // Swim Goggles with Tinted Polycarbonate Lenses
-  const strap = new THREE.Mesh(getCylGeo(0.48, 0.48, 0.1, 28), makeMat('#0284c7', 0.35, 0.1));
+  const strap = new THREE.Mesh(getCylGeo(0.48, 0.48, 0.1, 28), makeMat(secondary, 0.35, 0.1));
   strap.position.y = 0.78;
   head.add(strap);
 
@@ -248,12 +239,11 @@ export function buildWaterRacer(
   addEyePair(head, 0.42, 0.78, 0.18, 0.088, '#143878');
   addSmileMouth(head, 0.45, 0.56, 0, 0.14);
 
-  // 8 Curving Tentacles with Smooth Taper
   const tentacleL = new THREE.Group();
   const tentacleR = new THREE.Group();
   for (let i = 0; i < 4; i++) {
     const ang = -0.45 + i * 0.3;
-    const tR = new THREE.Mesh(getCylGeo(0.085, 0.04, 0.6, 20), makeCarPaintMat('#ff7b4a'));
+    const tR = new THREE.Mesh(getCylGeo(0.085, 0.04, 0.6, 20), makeCarPaintMat(primary));
     tR.position.set(Math.sin(ang) * 0.4, 0.2, 0.3 + Math.cos(ang) * 0.24);
     tR.rotation.x = 0.65;
     tentacleR.add(tR);

@@ -428,22 +428,30 @@ const TRACK_MAP: Record<string, MusicTrackInfo> = RACING_TRACKS.reduce(
 const WORLD_RECOMMENDED_TRACK: Record<RaceThemeId, string> = {
   safari: 'safari-sunbeat',
   lilymarsh: 'emerald-marsh-groove',
-  pasture: 'barnyard-hoedown',
-  jungle: 'jungle-drum-chase',
-  glacier: 'glacier-aurora-synth',
-  dragonpeak: 'dragonfire-orchestral',
-  skyway: 'skyway-cloud-glide',
-  gnomegarden: 'gnome-meadow-folk',
-  cyberlab: 'cyber-robo-pulse',
-  speedway: 'turbo-grand-prix',
+  dog_park: 'barnyard-hoedown',
   dirtarena: 'mud-bowl-rock',
   suburbia: 'main-street-cruiser',
-  kitchen: 'kitchen-bounce',
-  laundry: 'suds-hallway-funk',
+  dragonpeak: 'dragonfire-orchestral',
+  turtle_park: 'marina-regatta-breeze',
+  skyway: 'cyber-robo-pulse',
+  balloon_fest: 'skyway-cloud-glide',
+  airship_harbor: 'anything-goes-fanfare',
   pirate_cove: 'pirate-high-seas',
-  regatta: 'marina-regatta-breeze',
-  anything_goes: 'anything-goes-fanfare',
-  chaos_carnival: 'carnival-boardwalk-rag',
+  jungle: 'jungle-drum-chase',
+  laundry: 'suds-hallway-funk',
+  pasture: 'barnyard-hoedown',
+  cow_pasture: 'barnyard-hoedown',
+  fox_woods: 'gnome-meadow-folk',
+  tiger_wilds: 'jungle-drum-chase',
+  uber_city: 'main-street-cruiser',
+  speedway: 'turbo-grand-prix',
+  mug_cafe: 'kitchen-bounce',
+  cat_garden: 'gnome-meadow-folk',
+  unicorn_kingdom: 'glacier-aurora-synth',
+  vacuum_house: 'suds-hallway-funk',
+  kitchen: 'kitchen-bounce',
+  kettle_teahouse: 'kitchen-bounce',
+  ice_cream_coast: 'carnival-boardwalk-rag',
 };
 
 export function getRecommendedTrackSlug(eventId: RaceThemeId | string): string {
@@ -470,6 +478,7 @@ class ProceduralRacingMusicEngine {
   private shuffleEnabled = true;
   private volume = 0.72;
   private currentSlug = 'turbo-grand-prix';
+  private savedSlugBeforePreview: string | null = null;
   private playedSlugs = new Set<string>();
   private onTrackChangeCb: ((track: MusicTrackInfo) => void) | null = null;
 
@@ -576,6 +585,7 @@ class ProceduralRacingMusicEngine {
 
   public selectTrack(slug: string, autoStart = false): MusicTrackInfo {
     const clean = migrateLegacyTrackSlug(slug);
+    this.savedSlugBeforePreview = null;
     this.currentSlug = clean;
     const info = this.getCurrentTrack();
     if (autoStart) {
@@ -591,6 +601,7 @@ class ProceduralRacingMusicEngine {
     }
     const ctx = this.ensureContext();
     if (!ctx) return false;
+    this.savedSlugBeforePreview = null;
     this.previewing = false;
     this.isPlaying = true;
     this.stepIdx = 0;
@@ -601,6 +612,9 @@ class ProceduralRacingMusicEngine {
   }
 
   public previewTrack(slug: string): void {
+    if (!this.previewing && this.savedSlugBeforePreview === null) {
+      this.savedSlugBeforePreview = this.currentSlug;
+    }
     this.currentSlug = migrateLegacyTrackSlug(slug);
     this.previewing = true;
     const ctx = this.ensureContext();
@@ -614,9 +628,21 @@ class ProceduralRacingMusicEngine {
   }
 
   public stopPreview(resumeSelectedMusic: boolean): void {
+    const prevSlug = this.savedSlugBeforePreview;
+    this.savedSlugBeforePreview = null;
     this.previewing = false;
+    if (prevSlug) {
+      this.currentSlug = prevSlug;
+      this.stepIdx = 0;
+      this.barCount = 0;
+      this.onTrackChangeCb?.(this.getCurrentTrack());
+    }
     if (!resumeSelectedMusic) {
       this.stop();
+    } else if (this.ctx) {
+      this.isPlaying = true;
+      this.nextStepTime = this.ctx.currentTime + 0.04;
+      this.scheduleLoop();
     }
   }
 

@@ -1,22 +1,30 @@
 export type RaceThemeId =
-  | 'safari'
-  | 'lilymarsh'
-  | 'pasture'
-  | 'jungle'
-  | 'glacier'
-  | 'dragonpeak'
-  | 'skyway'
-  | 'gnomegarden'
-  | 'cyberlab'
-  | 'speedway'
-  | 'dirtarena'
-  | 'suburbia'
-  | 'kitchen'
-  | 'laundry'
-  | 'pirate_cove'
-  | 'regatta'
-  | 'anything_goes'
-  | 'chaos_carnival';
+  | 'safari'           // 01 Camel Racing
+  | 'lilymarsh'        // 02 Frog Racing
+  | 'dog_park'         // 03 Dog Racing
+  | 'dirtarena'        // 04 Monster Truck Racing
+  | 'suburbia'         // 05 Amazon Delivery Racing
+  | 'dragonpeak'       // 06 Dragon Racing
+  | 'turtle_park'      // 07 Roller-Skating Turtle Racing
+  | 'skyway'           // 08 UFO Racing (Human Pilots Only)
+  | 'balloon_fest'     // 09 Hot-Air Balloon Racing
+  | 'airship_harbor'   // 10 Airship Racing
+  | 'pirate_cove'      // 11 Pirate Ship Racing
+  | 'jungle'           // 12 Gorilla Racing
+  | 'laundry'          // 13 Washing Machine Racing
+  | 'pasture'          // 14 Horse Racing
+  | 'cow_pasture'      // 15 Cow Racing
+  | 'fox_woods'        // 16 Fox Racing
+  | 'tiger_wilds'      // 17 Tiger Racing
+  | 'uber_city'        // 18 Uber Eats Delivery Racing
+  | 'speedway'         // 19 Classic Car Racing
+  | 'mug_cafe'         // 20 Mug Racing
+  | 'cat_garden'       // 21 Cat Racing
+  | 'unicorn_kingdom'  // 22 Unicorn Racing
+  | 'vacuum_house'     // 23 Vacuum Cleaner Racing
+  | 'kitchen'          // 24 Toaster Racing
+  | 'kettle_teahouse'  // 25 Kettle Racing
+  | 'ice_cream_coast'; // 26 Ice Cream Van Racing
 
 export type RacerCategoryId =
   | 'animals'
@@ -112,11 +120,10 @@ export type RaceDramaStyle =
 
 export type EventCategory =
   | 'Animal Racing'
-  | 'Fantasy & Imaginative'
-  | 'Vehicle Racing'
+  | 'Fantasy & Aerial Racing'
+  | 'Vehicle & Delivery Racing'
   | 'Appliance & Household'
-  | 'Pirate & Water Racing'
-  | 'Anything Goes Championship';
+  | 'Sea Racing';
 
 export type WorldSoundProfile =
   | 'safari'

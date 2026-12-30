@@ -30,14 +30,36 @@ function getSharedShadowTexture(): THREE.CanvasTexture {
   return shadowTexture;
 }
 
+let offscreenStudioFailed = false;
+const renderQueue: Array<{ racerId: RacerArchetypeId; resolve: (url: string) => void }> = [];
+let queueTimer = 0;
+
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function shouldSkipOffscreenWebGL(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return true;
+  if (offscreenStudioFailed) return true;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 2) return true;
+  return false;
+}
+
 function initOffscreenStudio() {
   if (offscreenRenderer && offscreenScene && offscreenCamera) {
     return { renderer: offscreenRenderer, scene: offscreenScene, camera: offscreenCamera };
   }
+  if (shouldSkipOffscreenWebGL()) return null;
 
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 192;
+  canvas.height = 192;
 
   try {
     offscreenRenderer = new THREE.WebGLRenderer({
@@ -47,12 +69,29 @@ function initOffscreenStudio() {
       powerPreference: 'low-power',
       preserveDrawingBuffer: true,
     });
-    offscreenRenderer.setSize(256, 256, false);
+    const gl = offscreenRenderer.getContext();
+    let gpuName = '';
+    if (gl && typeof gl.getParameter === 'function' && !gl.isContextLost()) {
+      try {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        gpuName = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+      } catch {
+        gpuName = '';
+      }
+    }
+    if (/SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpuName)) {
+      offscreenRenderer.dispose();
+      offscreenRenderer = null;
+      offscreenStudioFailed = true;
+      return null;
+    }
+    offscreenRenderer.setSize(192, 192, false);
     offscreenRenderer.setPixelRatio(1);
     offscreenRenderer.outputColorSpace = THREE.SRGBColorSpace;
     offscreenRenderer.toneMapping = THREE.ACESFilmicToneMapping;
     offscreenRenderer.toneMappingExposure = 1.15;
   } catch (err) {
+    offscreenStudioFailed = true;
     console.warn('WebGL offscreen studio initialization failed, using stylized SVG cards:', err);
     return null;
   }
@@ -99,7 +138,7 @@ export function getRacerIllustrationSvg(racer: RacerArchetypeDef): string {
     water: { badge: 'NAUTICAL', icon: '🌊', glow: '#22d3ee' },
   }[category] || { badge: 'RACER', icon: '🏁', glow: '#facc15' };
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="100%" height="100%">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
     <defs>
       <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
         <stop offset="0%" stop-color="#182030"/>
@@ -115,9 +154,6 @@ export function getRacerIllustrationSvg(racer: RacerArchetypeDef): string {
         <stop offset="60%" stop-color="${accentHex}" stop-opacity="0.12"/>
         <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
       </radialGradient>
-      <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
-        <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.6"/>
-      </filter>
     </defs>
 
     <!-- Card Background -->
@@ -141,7 +177,8 @@ export function getRacerIllustrationSvg(racer: RacerArchetypeDef): string {
     </g>
 
     <!-- Center Hero Shield & Crest -->
-    <g filter="url(#cardShadow)">
+    <g>
+      <circle cx="160" cy="151" r="78" fill="#000000" fill-opacity="0.35"/>
       <circle cx="160" cy="145" r="76" fill="url(#accentGrad)" stroke="#ffffff" stroke-width="3" stroke-opacity="0.25"/>
       <circle cx="160" cy="145" r="68" fill="#0d131f" fill-opacity="0.35"/>
       
@@ -149,7 +186,7 @@ export function getRacerIllustrationSvg(racer: RacerArchetypeDef): string {
       <path d="M 96 140 A 64 64 0 0 1 224 140" fill="none" stroke="#ffffff" stroke-width="3" stroke-opacity="0.45" stroke-linecap="round"/>
       
       <!-- Character Emblem Core -->
-      <text x="160" y="162" font-family="system-ui, -apple-system, sans-serif" font-size="62" text-anchor="middle" dominant-baseline="central" filter="drop-shadow(0 4px 10px rgba(0,0,0,0.65))">
+      <text x="160" y="152" font-family="system-ui, -apple-system, sans-serif" font-size="64" text-anchor="middle" dominant-baseline="central">
         ${getFallbackEmoji(id)}
       </text>
     </g>
@@ -158,22 +195,22 @@ export function getRacerIllustrationSvg(racer: RacerArchetypeDef): string {
     <g transform="translate(160, 36)">
       <rect x="-65" y="-14" width="130" height="28" rx="14" fill="#0b0f19" stroke="${catTheme.glow}" stroke-width="1.5" stroke-opacity="0.6"/>
       <text x="0" y="4" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="10" fill="#f8fafc" letter-spacing="1.5" text-anchor="middle">
-        ${catTheme.badge}
+        ${escapeXml(catTheme.badge)}
       </text>
     </g>
 
     <!-- Racer Name and Trait Banner -->
     <g transform="translate(160, 260)">
-      <text x="0" y="-8" font-family="Impact, system-ui, sans-serif" font-weight="900" font-size="20" fill="#ffffff" letter-spacing="0.5" text-anchor="middle" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.8))">
-        ${name.toUpperCase()}
+      <text x="0" y="-8" font-family="Impact, system-ui, sans-serif" font-weight="900" font-size="20" fill="#ffffff" letter-spacing="0.5" text-anchor="middle">
+        ${escapeXml(name.toUpperCase())}
       </text>
-      <text x="0" y="14" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="11" fill="${catTheme.glow}" text-anchor="middle" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.7))">
-        ★ ${trait} ★
+      <text x="0" y="14" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="11" fill="${catTheme.glow}" text-anchor="middle">
+        ★ ${escapeXml(trait)} ★
       </text>
     </g>
   </svg>`;
 
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 function getFallbackEmoji(id: RacerArchetypeId): string {
@@ -194,9 +231,85 @@ function getFallbackEmoji(id: RacerArchetypeId): string {
   return map[id] || '🏁';
 }
 
+function processNextThumbnail(): void {
+  queueTimer = 0;
+  const item = renderQueue.shift();
+  if (!item) return;
+
+  const { racerId, resolve } = item;
+  const cached = thumbnailCache.get(racerId);
+  if (cached) {
+    pendingGenerations.delete(racerId);
+    resolve(cached);
+  } else {
+    const def = RACER_ARCHETYPE_MAP[racerId];
+    if (!def) {
+      pendingGenerations.delete(racerId);
+      resolve('');
+    } else {
+      try {
+        const studio = initOffscreenStudio();
+        if (!studio) {
+          const svg = getRacerIllustrationSvg(def);
+          thumbnailCache.set(racerId, svg);
+          resolve(svg);
+        } else {
+          const { renderer, scene, camera } = studio;
+          const shadowTex = getSharedShadowTexture();
+          const rig = createRacerRig(racerId, def.accentHex, def.secondaryHex, 0, 1, 1, shadowTex);
+          scene.add(rig.root);
+
+          const fp = def.footprintScale || 1.7;
+          camera.position.set(2.4 * (fp * 0.58), 1.6 * (fp * 0.55), 2.9 * (fp * 0.58));
+          camera.lookAt(0, (rig.labelAnchorY || 1.6) * 0.42, 0);
+
+          renderer.render(scene, camera);
+
+          let dataUrl = '';
+          try {
+            dataUrl = renderer.domElement.toDataURL('image/webp', 0.9);
+          } catch {
+            dataUrl = renderer.domElement.toDataURL('image/png');
+          }
+
+          scene.remove(rig.root);
+          rig.root.traverse((obj) => {
+            if ((obj as THREE.Mesh).isMesh) {
+              const mesh = obj as THREE.Mesh;
+              if (mesh.geometry && !mesh.geometry.userData?.sharedAsset) mesh.geometry.dispose();
+              if (Array.isArray(mesh.material)) {
+                mesh.material.forEach((m) => {
+                  if (m && !m.userData?.sharedAsset) m.dispose();
+                });
+              } else if (mesh.material && !mesh.material.userData?.sharedAsset) {
+                mesh.material.dispose();
+              }
+            }
+          });
+
+          const finalUrl = dataUrl && dataUrl.length > 200 ? dataUrl : getRacerIllustrationSvg(def);
+          thumbnailCache.set(racerId, finalUrl);
+          resolve(finalUrl);
+        }
+      } catch (err) {
+        console.warn(`Failed 3D snapshot for racer ${racerId}, falling back to SVG card:`, err);
+        const fallback = getRacerIllustrationSvg(def);
+        thumbnailCache.set(racerId, fallback);
+        resolve(fallback);
+      } finally {
+        pendingGenerations.delete(racerId);
+      }
+    }
+  }
+
+  if (renderQueue.length > 0) {
+    queueTimer = window.setTimeout(processNextThumbnail, 18);
+  }
+}
+
 /**
  * Returns a high-definition 3D studio rendered snapshot data URL for the given racer archetype.
- * If 3D rendering is not yet complete, returns a rich high-res SVG card and queues the 3D render.
+ * Renders asynchronously 1-at-a-time off the main burst so opening the modal stays instant.
  */
 export async function getRacerThumbnail(racerId: RacerArchetypeId): Promise<string> {
   const cached = thumbnailCache.get(racerId);
@@ -205,72 +318,14 @@ export async function getRacerThumbnail(racerId: RacerArchetypeId): Promise<stri
   const def = RACER_ARCHETYPE_MAP[racerId];
   if (!def) return '';
 
-  // Return already running promise if in progress
   if (pendingGenerations.has(racerId)) {
     return pendingGenerations.get(racerId)!;
   }
 
   const promise = new Promise<string>((resolve) => {
-    // Attempt 3D WebGL studio render
-    try {
-      const studio = initOffscreenStudio();
-      if (!studio) {
-        const svg = getRacerIllustrationSvg(def);
-        thumbnailCache.set(racerId, svg);
-        resolve(svg);
-        return;
-      }
-
-      const { renderer, scene, camera } = studio;
-
-      // Build the actual high-end 3D model
-      const shadowTex = getSharedShadowTexture();
-      const rig = createRacerRig(racerId, def.accentHex, def.secondaryHex, 0, 1, 1, shadowTex);
-      scene.add(rig.root);
-
-      // Adjust camera distance based on racer archetype footprint
-      const fp = def.footprintScale || 1.7;
-      camera.position.set(2.4 * (fp * 0.58), 1.6 * (fp * 0.55), 2.9 * (fp * 0.58));
-      camera.lookAt(0, (rig.labelAnchorY || 1.6) * 0.42, 0);
-
-      renderer.render(scene, camera);
-
-      let dataUrl = '';
-      try {
-        dataUrl = renderer.domElement.toDataURL('image/webp', 0.92);
-      } catch {
-        dataUrl = renderer.domElement.toDataURL('image/png');
-      }
-
-      // Cleanup 3D scene objects to keep memory lean
-      scene.remove(rig.root);
-      rig.root.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          if (mesh.geometry && !mesh.geometry.userData.sharedAsset) mesh.geometry.dispose();
-          if (Array.isArray(mesh.material)) {
-            mesh.material.forEach((m) => !m.userData.sharedAsset && m.dispose());
-          } else if (mesh.material && !mesh.material.userData.sharedAsset) {
-            mesh.material.dispose();
-          }
-        }
-      });
-
-      if (dataUrl && dataUrl.length > 200) {
-        thumbnailCache.set(racerId, dataUrl);
-        resolve(dataUrl);
-      } else {
-        const fallback = getRacerIllustrationSvg(def);
-        thumbnailCache.set(racerId, fallback);
-        resolve(fallback);
-      }
-    } catch (err) {
-      console.warn(`Failed 3D snapshot for racer ${racerId}, falling back to SVG card:`, err);
-      const fallback = getRacerIllustrationSvg(def);
-      thumbnailCache.set(racerId, fallback);
-      resolve(fallback);
-    } finally {
-      pendingGenerations.delete(racerId);
+    renderQueue.push({ racerId, resolve });
+    if (!queueTimer) {
+      queueTimer = window.setTimeout(processNextThumbnail, 12);
     }
   });
 

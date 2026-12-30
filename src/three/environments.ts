@@ -80,40 +80,54 @@ export interface TrackSample {
 function evalTrackCenter(theme: RaceThemeId, x: number): { y: number; z: number; bankScale: number } {
   const t = Math.max(0, Math.min(1, x / TRACK_LENGTH));
   switch (theme) {
-    case 'glacier':
-      return { y: 3.0 - t * 2.75 + Math.sin(x * 0.068) * 0.62, z: Math.sin(x * 0.052) * 5.2, bankScale: 0.15 };
     case 'lilymarsh':
     case 'pirate_cove':
-    case 'regatta':
-      return { y: 0, z: Math.sin(x * (theme === 'regatta' ? 0.044 : 0.056)) * 5.6, bankScale: 0 };
-    case 'speedway':
-      return { y: 0.65 + Math.sin(x * 0.04) * 0.65, z: Math.sin(x * 0.052) * 5.6, bankScale: 0.22 };
-    case 'dirtarena':
-      return { y: 0.9 + Math.sin(x * 0.072) * 0.85, z: -Math.sin(x * 0.05) * 4.8, bankScale: 0.16 };
-    case 'skyway':
-      return { y: Math.sin(t * Math.PI) * 2.85, z: Math.sin(x * 0.042) * 4.2, bankScale: 0.12 };
-    case 'dragonpeak':
-      return { y: 1.2 + Math.sin(x * 0.062) * 1.15, z: -Math.sin(x * 0.048) * 4.4, bankScale: 0.14 };
+      return { y: 0, z: Math.sin(x * (theme === 'pirate_cove' ? 0.048 : 0.056)) * 5.6, bankScale: 0 };
     case 'safari':
       return { y: 0.72 + Math.sin(x * 0.058) * 0.72, z: -Math.sin(x * 0.044) * 4.2, bankScale: 0.09 };
-    case 'pasture':
-      return { y: 0.62 + Math.sin(x * 0.048) * 0.58, z: Math.sin(x * 0.04) * 3.8, bankScale: 0.08 };
-    case 'jungle':
-      return { y: 0.85 + Math.cos(x * 0.055) * 0.78, z: -Math.sin(x * 0.046) * 4.6, bankScale: 0.1 };
-    case 'gnomegarden':
-      return { y: 0.45 + Math.sin(x * 0.052) * 0.44, z: Math.sin(x * 0.042 + 0.8) * 3.5, bankScale: 0.08 };
-    case 'cyberlab':
-      return { y: 0.4 + Math.cos(x * 0.045) * 0.4, z: -Math.sin(x * 0.045) * 4.2, bankScale: 0.16 };
+    case 'dog_park':
+      return { y: 0.48 + Math.sin(x * 0.046) * 0.48, z: Math.sin(x * 0.044) * 4.0, bankScale: 0.08 };
+    case 'dirtarena':
+      return { y: 0.9 + Math.sin(x * 0.072) * 0.85, z: -Math.sin(x * 0.05) * 4.8, bankScale: 0.16 };
     case 'suburbia':
       return { y: 0.25 + Math.sin(x * 0.036) * 0.25, z: Math.sin(x * 0.034) * 3.0, bankScale: 0.05 };
-    case 'kitchen':
+    case 'dragonpeak':
+      return { y: 1.2 + Math.sin(x * 0.062) * 1.15, z: -Math.sin(x * 0.048) * 4.4, bankScale: 0.14 };
+    case 'turtle_park':
+      return { y: 0.55 + Math.sin(x * 0.054) * 0.5, z: Math.sin(x * 0.05) * 4.2, bankScale: 0.14 };
+    case 'skyway':
+      return { y: 0.35 + Math.sin(x * 0.038) * 0.3, z: Math.sin(x * 0.036) * 3.4, bankScale: 0.1 };
+    case 'balloon_fest':
+      return { y: Math.sin(t * Math.PI) * 2.4, z: Math.sin(x * 0.04) * 4.6, bankScale: 0.08 };
+    case 'airship_harbor':
+      return { y: 0.95 + Math.sin(t * Math.PI) * 1.85, z: -Math.sin(x * 0.042) * 4.4, bankScale: 0.1 };
+    case 'jungle':
+      return { y: 0.85 + Math.cos(x * 0.055) * 0.78, z: -Math.sin(x * 0.046) * 4.6, bankScale: 0.1 };
+    case 'pasture':
+      return { y: 0.62 + Math.sin(x * 0.048) * 0.58, z: Math.sin(x * 0.04) * 3.8, bankScale: 0.08 };
+    case 'cow_pasture':
+      return { y: 0.52 + Math.cos(x * 0.042) * 0.48, z: -Math.sin(x * 0.038) * 3.6, bankScale: 0.06 };
+    case 'fox_woods':
+      return { y: 0.68 + Math.sin(x * 0.052) * 0.62, z: Math.sin(x * 0.046 + 0.6) * 4.2, bankScale: 0.09 };
+    case 'tiger_wilds':
+      return { y: 0.8 + Math.sin(x * 0.058) * 0.74, z: -Math.sin(x * 0.05) * 4.5, bankScale: 0.1 };
+    case 'uber_city':
+      return { y: 0.3 + Math.sin(x * 0.04) * 0.28, z: Math.sin(x * 0.042) * 3.8, bankScale: 0.11 };
+    case 'speedway':
+      return { y: 0.65 + Math.sin(x * 0.04) * 0.65, z: Math.sin(x * 0.052) * 5.6, bankScale: 0.22 };
+    case 'cat_garden':
+      return { y: 0.45 + Math.sin(x * 0.05) * 0.42, z: Math.sin(x * 0.042 + 0.8) * 3.5, bankScale: 0.08 };
+    case 'unicorn_kingdom':
+      return { y: 0.75 + Math.sin(t * Math.PI) * 1.45, z: -Math.sin(x * 0.042) * 4.2, bankScale: 0.11 };
+    case 'ice_cream_coast':
+      return { y: 0.38 + Math.sin(x * 0.038) * 0.34, z: Math.sin(x * 0.042) * 4.0, bankScale: 0.08 };
     case 'laundry':
-      return { y: 0.2 + Math.cos(x * 0.032) * 0.18, z: Math.sin(x * 0.03) * 2.4, bankScale: 0.04 };
-    case 'chaos_carnival':
-      return { y: 0.55 + Math.sin(x * 0.06) * 0.55, z: -Math.sin(x * 0.048) * 3.8, bankScale: 0.11 };
-    case 'anything_goes':
+    case 'kitchen':
+    case 'vacuum_house':
+    case 'mug_cafe':
+    case 'kettle_teahouse':
     default:
-      return { y: 0.65 + Math.sin(x * 0.042) * 0.65, z: Math.sin(x * 0.046) * 4.4, bankScale: 0.12 };
+      return { y: 0.2 + Math.cos(x * 0.032) * 0.18, z: Math.sin(x * 0.03) * 2.4, bankScale: 0.04 };
   }
 }
 
@@ -258,13 +272,13 @@ const _specDummy = new THREE.Object3D();
 
 function makeAnimators(disposables: Array<{ dispose: () => void }>, theme: RaceThemeId): WorldAnimators {
   const palette =
-    theme === 'skyway' || theme === 'chaos_carnival' || theme === 'laundry'
+    theme === 'unicorn_kingdom' || theme === 'laundry' || theme === 'ice_cream_coast'
       ? ['#ff4f9a', '#44f5ff', '#ffe14f', '#c77dff', '#fff5dc']
-      : theme === 'glacier' || theme === 'cyberlab'
-      ? ['#39f3c7', '#61b8ff', '#d07aff', '#ffe15c', '#fff7e0']
+      : theme === 'skyway' || theme === 'uber_city'
+      ? ['#39f3c7', '#61b8ff', '#ffe15c', '#4ade80', '#fff7e0']
       : theme === 'speedway' || theme === 'dirtarena' || theme === 'dragonpeak'
       ? ['#ff3b30', '#ffd000', '#00e5ff', '#39ff6d', '#fff4cc']
-      : ['#ff3148', '#22e66a', '#ffd93b', '#2aa8ff', '#fff0c4'];
+      : ['#ff9f1c', '#22e66a', '#ffd93b', '#2aa8ff', '#fff0c4'];
 
   const blinkChannels: BlinkChannel[] = palette.map((hex, idx) => {
     const mat = new THREE.MeshStandardMaterial({
@@ -516,7 +530,7 @@ function addPineForest(
   foliageHex: string,
   count: number,
   disposables: Array<{ dispose: () => void }>,
-  frosted = theme === 'glacier'
+  frosted = false
 ): void {
   const isSnowy = frosted;
   const barkTex = createBarkTexture(2);
@@ -567,16 +581,15 @@ function addPineForest(
     const tiltX = (rng(i * 13.7) - 0.5) * 0.055;
     const tiltZ = (rng(i * 17.3) - 0.5) * 0.055;
     // Match addSculptedTerrain elevation exactly and sink base slightly so zero trees float on slopes
-    const bankInner = ['lilymarsh', 'pirate_cove', 'regatta'].includes(theme) ? halfWidth + 0.45 : halfWidth + 2.6;
+    const bankInner = ['lilymarsh', 'pirate_cove'].includes(theme) ? halfWidth + 0.45 : halfWidth + 2.6;
     const distOut = Math.max(0, Math.abs(lateral) - bankInner);
     const ramp = Math.min(1, distOut / 15);
     const farRamp = Math.max(0, (distOut - 22) / 38);
     const waveA = Math.sin(x * 0.055 + z * 0.048) * 1.55;
     const waveB = Math.cos(x * 0.11 - z * 0.085) * 0.85;
     const crag = Math.sin(x * 0.18 + z * 0.15) * 0.45 * farRamp;
-    const isValley = ['glacier', 'dragonpeak', 'safari', 'dirtarena', 'jungle'].includes(theme);
-    const isFjord = theme === 'glacier';
-    const ridgePeak = isFjord ? 32 : isValley ? 22 : 11.5;
+    const isValley = ['dragonpeak', 'safari', 'dirtarena', 'jungle', 'tiger_wilds', 'balloon_fest'].includes(theme);
+    const ridgePeak = isValley ? 22 : 11.5;
     const ridge = Math.pow(farRamp, 1.28) * (ridgePeak + Math.sin(x * 0.068 + z * 0.032) * 8.2 + Math.cos(x * 0.135) * 3.8);
     const endFade = x < -45 || x > TRACK_LENGTH + 45 ? 1.32 : 1.0;
     const terrainY = prof.y + (ramp * (0.68 + waveA + waveB) + ridge + crag) * endFade - 0.05;
@@ -621,22 +634,21 @@ function addTracksideFloraAndRocks(
   resolvedTier: Exclude<QualityTier, 'auto'>
 ): void {
   // Skip indoor / clean studio tracks where grass tufts would look unnatural
-  if (theme === 'kitchen' || theme === 'laundry' || theme === 'cyberlab') return;
+  if (theme === 'kitchen' || theme === 'laundry' || theme === 'vacuum_house' || theme === 'mug_cafe' || theme === 'uber_city' || theme === 'skyway') return;
 
   const isDesert = theme === 'safari' || theme === 'dirtarena';
-  const isGlacier = theme === 'glacier';
-  const isFantasy = theme === 'skyway' || theme === 'gnomegarden' || theme === 'chaos_carnival';
+  const isFantasy = theme === 'unicorn_kingdom' || theme === 'cat_garden' || theme === 'balloon_fest';
 
   const density = resolvedTier === 'high' ? 1.0 : resolvedTier === 'balanced' ? 0.65 : 0.35;
   const rockCount = Math.round(36 * density);
-  const tuftCount = Math.round((isGlacier ? 42 : 96) * density);
+  const tuftCount = Math.round(96 * density);
   const prof: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
 
   // Grounded multi-octave sculpted boulders flanking track verges & hillsides
   const rockGeo = getSculptedBoulderGeo(0);
-  const rockColor = isDesert ? '#b57b52' : isGlacier ? '#7e8fa0' : '#6c7270';
+  const rockColor = isDesert ? '#b57b52' : '#6c7270';
   const rockMat = new THREE.MeshStandardMaterial({ color: rockColor, roughness: 0.92, metalness: 0.04 });
   disposables.push(rockMat);
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
@@ -662,10 +674,10 @@ function addTracksideFloraAndRocks(
 
   // Alpha-cutout lush grass / desert sage / alpine reed & wildflower tufts
   if (tuftCount > 0) {
-    const tuftGeo = getCrossedTuftGeo(1.05, isGlacier ? 0.62 : 0.78);
-    const baseHex = isDesert ? '#6d7f4b' : isGlacier ? '#5c7c6d' : isFantasy ? '#32a866' : '#2d7a36';
-    const tipHex = isDesert ? '#a9b574' : isGlacier ? '#cfe4ea' : isFantasy ? '#84f0a8' : '#85d65c';
-    const flowerHex = isFantasy ? '#ff72c6' : isDesert ? '#f2c14e' : !isGlacier ? '#fff08a' : null;
+    const tuftGeo = getCrossedTuftGeo(1.05, 0.78);
+    const baseHex = isDesert ? '#6d7f4b' : isFantasy ? '#32a866' : '#2d7a36';
+    const tipHex = isDesert ? '#a9b574' : isFantasy ? '#84f0a8' : '#85d65c';
+    const flowerHex = isFantasy ? '#ff72c6' : isDesert ? '#f2c14e' : '#fff08a';
     const grassTex = getGrassTuftTexture(baseHex, tipHex, flowerHex, maxAnisotropy);
     const grassMat = new THREE.MeshStandardMaterial({
       map: grassTex,
@@ -804,10 +816,9 @@ function addSculptedTerrain(
   geo.rotateX(-Math.PI / 2);
 
   const pos = geo.attributes.position as THREE.BufferAttribute;
-  const isCoastal = ['lilymarsh', 'pirate_cove', 'regatta'].includes(theme);
+  const isCoastal = ['lilymarsh', 'pirate_cove'].includes(theme);
   const bankInner = isCoastal ? halfWidth + 0.45 : halfWidth + 2.6;
-  const isValley = ['glacier', 'dragonpeak', 'safari', 'dirtarena', 'jungle'].includes(theme);
-  const isFjord = theme === 'glacier';
+  const isValley = ['dragonpeak', 'safari', 'dirtarena', 'jungle', 'tiger_wilds', 'balloon_fest'].includes(theme);
   const prof: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
 
   for (let i = 0; i < pos.count; i++) {
@@ -830,7 +841,7 @@ function addSculptedTerrain(
     const waveA = Math.sin(wx * 0.055 + wz * 0.048) * 1.55;
     const waveB = Math.cos(wx * 0.11 - wz * 0.085) * 0.85;
     const crag = Math.sin(wx * 0.18 + wz * 0.15) * 0.45 * farRamp;
-    const ridgePeak = isFjord ? 32 : isValley ? 22 : 11.5;
+    const ridgePeak = isValley ? 22 : 11.5;
     const ridge = Math.pow(farRamp, 1.28) * (ridgePeak + Math.sin(wx * 0.068 + wz * 0.032) * 8.2 + Math.cos(wx * 0.135) * 3.8);
 
     const endFade = wx < -45 || wx > TRACK_LENGTH + 45 ? 1.32 : 1.0;
@@ -865,19 +876,17 @@ function addSculptedTerrain(
   }
   geo.setAttribute('color', new THREE.BufferAttribute(vColors, 3));
 
-  const isIceGround = theme === 'glacier';
-  const snowSet = isIceGround ? createSnowSparkleTextures(maxAnisotropy) : null;
   const rockNorm = theme === 'safari' || theme === 'dirtarena' ? createSandstoneNormalTexture(maxAnisotropy) : null;
   const mat = new THREE.MeshStandardMaterial({
     map: groundTex,
     bumpMap: groundBump,
-    bumpScale: isIceGround ? 0.12 : 0.22,
-    normalMap: snowSet ? snowSet.normalMap : rockNorm ? rockNorm : groundNormal,
+    bumpScale: 0.22,
+    normalMap: rockNorm ? rockNorm : groundNormal,
     normalScale: new THREE.Vector2(rockNorm ? 1.25 : 0.9, rockNorm ? 1.25 : 0.9),
-    roughnessMap: snowSet ? snowSet.roughnessMap : null,
+    roughnessMap: null,
     vertexColors: true,
-    roughness: isIceGround ? 0.44 : rockNorm ? 0.96 : 0.9,
-    metalness: isIceGround ? 0.08 : 0.0,
+    roughness: rockNorm ? 0.96 : 0.9,
+    metalness: 0.0,
   });
   disposables.push(groundTex, groundBump, groundNormal, geo, mat);
 
@@ -897,22 +906,30 @@ function addDistantHorizon(
   const palette: Record<RaceThemeId, [string, string, string]> = {
     safari: ['#6e341c', '#b85b2c', '#f5c284'],
     lilymarsh: ['#1c5234', '#398a54', '#a8e6b0'],
-    pasture: ['#1f5732', '#44924c', '#b5eb9e'],
-    jungle: ['#0e3824', '#22663c', '#74c486'],
-    glacier: ['#14385c', '#2c648f', '#e8f8ff'],
-    dragonpeak: ['#291b2e', '#59292e', '#ff8c42'],
-    skyway: ['#21593d', '#3e9668', '#d4fae4'],
-    gnomegarden: ['#1a4f38', '#3c8559', '#d2f5a6'],
-    cyberlab: ['#111533', '#222b66', '#48e6ff'],
-    speedway: ['#14302a', '#295948', '#78ba90'],
+    dog_park: ['#245b34', '#4e9658', '#b8eb9a'],
     dirtarena: ['#5e2a17', '#9e4e28', '#e6ad70'],
     suburbia: ['#24425c', '#487294', '#cce6f5'],
-    kitchen: ['#593c2e', '#8c624d', '#f5dec9'],
-    laundry: ['#2d5678', '#528db8', '#e0f4ff'],
+    dragonpeak: ['#291b2e', '#59292e', '#ff8c42'],
+    turtle_park: ['#265c42', '#4c9868', '#b8e8c0'],
+    skyway: ['#334155', '#52657a', '#cbd5e1'],
+    balloon_fest: ['#1f5946', '#468a68', '#e8f7f0'],
+    airship_harbor: ['#3f322c', '#6e5642', '#e0ba8a'],
     pirate_cove: ['#184a54', '#2c828a', '#f2d99d'],
-    regatta: ['#154769', '#2b7ba8', '#dff4ff'],
-    anything_goes: ['#26314f', '#465e8c', '#ffe49e'],
-    chaos_carnival: ['#3b1b59', '#6e328f', '#ff9ecd'],
+    jungle: ['#0e3824', '#22663c', '#74c486'],
+    laundry: ['#2d5678', '#528db8', '#e0f4ff'],
+    pasture: ['#1f5732', '#44924c', '#b5eb9e'],
+    cow_pasture: ['#285c2c', '#528e48', '#c6eb98'],
+    fox_woods: ['#5c2814', '#a64b22', '#f2a25c'],
+    tiger_wilds: ['#143d22', '#2d6e3c', '#82c67c'],
+    uber_city: ['#141c2e', '#28385a', '#4ade80'],
+    speedway: ['#14302a', '#295948', '#78ba90'],
+    mug_cafe: ['#452c1f', '#7a523c', '#e6c8a8'],
+    cat_garden: ['#1a4f38', '#3c8559', '#d2f5a6'],
+    unicorn_kingdom: ['#4e3b7a', '#8c6ec4', '#f8d4f0'],
+    vacuum_house: ['#4a382c', '#7a5e4a', '#e0cab4'],
+    kitchen: ['#593c2e', '#8c624d', '#f5dec9'],
+    kettle_teahouse: ['#244a38', '#4c7e5c', '#e2ebd8'],
+    ice_cream_coast: ['#1b6078', '#3896ad', '#ffe8be'],
   };
   const [rockHex, midHex, crestHex] = palette[theme];
 
@@ -1073,10 +1090,10 @@ function addTrackCurbs(
   const xEnd = TRACK_FINISH_X + 19;
   const steps = 144;
 
-  if (['lilymarsh', 'pirate_cove', 'regatta'].includes(theme)) {
+  if (['lilymarsh', 'pirate_cove'].includes(theme)) {
     const stoneTex = createStoneWallTexture(maxAnisotropy, theme === 'pirate_cove' ? '#a69676' : '#8a8275');
     const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.88 });
-    const copingMat = new THREE.MeshStandardMaterial({ color: theme === 'regatta' ? '#e8eef5' : '#aba294', roughness: 0.65 });
+    const copingMat = new THREE.MeshStandardMaterial({ color: '#aba294', roughness: 0.65 });
     disposables.push(stoneTex, stoneMat, copingMat);
 
     for (const side of [-1, 1] as const) {
@@ -1094,22 +1111,22 @@ function addTrackCurbs(
   }
 
   let curbMat: THREE.MeshStandardMaterial;
-  if (theme === 'speedway' || theme === 'anything_goes') {
-    const tex = createStripeTexture('#d4202c', '#f8f6f2', maxAnisotropy, 18);
+  if (theme === 'speedway' || theme === 'uber_city') {
+    const tex = createStripeTexture(theme === 'uber_city' ? '#16a34a' : '#d4202c', '#f8f6f2', maxAnisotropy, 18);
     disposables.push(tex);
     curbMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
-  } else if (theme === 'glacier') {
-    curbMat = new THREE.MeshStandardMaterial({ color: '#7fe5ff', roughness: 0.16, metalness: 0.22 });
-  } else if (theme === 'cyberlab') {
-    curbMat = new THREE.MeshStandardMaterial({ color: '#00f5d4', emissive: new THREE.Color('#00b89c'), emissiveIntensity: 0.55, roughness: 0.2 });
-  } else if (theme === 'chaos_carnival' || theme === 'skyway') {
-    const tex = createStripeTexture('#ff4f9a', '#fff8ee', maxAnisotropy, 16);
+  } else if (theme === 'skyway') {
+    curbMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.3, metalness: 0.45 });
+  } else if (theme === 'unicorn_kingdom' || theme === 'ice_cream_coast') {
+    const tex = createStripeTexture('#ec4899', '#fff8ee', maxAnisotropy, 16);
     disposables.push(tex);
     curbMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3 });
   } else if (theme === 'dragonpeak') {
     curbMat = new THREE.MeshStandardMaterial({ color: '#3b333a', roughness: 0.85 });
   } else if (theme === 'safari' || theme === 'dirtarena') {
     curbMat = new THREE.MeshStandardMaterial({ color: '#8a522c', roughness: 0.88 });
+  } else if (theme === 'airship_harbor') {
+    curbMat = new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.45, metalness: 0.5 });
   } else {
     const tex = createStoneWallTexture(maxAnisotropy, '#6d7582');
     disposables.push(tex);
@@ -1139,10 +1156,10 @@ function addTracksideSpectators(
   // without stalling a budget mobile GPU (e.g. Samsung Galaxy A12 PowerVR GE8320).
   const count =
     qualityTier === 'performance'
-      ? (theme === 'speedway' || theme === 'anything_goes' ? 56 : 42)
+      ? (theme === 'speedway' || theme === 'dirtarena' ? 56 : 42)
       : qualityTier === 'balanced'
-      ? (theme === 'speedway' || theme === 'anything_goes' ? 156 : 132)
-      : (theme === 'speedway' || theme === 'anything_goes' ? 216 : 144);
+      ? (theme === 'speedway' || theme === 'dirtarena' ? 156 : 132)
+      : (theme === 'speedway' || theme === 'dirtarena' ? 216 : 144);
   const faceTextures = [0, 1, 2, 3].map((v) => createSpectatorFaceTexture(v));
 
   // Tailored stadium jacket & athletic racing hoodie silhouette
@@ -1468,13 +1485,13 @@ function addTracksideSpectators(
   const flagPoles = new THREE.InstancedMesh(poleGeo, poleMat, count);
 
   const jacketPalette =
-    theme === 'skyway' || theme === 'chaos_carnival' || theme === 'laundry'
+    theme === 'unicorn_kingdom' || theme === 'ice_cream_coast' || theme === 'laundry'
       ? ['#ff5d8f', '#2ec4b6', '#ffd166', '#8d5ae8', '#ff9f1c', '#e6397b']
-      : theme === 'speedway' || theme === 'anything_goes' || theme === 'cyberlab'
+      : theme === 'speedway' || theme === 'uber_city' || theme === 'skyway'
       ? ['#d9232f', '#1d6fa5', '#f5c542', '#22a362', '#e86f24', '#eef2f7']
-      : theme === 'glacier' || theme === 'regatta' || theme === 'pirate_cove'
+      : theme === 'pirate_cove' || theme === 'airship_harbor'
       ? ['#0096c7', '#d62828', '#fcbf49', '#2a9d8f', '#f77f00', '#3d5a80']
-      : theme === 'safari' || theme === 'dirtarena' || theme === 'lilymarsh'
+      : theme === 'safari' || theme === 'dirtarena' || theme === 'lilymarsh' || theme === 'cow_pasture' || theme === 'dog_park'
       ? ['#d97724', '#2e7d32', '#1976d2', '#e0b030', '#8d4e2a', '#a8323c']
       : ['#c82330', '#1d6f44', '#265c9c', '#e6a630', '#8c3b64', '#b8422c'];
   const scarfPalette = ['#fff6e0', '#f7d560', '#e63946', '#2ec4b6', '#457b9d', '#ff9f1c'];
@@ -1492,7 +1509,7 @@ function addTracksideSpectators(
 
   const exprIdx = new Uint8Array(count);
 
-  const isArenaStands = theme === 'speedway' || theme === 'dirtarena' || theme === 'anything_goes';
+  const isArenaStands = theme === 'speedway' || theme === 'dirtarena';
   for (let i = 0; i < count; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const crowdRow = Math.floor(i / 2) % 3;
@@ -1765,7 +1782,7 @@ function addSkyBirds(
   disposables: Array<{ dispose: () => void }>,
   anim: WorldAnimators
 ): void {
-  const count = theme === 'kitchen' || theme === 'laundry' ? 0 : 12;
+  const count = theme === 'kitchen' || theme === 'laundry' || theme === 'vacuum_house' || theme === 'mug_cafe' ? 0 : 12;
   if (count === 0) return;
 
   // Sculpted bird body oriented along +X flight direction
@@ -1816,14 +1833,12 @@ function addSkyBirds(
   wingGeo.computeVertexNormals();
 
   const palette =
-    theme === 'lilymarsh' || theme === 'regatta' || theme === 'pirate_cove'
+    theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'ice_cream_coast'
       ? ['#ffffff', '#e8f4fc', '#cbd9e6']
-      : theme === 'skyway' || theme === 'chaos_carnival' || theme === 'gnomegarden'
+      : theme === 'unicorn_kingdom' || theme === 'balloon_fest' || theme === 'cat_garden'
       ? ['#fff5fc', '#ffd1eb', '#d9f4ff', '#fff2c2']
-      : theme === 'safari' || theme === 'dirtarena' || theme === 'dragonpeak'
+      : theme === 'safari' || theme === 'dirtarena' || theme === 'dragonpeak' || theme === 'fox_woods'
       ? ['#fff6e8', '#d9986a', '#8c5d3f', '#f4d3b0']
-      : theme === 'glacier'
-      ? ['#f8fcff', '#d6ecfa', '#eef7ff']
       : isNight
       ? ['#f2f6ff', '#d8e4ff', '#fff3d6']
       : ['#ffffff', '#f2f5fa', '#e6edf7'];
@@ -1842,7 +1857,7 @@ function addSkyBirds(
     (hex) =>
       new THREE.MeshStandardMaterial({
         color: new THREE.Color(hex).lerp(
-          new THREE.Color(theme === 'lilymarsh' || theme === 'regatta' ? '#6c8aa3' : theme === 'safari' ? '#5c3c24' : '#bcc8d9'),
+          new THREE.Color(theme === 'lilymarsh' || theme === 'pirate_cove' ? '#6c8aa3' : theme === 'safari' ? '#5c3c24' : '#bcc8d9'),
           0.28
         ),
         roughness: 0.68,
@@ -1916,26 +1931,23 @@ function addTracksideFences(
   maxAnisotropy: number,
   disposables: Array<{ dispose: () => void }>
 ): void {
-  if (['lilymarsh', 'pirate_cove', 'regatta', 'speedway'].includes(theme)) return;
+  if (['lilymarsh', 'pirate_cove', 'speedway'].includes(theme)) return;
 
   let postMat: THREE.MeshStandardMaterial;
   let railMat: THREE.MeshStandardMaterial;
 
-  if (theme === 'chaos_carnival' || theme === 'laundry') {
-    const tex = createStripeTexture('#ff477e', '#fff9f2', maxAnisotropy, 16);
+  if (theme === 'ice_cream_coast' || theme === 'laundry') {
+    const tex = createStripeTexture('#ec4899', '#fff9f2', maxAnisotropy, 16);
     disposables.push(tex);
     postMat = new THREE.MeshPhysicalMaterial({ color: '#fff9f2', roughness: 0.16, clearcoat: 0.92, clearcoatRoughness: 0.08, envMapIntensity: 1.3 });
     railMat = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.14, metalness: 0.04, clearcoat: 0.95, clearcoatRoughness: 0.07, envMapIntensity: 1.35 });
-  } else if (theme === 'skyway' || theme === 'anything_goes') {
+  } else if (theme === 'unicorn_kingdom' || theme === 'airship_harbor') {
     postMat = new THREE.MeshStandardMaterial({ color: '#f0c85c', roughness: 0.22, metalness: 0.88, envMapIntensity: 1.4 });
-    railMat = new THREE.MeshStandardMaterial({ color: theme === 'skyway' ? '#60a5fa' : '#b81d2c', roughness: 0.42, metalness: 0.22 });
-  } else if (theme === 'glacier') {
-    postMat = new THREE.MeshPhysicalMaterial({ color: '#b8e8ff', roughness: 0.18, metalness: 0.08, clearcoat: 0.88, clearcoatRoughness: 0.12 });
-    railMat = new THREE.MeshPhysicalMaterial({ color: '#00a8cc', roughness: 0.22, metalness: 0.18, clearcoat: 0.85, clearcoatRoughness: 0.15 });
-  } else if (theme === 'cyberlab' || theme === 'dragonpeak') {
+    railMat = new THREE.MeshStandardMaterial({ color: theme === 'unicorn_kingdom' ? '#c084fc' : '#92400e', roughness: 0.42, metalness: 0.22 });
+  } else if (theme === 'skyway' || theme === 'uber_city' || theme === 'dragonpeak') {
     postMat = new THREE.MeshStandardMaterial({ color: '#1d222c', roughness: 0.36, metalness: 0.82 });
-    railMat = new THREE.MeshStandardMaterial({ color: theme === 'cyberlab' ? '#00d8ff' : '#3a2d36', roughness: 0.3, metalness: 0.78 });
-  } else if (theme === 'suburbia' || theme === 'kitchen') {
+    railMat = new THREE.MeshStandardMaterial({ color: theme === 'skyway' ? '#38bdf8' : theme === 'uber_city' ? '#22c55e' : '#3a2d36', roughness: 0.3, metalness: 0.78 });
+  } else if (theme === 'suburbia' || theme === 'kitchen' || theme === 'vacuum_house' || theme === 'mug_cafe') {
     postMat = new THREE.MeshStandardMaterial({ color: '#f7f4ec', roughness: 0.55 });
     railMat = new THREE.MeshStandardMaterial({ color: '#ebe4d5', roughness: 0.58 });
   } else {
@@ -2018,54 +2030,7 @@ function addTracksideCorridorDetails(
 ): void {
   const prof: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
 
-  if (theme === 'glacier') {
-    const iceMat = new THREE.MeshStandardMaterial({
-      color: '#72cef5',
-      emissive: new THREE.Color(isNight ? '#0e3c68' : '#1b5a8a'),
-      emissiveIntensity: isNight ? 0.34 : 0.16,
-      roughness: 0.36,
-      metalness: 0.08,
-      flatShading: true,
-      envMapIntensity: 1.25,
-    });
-    const frostMat = new THREE.MeshStandardMaterial({
-      color: '#f2f9ff',
-      roughness: 0.86,
-      metalness: 0.0,
-      flatShading: true,
-      envMapIntensity: 1.0,
-    });
-    const wallCount = resolvedTier === 'performance' ? 24 : 38;
-    const iceGeo = createFacetedIcebergGeo(3.6, 10.5);
-    const iceWalls = new THREE.InstancedMesh(iceGeo, iceMat, wallCount);
-    const capGeo = getSculptedBoulderGeo(1);
-    const iceCaps = new THREE.InstancedMesh(capGeo, frostMat, wallCount);
-    disposables.push(iceMat, frostMat, iceGeo);
-
-    for (let i = 0; i < wallCount; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const x = -14 + (i / wallCount) * (TRACK_LENGTH + 38) + (rng(i * 4.7) - 0.5) * 4;
-      getTrackProfile(theme, x, prof);
-      const nearStartClear = side > 0 && x > -12 && x < 24;
-      const lat = side * (halfWidth + (nearStartClear ? 11.8 : 6.4) + rng(i * 7.1) * 5.2);
-      const hScale = (nearStartClear ? 0.34 : 0.68) + rng(i * 5.3) * (nearStartClear ? 0.25 : 0.85);
-      const wScale = 0.85 + rng(i * 9.7) * 0.65;
-      _specDummy.position.set(x, prof.y + hScale * 2.1 - 1.2, prof.z + lat);
-      _specDummy.rotation.set((rng(i * 2.3) - 0.5) * 0.18, rng(i * 3.9) * Math.PI * 2, side * (0.08 + rng(i * 1.7) * 0.14));
-      _specDummy.scale.set(wScale, hScale, wScale * 0.92);
-      _specDummy.updateMatrix();
-      iceWalls.setMatrixAt(i, _specDummy.matrix);
-
-      _specDummy.position.set(x, prof.y + 0.12, prof.z + lat);
-      _specDummy.rotation.set(0, rng(i * 6.3) * Math.PI * 2, 0);
-      _specDummy.scale.set(wScale * 2.1, 0.72, wScale * 1.9);
-      _specDummy.updateMatrix();
-      iceCaps.setMatrixAt(i, _specDummy.matrix);
-    }
-    iceWalls.computeBoundingSphere();
-    iceCaps.computeBoundingSphere();
-    parent.add(iceWalls, iceCaps);
-  } else if (theme === 'safari' || theme === 'dirtarena') {
+  if (theme === 'safari' || theme === 'dirtarena') {
     const rockTex = createDesertSandstoneTexture(maxAnisotropy);
     const rockNorm = createSandstoneNormalTexture(maxAnisotropy);
     const rockMat = new THREE.MeshStandardMaterial({
@@ -2120,11 +2085,11 @@ function addFestoonStringLights(
   disposables: Array<{ dispose: () => void }>,
   anim: WorldAnimators
 ): void {
-  if (['lilymarsh', 'pirate_cove', 'regatta', 'safari', 'glacier', 'kitchen', 'laundry', 'jungle'].includes(theme)) return;
+  if (['lilymarsh', 'pirate_cove', 'safari', 'kitchen', 'laundry', 'vacuum_house', 'jungle', 'tiger_wilds'].includes(theme)) return;
 
   const prof: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
 
-  if (theme === 'speedway' || theme === 'anything_goes') {
+  if (theme === 'speedway' || theme === 'skyway' || theme === 'uber_city') {
     const steelMat = new THREE.MeshStandardMaterial({ color: '#1b202b', roughness: 0.34, metalness: 0.86 });
     const trussGeo = new THREE.CylinderGeometry(0.24, 0.24, halfWidth * 2 + 4.4, 8);
     trussGeo.rotateX(Math.PI / 2);
@@ -2694,31 +2659,22 @@ function buildGantry(
   gantry.rotation.set(prof.bank, prof.yaw, prof.pitch);
 
   let pillarMat: THREE.Material;
-  if (event.id === 'speedway' || event.id === 'chaos_carnival' || event.id === 'anything_goes') {
+  if (event.id === 'speedway' || event.id === 'ice_cream_coast' || event.id === 'balloon_fest') {
     const tex = createStripeTexture(event.accentHex, '#fff8ef', maxAnisotropy, 1);
     tex.repeat.set(1, 3);
     disposables.push(tex);
     pillarMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.14 });
-  } else if (event.id === 'glacier') {
-    pillarMat = new THREE.MeshPhysicalMaterial({
-      color: '#5be2ff',
-      emissive: new THREE.Color('#004f80'),
-      emissiveIntensity: 0.3,
-      roughness: 0.14,
-      metalness: 0.16,
-      clearcoat: 1.0,
-    });
   } else {
     const pillarColor =
       event.id === 'safari' || event.id === 'dirtarena' ? '#c88d5c'
-      : event.id === 'lilymarsh' || event.id === 'pirate_cove' || event.id === 'regatta' ? '#6d4c33'
-      : event.id === 'skyway' || event.id === 'dragonpeak' ? '#f0ca69'
-      : event.id === 'cyberlab' ? '#1c263b'
+      : event.id === 'lilymarsh' || event.id === 'pirate_cove' ? '#6d4c33'
+      : event.id === 'unicorn_kingdom' || event.id === 'dragonpeak' || event.id === 'airship_harbor' ? '#f0ca69'
+      : event.id === 'skyway' || event.id === 'uber_city' ? '#1c263b'
       : '#523426';
     pillarMat = new THREE.MeshStandardMaterial({
       color: pillarColor,
-      roughness: event.id === 'skyway' || event.id === 'cyberlab' ? 0.2 : 0.62,
-      metalness: event.id === 'skyway' || event.id === 'cyberlab' ? 0.86 : 0.14,
+      roughness: event.id === 'skyway' || event.id === 'unicorn_kingdom' ? 0.2 : 0.62,
+      metalness: event.id === 'skyway' || event.id === 'airship_harbor' ? 0.86 : 0.14,
       envMapIntensity: 1.4,
     });
   }
@@ -3042,22 +2998,30 @@ function createAuroraMaterial(colorHex: string, opacity = 0.42): THREE.ShaderMat
 const SKY_PALETTES: Record<RaceThemeId, { day: [string, string, string]; night: [string, string, string] }> = {
   safari: { day: ['#1584d8', '#ffe8bd', '#dc7d3b'], night: ['#1e0e18', '#4c1e2a', '#824322'] },
   lilymarsh: { day: ['#0f8de2', '#c8f4ff', '#4eba54'], night: ['#081930', '#153a5e', '#225c36'] },
-  pasture: { day: ['#178ee0', '#d6f4ff', '#62bd60'], night: ['#0b1c2e', '#1a3854', '#2e5d38'] },
-  jungle: { day: ['#157a59', '#b6f2dc', '#489968'], night: ['#051815', '#123d32', '#265c42'] },
-  glacier: { day: ['#0b82cf', '#bceeff', '#d0f1ff'], night: ['#041028', '#0e3660', '#4a93c4'] },
-  dragonpeak: { day: ['#3b4f78', '#f5be9e', '#8c5a44'], night: ['#120810', '#38151c', '#6e2c22'] },
-  skyway: { day: ['#1c9ce8', '#ffe0f6', '#7ee691'], night: ['#14082b', '#2f1559', '#377356'] },
-  gnomegarden: { day: ['#1d91c9', '#dcf7d8', '#68b86a'], night: ['#0d1c1e', '#1c3e36', '#336148'] },
-  cyberlab: { day: ['#1466b0', '#9ee8ff', '#4f7ea8'], night: ['#040717', '#101d45', '#1f4578'] },
-  speedway: { day: ['#1d84ce', '#caeaff', '#5c6678'], night: ['#070d19', '#141f36', '#2a3752'] },
+  dog_park: { day: ['#1a8ee0', '#d8f4ff', '#62bd60'], night: ['#0c1c30', '#1d3a58', '#2e5d38'] },
   dirtarena: { day: ['#2a88d6', '#ffd6ad', '#c9884c'], night: ['#1a0e12', '#42221a', '#754626'] },
   suburbia: { day: ['#1986d6', '#d8f0ff', '#6ab56c'], night: ['#0b1528', '#1d3252', '#395568'] },
-  kitchen: { day: ['#2b9be8', '#fff0db', '#e6b892'], night: ['#1f1410', '#422b1e', '#75513b'] },
-  laundry: { day: ['#2697e8', '#e3f7ff', '#9cd4f0'], night: ['#0d1a2e', '#1e395c', '#3d638a'] },
+  dragonpeak: { day: ['#3b4f78', '#f5be9e', '#8c5a44'], night: ['#120810', '#38151c', '#6e2c22'] },
+  turtle_park: { day: ['#1c96d8', '#d4f7ea', '#5cbf78'], night: ['#0a1d28', '#1a3f4a', '#2c6448'] },
+  skyway: { day: ['#1d7ec8', '#d6e9f8', '#788898'], night: ['#091528', '#1c304c', '#3a4a60'] },
+  balloon_fest: { day: ['#0e84d8', '#d4f2ff', '#5cb85e'], night: ['#0b1c36', '#1e3e68', '#2e5c48'] },
+  airship_harbor: { day: ['#2b78b8', '#ffe4c4', '#9e744e'], night: ['#16101e', '#3c2a3a', '#6e4a32'] },
   pirate_cove: { day: ['#1291d8', '#d2f6ff', '#d6b67c'], night: ['#07162b', '#143354', '#2e4e68'] },
-  regatta: { day: ['#0c8ce2', '#d2f5ff', '#3a90c4'], night: ['#061329', '#122f56', '#265884'] },
-  anything_goes: { day: ['#2290e0', '#ffe3f0', '#7ed498'], night: ['#120a2c', '#2a1854', '#4e337a'] },
-  chaos_carnival: { day: ['#2c9de8', '#ffdcef', '#f9b5cf'], night: ['#1c0b26', '#42194d', '#8e466f'] },
+  jungle: { day: ['#157a59', '#b6f2dc', '#489968'], night: ['#051815', '#123d32', '#265c42'] },
+  laundry: { day: ['#2697e8', '#e3f7ff', '#9cd4f0'], night: ['#0d1a2e', '#1e395c', '#3d638a'] },
+  pasture: { day: ['#178ee0', '#d6f4ff', '#62bd60'], night: ['#0b1c2e', '#1a3854', '#2e5d38'] },
+  cow_pasture: { day: ['#1d8ed8', '#dcf4ff', '#72c258'], night: ['#0c1c28', '#1f3848', '#345c32'] },
+  fox_woods: { day: ['#2680c8', '#ffe2be', '#c8723a'], night: ['#181020', '#3d2432', '#6e3a24'] },
+  tiger_wilds: { day: ['#147a5e', '#c8f0d8', '#4c9460'], night: ['#081814', '#143c2e', '#285c3a'] },
+  uber_city: { day: ['#1e6eb8', '#c8e4ff', '#4c6278'], night: ['#070f1f', '#142544', '#22424a'] },
+  speedway: { day: ['#1d84ce', '#caeaff', '#5c6678'], night: ['#070d19', '#141f36', '#2a3752'] },
+  mug_cafe: { day: ['#3b8ec8', '#fff0dc', '#c69a74'], night: ['#1e1410', '#422c20', '#6e4e38'] },
+  cat_garden: { day: ['#1d91c9', '#dcf7d8', '#68b86a'], night: ['#0d1c1e', '#1c3e36', '#336148'] },
+  unicorn_kingdom: { day: ['#38a0e8', '#ffe8fa', '#b8e8c8'], night: ['#1a1038', '#3e246e', '#584488'] },
+  vacuum_house: { day: ['#3892d4', '#f4ebd8', '#c49e78'], night: ['#1c1512', '#3c2e26', '#664f3e'] },
+  kitchen: { day: ['#2b9be8', '#fff0db', '#e6b892'], night: ['#1f1410', '#422b1e', '#75513b'] },
+  kettle_teahouse: { day: ['#2a94c8', '#e8f4e2', '#70aa74'], night: ['#101c1a', '#243c32', '#3e5e46'] },
+  ice_cream_coast: { day: ['#0ea5e9', '#fff2dc', '#f0cf98'], night: ['#0e1a30', '#24385c', '#6e524a'] },
 };
 
 export function buildRaceWorld(
@@ -3080,7 +3044,7 @@ export function buildRaceWorld(
   const shadowSize = isSmallScreen ? 1024 : resolvedTier === 'high' ? 2048 : resolvedTier === 'balanced' ? 1536 : 1024;
 
   const trackHalfWidth = computeTrackHalfWidth(laneCount);
-  const defaultNight = ['glacier', 'cyberlab', 'speedway', 'dragonpeak', 'chaos_carnival'].includes(event.id);
+  const defaultNight = ['dragonpeak', 'uber_city', 'speedway'].includes(event.id);
   const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : defaultNight;
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
@@ -3115,18 +3079,16 @@ export function buildRaceWorld(
   group.add(keyLight);
   group.add(keyLight.target);
 
-  const isGlacier = event.id === 'glacier';
   const fillLight = new THREE.DirectionalLight(
-    isNight ? (isGlacier ? '#80b8ff' : '#ffa85c') : '#9bd0ff',
+    isNight ? '#ffa85c' : '#9bd0ff',
     isNight ? 0.68 : 0.78
   );
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
 
   const rimLight = new THREE.DirectionalLight(
-    isGlacier ? '#50ffe0'
-    : event.id === 'skyway' || event.id === 'chaos_carnival' ? '#ff94dc'
-    : event.id === 'speedway' || event.id === 'anything_goes' || event.id === 'cyberlab' ? '#6be8ff'
+    event.id === 'unicorn_kingdom' ? '#ff94dc'
+    : event.id === 'speedway' || event.id === 'skyway' || event.id === 'uber_city' ? '#6be8ff'
     : '#ffd89a',
     isNight ? 2.35 : 1.95
   );
@@ -3140,7 +3102,7 @@ export function buildRaceWorld(
 
   addSculptedTerrain(group, event.id, trackHalfWidth, maxAnisotropy, disposables);
   addDistantHorizon(group, event.id, isNight, disposables);
-  if (event.id !== 'kitchen' && event.id !== 'laundry') {
+  if (!['kitchen', 'laundry', 'vacuum_house', 'mug_cafe'].includes(event.id)) {
     addVolumetricClouds(group, isNight, disposables, anim, resolvedTier);
   }
   addTracksideFloraAndRocks(group, event.id, trackHalfWidth, maxAnisotropy, disposables, resolvedTier);
@@ -3168,7 +3130,7 @@ export function buildRaceWorld(
   }
   trackGeo.computeVertexNormals();
 
-  const isRoughSoilTrack = event.id === 'safari' || event.id === 'dirtarena' || event.id === 'pasture';
+  const isRoughSoilTrack = ['safari', 'dirtarena', 'pasture', 'cow_pasture', 'dog_park', 'fox_woods'].includes(event.id);
   const trackMat = event.isWaterTrack
     ? new THREE.MeshPhysicalMaterial({
         map: trackTexture,
@@ -3184,7 +3146,7 @@ export function buildRaceWorld(
         reflectivity: 0.78,
         envMapIntensity: 0.95,
       })
-    : event.id === 'glacier'
+    : event.id === 'unicorn_kingdom' || event.id === 'laundry'
       ? new THREE.MeshPhysicalMaterial({
           map: trackTexture,
           bumpMap: trackBump,
@@ -3192,12 +3154,12 @@ export function buildRaceWorld(
           normalMap: trackNormal,
           normalScale: new THREE.Vector2(0.65, 0.65),
           roughnessMap: trackRough,
-          roughness: 0.16,
-          metalness: 0.12,
-          clearcoat: 0.92,
-          clearcoatRoughness: 0.08,
-          reflectivity: 0.85,
-          envMapIntensity: 1.08,
+          roughness: 0.18,
+          metalness: 0.1,
+          clearcoat: 0.88,
+          clearcoatRoughness: 0.1,
+          reflectivity: 0.82,
+          envMapIntensity: 1.05,
         })
       : new THREE.MeshStandardMaterial({
           map: trackTexture,
@@ -3206,8 +3168,8 @@ export function buildRaceWorld(
           normalMap: trackNormal,
           normalScale: new THREE.Vector2(isRoughSoilTrack ? 1.1 : 0.82, isRoughSoilTrack ? 1.1 : 0.82),
           roughnessMap: trackRough,
-          roughness: isRoughSoilTrack ? 0.94 : event.id === 'cyberlab' || event.id === 'speedway' ? 0.45 : 0.82,
-          metalness: event.id === 'cyberlab' ? 0.35 : event.id === 'speedway' ? 0.2 : 0.04,
+          roughness: isRoughSoilTrack ? 0.94 : event.id === 'uber_city' || event.id === 'speedway' ? 0.45 : 0.82,
+          metalness: event.id === 'uber_city' ? 0.25 : event.id === 'speedway' ? 0.2 : 0.04,
           envMapIntensity: isRoughSoilTrack ? 0.85 : 1.08,
         });
   disposables.push(trackTexture, trackBump, trackNormal, trackRough, trackGeo, trackMat);
@@ -3266,7 +3228,17 @@ export function buildRaceWorld(
   addSkyBirds(group, event.id, isNight, disposables, anim);
   flushBlinkBulbs(group, anim, disposables, 0.18);
 
-  const particleCount = resolvedTier === 'performance' ? 42 : resolvedTier === 'balanced' ? 84 : 128;
+  const particleCount = isSmallScreen
+    ? resolvedTier === 'performance'
+      ? 32
+      : resolvedTier === 'balanced'
+        ? 56
+        : 84
+    : resolvedTier === 'performance'
+      ? 48
+      : resolvedTier === 'balanced'
+        ? 84
+        : 128;
   const pGeo = new THREE.BufferGeometry();
   const positions = new Float32Array(particleCount * 3);
   const velocities = new Float32Array(particleCount * 3);
@@ -3280,7 +3252,7 @@ export function buildRaceWorld(
     positions[i * 3 + 1] = Math.random() * maxY;
     positions[i * 3 + 2] = (Math.random() * 2 - 1) * maxZ;
 
-    if (['skyway', 'cyberlab', 'dragonpeak', 'anything_goes', 'chaos_carnival'].includes(event.id)) {
+    if (['unicorn_kingdom', 'dragonpeak', 'balloon_fest'].includes(event.id)) {
       velocities[i * 3] = (Math.random() - 0.5) * 0.9;
       velocities[i * 3 + 1] = 0.45 + Math.random() * 0.95;
       velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.9;
@@ -3298,13 +3270,13 @@ export function buildRaceWorld(
 
   const spriteKind =
     event.isWaterTrack ? 'splash'
-    : ['skyway', 'cyberlab', 'dragonpeak', 'anything_goes', 'chaos_carnival', 'speedway'].includes(event.id) ? 'sparkle'
+    : ['unicorn_kingdom', 'dragonpeak', 'speedway', 'uber_city', 'skyway'].includes(event.id) ? 'sparkle'
     : 'soft';
   const pSprite = createParticleSpriteTexture(spriteKind);
   const pColor =
     event.isWaterTrack ? '#dff8ff'
-    : event.id === 'skyway' || event.id === 'chaos_carnival' ? '#ffddf5'
-    : event.id === 'cyberlab' ? '#70ffe8'
+    : event.id === 'unicorn_kingdom' ? '#ffddf5'
+    : event.id === 'skyway' || event.id === 'uber_city' ? '#70ffe8'
     : event.id === 'dragonpeak' ? '#ffb86b'
     : event.id === 'safari' || event.id === 'dirtarena' ? '#f5d8a8'
     : '#ffffff';
@@ -3572,22 +3544,22 @@ export function buildRaceWorld(
     const placements: Array<{ id: ModelId; x: number; zOff: number; h: number; yOff?: number; rotY?: number }> = [];
     const sideBase = trackHalfWidth + 2.4;
 
-    if (event.id === 'suburbia' || event.id === 'gnomegarden' || event.id === 'kitchen' || event.id === 'laundry') {
+    if (['suburbia', 'cat_garden', 'kitchen', 'laundry', 'dog_park', 'turtle_park', 'mug_cafe', 'kettle_teahouse', 'vacuum_house', 'ice_cream_coast'].includes(event.id)) {
       for (const lx of [12, 34, 56, 78]) {
         if (lx >= 20) placements.push({ id: 'street_lamp', x: lx, zOff: sideBase + 0.4, h: 4.4 });
         placements.push({ id: 'street_lamp', x: lx, zOff: -(sideBase + 0.4), h: 4.4 });
       }
       placements.push({ id: 'wooden_bench', x: 24, zOff: sideBase + 1.5, h: 1.0, rotY: 0 });
       placements.push({ id: 'wooden_bench', x: 66, zOff: -(sideBase + 1.5), h: 1.0, rotY: Math.PI });
-    } else if (event.id === 'speedway' || event.id === 'dirtarena' || event.id === 'cyberlab') {
+    } else if (['speedway', 'dirtarena', 'uber_city', 'skyway'].includes(event.id)) {
       for (const bx of [16, 38, 60, 80]) {
         placements.push({ id: 'road_barrier', x: bx, zOff: trackHalfWidth + 1.15, h: 0.95, rotY: 0 });
         placements.push({ id: 'road_barrier', x: bx, zOff: -(trackHalfWidth + 1.15), h: 0.95, rotY: 0 });
       }
-    } else if (event.id === 'skyway' || event.id === 'pasture') {
+    } else if (['unicorn_kingdom', 'pasture', 'cow_pasture'].includes(event.id)) {
       placements.push({ id: 'horse_statue', x: 24, zOff: sideBase + 2.2, h: 3.1, rotY: -Math.PI * 0.45 });
       placements.push({ id: 'horse_statue', x: 64, zOff: -(sideBase + 2.2), h: 3.1, rotY: Math.PI * 0.45 });
-    } else if (event.id === 'pirate_cove' || event.id === 'safari' || event.id === 'jungle') {
+    } else if (['pirate_cove', 'safari', 'jungle', 'fox_woods', 'tiger_wilds', 'airship_harbor', 'balloon_fest'].includes(event.id)) {
       placements.push({ id: 'wine_barrel', x: 28, zOff: sideBase + 1.3, h: 1.15 });
       placements.push({ id: 'wine_barrel', x: 58, zOff: -(sideBase + 1.3), h: 1.15 });
     }

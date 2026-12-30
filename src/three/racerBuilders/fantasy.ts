@@ -20,6 +20,10 @@ import {
   type RigParts,
 } from './common';
 
+function pick<T>(list: readonly T[], v: number): T {
+  return list[Math.abs(v) % list.length];
+}
+
 export function buildFantasyRacer(
   archetype:
     | 'dragon'
@@ -41,23 +45,35 @@ export function buildFantasyRacer(
   root.add(body);
   const head = new THREE.Group();
   body.add(head);
+  const v = Math.max(0, bibNum - 1);
 
   if (archetype === 'ufo_human') {
-    // High-Tech Anti-Gravity Saucer Piloted by a Human Driver
-    const saucerBase = new THREE.Mesh(
-      getCylGeo(0.82, 0.48, 0.24, 32),
-      makeCarPaintMat('#94a3b8')
-    );
+    // High-tech anti-gravity saucer piloted strictly by a HUMAN pilot (zero aliens!)
+    const hulls = ['#94a3b8', '#e2e8f0', '#475569', '#334155', '#cbd5e1', '#64748b'];
+    const glowRings = ['#00e5ff', '#38bdf8', '#22d3ee', '#f59e0b', '#a855f7', '#34d399', '#fb7185', '#facc15'];
+    const skinTones = ['#f8c4a4', '#e0ac69', '#c68642', '#8d5524', '#fcd5bd', '#d19a6b'];
+    const helmetColors = ['#f8fafc', '#ef4444', '#f59e0b', '#2563eb', '#10b981', '#ec4899'];
+
+    const hullHex = pick(hulls, v);
+    const ringHex = pick(glowRings, v);
+    const skinHex = pick(skinTones, v);
+    const helmHex = pick(helmetColors, v);
+
+    const saucerBase = new THREE.Mesh(getCylGeo(0.84, 0.5, 0.24, 32), makeCarPaintMat(hullHex));
     saucerBase.position.y = 0.76;
     body.add(saucerBase);
 
-    // Glowing Neon Anti-Gravity Plasma Ring
+    const saucerTopRing = new THREE.Mesh(getCylGeo(0.56, 0.78, 0.14, 32), makeCarPaintMat(primary));
+    saucerTopRing.position.y = 0.9;
+    body.add(saucerTopRing);
+
+    // Glowing anti-gravity plasma ring + stabilizer fins
     const rim = new THREE.Mesh(
-      getTorusGeo(0.78, 0.09, 14, 32),
+      getTorusGeo(0.8, 0.085, 14, 32),
       new THREE.MeshStandardMaterial({
-        color: '#00e5ff',
-        emissive: new THREE.Color('#00e5ff'),
-        emissiveIntensity: 1.8,
+        color: ringHex,
+        emissive: new THREE.Color(ringHex),
+        emissiveIntensity: 1.7,
         roughness: 0.1,
         toneMapped: false,
       })
@@ -66,194 +82,265 @@ export function buildFantasyRacer(
     rim.position.y = 0.78;
     body.add(rim);
 
-    // Cockpit Cockpit Tub & Control Console
-    const consoleBox = new THREE.Mesh(
-      getRoundedBoxGeo(0.38, 0.24, 0.32, 0.04, 2),
-      makeMat('#0f172a', 0.4, 0.5)
-    );
-    consoleBox.position.set(0.18, 0.94, 0);
-    body.add(consoleBox);
+    // Underside landing thruster pods
+    [0, 1, 2, 3].forEach((i) => {
+      const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+      const pod = new THREE.Mesh(getSphereGeo(0.09, 12, 10), makeChromeMat());
+      pod.position.set(Math.cos(a) * 0.55, 0.62, Math.sin(a) * 0.55);
+      body.add(pod);
+    });
 
-    const seat = new THREE.Mesh(
-      getRoundedBoxGeo(0.36, 0.44, 0.36, 0.04, 2),
-      makeMat('#1e293b', 0.6, 0.1)
-    );
-    seat.position.set(-0.1, 0.98, 0);
-    body.add(seat);
+    // Cockpit console & pilot seat
+    const consoleBox = new THREE.Mesh(getRoundedBoxGeo(0.36, 0.22, 0.34, 0.04, 2), makeMat('#0f172a', 0.4, 0.5));
+    consoleBox.position.set(0.2, 0.95, 0);
+    const seat = new THREE.Mesh(getRoundedBoxGeo(0.32, 0.44, 0.34, 0.04, 2), makeMat('#1e293b', 0.6, 0.1));
+    seat.position.set(-0.12, 1.0, 0);
+    body.add(consoleBox, seat);
 
-    // Human Pilot in Flight Suit
-    const humanSuit = new THREE.Mesh(getCylGeo(0.17, 0.22, 0.38, 20), makeCarPaintMat(primary));
-    humanSuit.position.set(0, 1.04, 0);
+    // HUMAN Pilot in flight suit & open-face aviation helmet
+    const humanSuit = new THREE.Mesh(getCylGeo(0.16, 0.22, 0.38, 20), makeCarPaintMat(primary));
+    humanSuit.position.set(0, 1.06, 0);
     head.add(humanSuit);
 
-    // Human Head with Natural Skin Tone & Warm Eyes
-    const humanFace = new THREE.Mesh(getSphereGeo(0.18, 24, 18), makeMat('#f8c4a4', 0.5, 0));
-    humanFace.position.set(0.02, 1.32, 0);
+    const humanFace = new THREE.Mesh(getSphereGeo(0.18, 24, 18), makeMat(skinHex, 0.5, 0));
+    humanFace.position.set(0.02, 1.34, 0);
     head.add(humanFace);
-    addEyePair(head, 0.15, 1.34, 0.07, 0.038, '#1e3a8a');
-    addSmileMouth(head, 0.17, 1.25, 0, 0.06);
+    addEyePair(head, 0.15, 1.36, 0.07, 0.036, '#1e3a8a');
+    addSmileMouth(head, 0.17, 1.27, 0, 0.06);
 
-    // Aerodynamic Flight Helmet
     const pilotHelmet = new THREE.Mesh(
       cachedGeo('ufo_helmet_0205', () => new THREE.SphereGeometry(0.205, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.6)),
-      makeCarPaintMat('#f8fafc')
+      makeCarPaintMat(helmHex)
     );
-    pilotHelmet.position.set(0.01, 1.33, 0);
+    pilotHelmet.position.set(0.01, 1.35, 0);
     pilotHelmet.rotation.z = -0.15;
     head.add(pilotHelmet);
 
-    // Polished Glass Canopy Dome
+    // Clear glass canopy dome
     const glassDome = new THREE.Mesh(
-      cachedGeo('ufo_dome_048', () => new THREE.SphereGeometry(0.48, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.56)),
-      makeMat('#bae6fd', 0.04, 0.05, { transparent: true, opacity: 0.4, clearcoat: 1.0 })
+      cachedGeo('ufo_dome_050', () => new THREE.SphereGeometry(0.5, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+      makeMat('#bae6fd', 0.04, 0.05, { transparent: true, opacity: 0.34, clearcoat: 1.0 })
     );
-    glassDome.position.set(0, 0.88, 0);
+    glassDome.position.set(0, 0.9, 0);
     body.add(glassDome);
 
-    addBibPlate(body, bibNum, primary, 0.1, 0.76, 0.8, 0.4, 0.24);
-    return { root, body, head, labelAnchorY: 1.95 };
+    addBibPlate(body, bibNum, primary, 0.1, 0.76, 0.82, 0.4, 0.24);
+    return { root, body, head, labelAnchorY: 1.98 };
   }
 
   if (archetype === 'dragon') {
-    // Crimson Dragon with Scaled Torso & Gold Underside
-    const torso = new THREE.Mesh(getSphereGeo(0.52, 28, 20), makeCarPaintMat('#d92138'));
+    // 10 distinct dragon colorways (scales, belly, wings, horns, eye glow)
+    const palettes = [
+      ['#d92138', '#fbbf24', '#f97316', '#fde68a', '#f59e0b'],
+      ['#059669', '#fde68a', '#34d399', '#fef08a', '#facc15'],
+      ['#1d4ed8', '#bae6fd', '#38bdf8', '#e0f2fe', '#7dd3fc'],
+      ['#7c3aed', '#f5d0fe', '#c084fc', '#fde68a', '#f472b6'],
+      ['#ea580c', '#fef08a', '#fb923c', '#fde047', '#fef08a'],
+      ['#0f172a', '#cbd5e1', '#dc2626', '#fbbf24', '#ef4444'],
+      ['#be185d', '#fbcfe8', '#f472b6', '#fde68a', '#fbcfe8'],
+      ['#b45309', '#fef3c7', '#fbbf24', '#fffbeb', '#fde047'],
+      ['#0e7490', '#cffafe', '#22d3ee', '#fde68a', '#67e8f9'],
+      ['#4d7c0f', '#ecfccb', '#a3e635', '#fef08a', '#fde047'],
+    ] as const;
+    const [scaleHex, bellyHex, wingHex, hornHex, eyeHex] = pick(palettes, v);
+
+    const torso = new THREE.Mesh(getSphereGeo(0.52, 28, 20), makeCarPaintMat(scaleHex));
     torso.scale.set(1.48, 0.92, 0.92);
-    torso.position.y = 0.76;
+    torso.position.y = 0.78;
     body.add(torso);
 
-    const belly = new THREE.Mesh(getSphereGeo(0.42, 24, 18), makeMat('#fbbf24', 0.4, 0.05));
+    const belly = new THREE.Mesh(getSphereGeo(0.42, 24, 18), makeMat(bellyHex, 0.4, 0.05));
     belly.scale.set(1.32, 0.54, 0.78);
-    belly.position.set(0.04, 0.6, 0);
+    belly.position.set(0.04, 0.62, 0);
     body.add(belly);
 
-    // Sculpted S-Curve Neck
-    const neck = new THREE.Mesh(getCylGeo(0.18, 0.26, 0.58, 24), makeCarPaintMat('#d92138'));
-    neck.position.set(0.6, 1.1, 0);
+    // Dorsal ridge spikes along back
+    const spikeMat = makeGoldMat(hornHex);
+    [-0.4, -0.14, 0.12, 0.36].forEach((sx, i) => {
+      const sp = new THREE.Mesh(getConeGeo(0.065, 0.24 - i * 0.02, 12), spikeMat);
+      sp.position.set(sx, 1.24 + (i === 1 ? 0.04 : 0), 0);
+      sp.rotation.z = 0.3;
+      body.add(sp);
+    });
+
+    // Sculpted neck, horned skull & snout
+    const neck = new THREE.Mesh(getCylGeo(0.18, 0.26, 0.58, 24), makeCarPaintMat(scaleHex));
+    neck.position.set(0.6, 1.12, 0);
     neck.rotation.z = -0.38;
     head.add(neck);
 
-    // Sculpted Horned Dragon Head with Snout
-    const headSkull = new THREE.Mesh(getSphereGeo(0.28, 24, 18), makeCarPaintMat('#e11d48'));
-    headSkull.position.set(0.78, 1.34, 0);
+    const headSkull = new THREE.Mesh(getSphereGeo(0.28, 24, 18), makeCarPaintMat(scaleHex));
+    headSkull.position.set(0.78, 1.36, 0);
     head.add(headSkull);
 
-    const snout = new THREE.Mesh(
-      getRoundedBoxGeo(0.42, 0.24, 0.32, 0.04, 2),
-      makeCarPaintMat('#d92138')
-    );
-    snout.position.set(1.0, 1.28, 0);
+    const snout = new THREE.Mesh(getRoundedBoxGeo(0.42, 0.24, 0.32, 0.04, 2), makeCarPaintMat(scaleHex));
+    snout.position.set(1.0, 1.3, 0);
     head.add(snout);
 
-    // Swept Back Gold Horns
     [-0.14, 0.14].forEach((zOff) => {
-      const horn = new THREE.Mesh(getConeGeo(0.07, 0.36, 16), makeGoldMat('#fde68a'));
-      horn.position.set(0.66, 1.54, zOff);
+      const horn = new THREE.Mesh(getConeGeo(0.07, 0.38, 16), makeGoldMat(hornHex));
+      horn.position.set(0.66, 1.56, zOff);
       horn.rotation.z = 0.55;
       head.add(horn);
     });
 
-    addEyePair(head, 0.88, 1.38, 0.15, 0.058, '#f59e0b');
+    addEyePair(head, 0.88, 1.4, 0.15, 0.058, eyeHex);
 
-    // Ribbed Leather Bat Wings with Bone Struts
-    const wingMat = makeMat('#f97316', 0.55, 0.08);
-    const wingL = new THREE.Mesh(getRoundedBoxGeo(0.62, 0.05, 0.92, 0.02, 2), wingMat);
-    wingL.position.set(-0.08, 1.18, 0.62);
-    wingL.rotation.x = 0.35;
+    // Ribbed leather bat wings with bone spars
+    const wingMat = makeMat(wingHex, 0.52, 0.08);
+    const sparMat = makeCarPaintMat(scaleHex);
+    const wingL = new THREE.Group();
+    wingL.position.set(-0.08, 1.18, 0.5);
+    const memL = new THREE.Mesh(getRoundedBoxGeo(0.68, 0.05, 0.94, 0.02, 2), wingMat);
+    memL.position.set(-0.06, 0.06, 0.38);
+    memL.rotation.x = 0.3;
+    const sparL = new THREE.Mesh(getCylGeo(0.035, 0.045, 0.98, 10), sparMat);
+    sparL.rotation.x = Math.PI * 0.5 - 0.3;
+    sparL.position.set(0.24, 0.08, 0.38);
+    wingL.add(memL, sparL);
+
     const wingR = wingL.clone();
-    wingR.position.z = -0.62;
-    wingR.rotation.x = -0.35;
+    wingR.position.z = -0.5;
+    wingR.scale.z = -1;
     body.add(wingL, wingR);
 
-    // Tapering Spined Tail with Arrow Tip
-    const tail = new THREE.Mesh(getConeGeo(0.15, 0.94, 20), makeCarPaintMat('#d92138'));
+    // Tapering tail with barb
+    const tail = new THREE.Mesh(getConeGeo(0.15, 0.96, 20), makeCarPaintMat(scaleHex));
     tail.rotation.z = Math.PI * 0.52;
-    tail.position.set(-0.96, 0.7, 0);
-    const arrowBarb = new THREE.Mesh(getConeGeo(0.12, 0.24, 14), makeGoldMat('#fbbf24'));
-    arrowBarb.position.set(-1.46, 0.76, 0);
+    tail.position.set(-0.96, 0.72, 0);
+    const arrowBarb = new THREE.Mesh(getConeGeo(0.12, 0.26, 14), makeGoldMat(hornHex));
+    arrowBarb.position.set(-1.46, 0.78, 0);
     arrowBarb.rotation.z = -Math.PI * 0.5;
     body.add(tail, arrowBarb);
 
-    addBibPlate(body, bibNum, primary, 0.05, 0.76, 0.48, 0.38, 0.24);
-    return { root, body, head, leftArm: wingL, rightArm: wingR, tail, labelAnchorY: 1.95 };
+    addBibPlate(body, bibNum, primary, 0.05, 0.78, 0.48, 0.38, 0.24);
+    return { root, body, head, leftArm: wingL, rightArm: wingR, tail, labelAnchorY: 2.02 };
   }
 
   if (archetype === 'hot_air_balloon') {
-    // Woven Wicker Basket with Leather Trim
-    const basket = new THREE.Mesh(
-      getRoundedBoxGeo(0.48, 0.36, 0.48, 0.05, 3),
-      makeWoodMat('#854d0e')
-    );
-    basket.position.y = 0.48;
+    const stripeAccents = ['#facc15', '#ffffff', '#38bdf8', '#fb7185', '#34d399', '#f97316'];
+    const stripeHex = pick(stripeAccents, v);
+
+    // Woven wicker basket with corner ropes
+    const basket = new THREE.Mesh(getRoundedBoxGeo(0.5, 0.38, 0.5, 0.05, 3), makeWoodMat('#854d0e'));
+    basket.position.y = 0.46;
     body.add(basket);
 
-    // Burner Frame with Glowing Flame
-    const burnerFrame = new THREE.Mesh(getCylGeo(0.04, 0.04, 0.38, 12), makeChromeMat());
-    burnerFrame.position.set(0, 0.82, 0);
+    const ropeMat = makeMat('#a16207', 0.85, 0);
+    [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([rx, rz]) => {
+      const rope = new THREE.Mesh(getCylGeo(0.015, 0.015, 0.58, 8), ropeMat);
+      rope.position.set(rx, 0.88, rz);
+      body.add(rope);
+    });
+
+    // Burner flame
     const flame = new THREE.Mesh(
-      getSphereGeo(0.1, 14, 12),
+      getSphereGeo(0.11, 14, 12),
       new THREE.MeshStandardMaterial({
         color: '#ffedd5',
         emissive: new THREE.Color('#f97316'),
-        emissiveIntensity: 2.2,
+        emissiveIntensity: 2.4,
         roughness: 0.1,
       })
     );
-    flame.position.set(0, 0.94, 0);
-    body.add(burnerFrame, flame);
+    flame.position.set(0, 0.96, 0);
+    body.add(flame);
 
-    // Teardrop Shaped Hot Air Balloon Envelope
-    const balloon = new THREE.Mesh(getSphereGeo(0.64, 32, 24), makeCarPaintMat(primary));
-    balloon.scale.set(1.0, 1.25, 1.0);
-    balloon.position.y = 1.62;
+    // Teardrop multi-gore striped envelope
+    const balloon = new THREE.Mesh(getSphereGeo(0.66, 32, 24), makeCarPaintMat(primary));
+    balloon.scale.set(1.0, 1.26, 1.0);
+    balloon.position.y = 1.66;
     body.add(balloon);
 
-    const band = new THREE.Mesh(getCylGeo(0.65, 0.62, 0.34, 32), makeCarPaintMat(secondary));
-    band.position.y = 1.6;
-    body.add(band);
+    const band = new THREE.Mesh(getCylGeo(0.67, 0.63, 0.3, 32), makeCarPaintMat(secondary));
+    band.position.y = 1.64;
+    const crownBand = new THREE.Mesh(getCylGeo(0.52, 0.6, 0.2, 32), makeCarPaintMat(stripeHex));
+    crownBand.position.y = 2.02;
+    body.add(band, crownBand);
 
-    addBibPlate(body, bibNum, primary, 0, 1.6, 0.66, 0.42, 0.28);
-    return { root, body, labelAnchorY: 2.5 };
+    // Vertical gore ribs
+    for (let i = 0; i < 4; i++) {
+      const rib = new THREE.Mesh(getTorusGeo(0.66, 0.032, 8, 28), makeCarPaintMat(i % 2 === 0 ? secondary : stripeHex));
+      rib.scale.set(1.0, 1.25, 1.0);
+      rib.rotation.y = (i / 4) * Math.PI;
+      rib.position.y = 1.66;
+      body.add(rib);
+    }
+
+    addBibPlate(body, bibNum, primary, 0, 1.64, 0.68, 0.42, 0.28);
+    return { root, body, labelAnchorY: 2.65 };
   }
 
   if (archetype === 'airship') {
-    // Steampunk Brass & Mahogany Dirigible
+    const woodHulls = ['#78350f', '#5c2d16', '#3e2723', '#6b4226'];
+    const gondHex = pick(woodHulls, v);
+
+    // Sleek ribbed dirigible envelope
     const hull = new THREE.Mesh(getSphereGeo(0.58, 32, 24), makeCarPaintMat(primary));
-    hull.scale.set(1.95, 0.95, 0.95);
-    hull.position.y = 1.32;
+    hull.scale.set(2.0, 0.94, 0.94);
+    hull.position.y = 1.34;
     body.add(hull);
 
-    // Mahogany Gondola with Panoramic Windows
-    const gondola = new THREE.Mesh(
-      getRoundedBoxGeo(0.84, 0.32, 0.38, 0.05, 3),
-      makeWoodMat('#78350f')
-    );
-    gondola.position.y = 0.68;
+    // Brass structural bands around dirigible hull
+    [-0.55, 0, 0.55].forEach((bx) => {
+      const bScale = bx === 0 ? 1.0 : 0.86;
+      const ring = new THREE.Mesh(getTorusGeo(0.54 * bScale, 0.032, 10, 28), makeGoldMat('#fbbf24'));
+      ring.rotation.y = Math.PI * 0.5;
+      ring.position.set(bx, 1.34, 0);
+      body.add(ring);
+    });
+
+    // Tail stabilizer fins (cruciform)
+    const finMat = makeCarPaintMat(secondary);
+    const finV = new THREE.Mesh(getRoundedBoxGeo(0.42, 0.88, 0.06, 0.02, 2), finMat);
+    finV.position.set(-0.92, 1.34, 0);
+    const finH = new THREE.Mesh(getRoundedBoxGeo(0.42, 0.06, 0.92, 0.02, 2), finMat);
+    finH.position.set(-0.92, 1.34, 0);
+    body.add(finV, finH);
+
+    // Suspended wooden gondola with glowing portholes
+    const gondola = new THREE.Mesh(getRoundedBoxGeo(0.88, 0.34, 0.4, 0.05, 3), makeWoodMat(gondHex));
+    gondola.position.y = 0.66;
     body.add(gondola);
 
-    // Counter-Rotating Brass Propellers
-    const propMat = makeGoldMat('#fbbf24');
-    const propHub = new THREE.Mesh(getCylGeo(0.06, 0.06, 0.08, 16), propMat);
-    propHub.rotation.z = Math.PI * 0.5;
-    propHub.position.set(-0.52, 0.68, 0);
-    const blade1 = new THREE.Mesh(getRoundedBoxGeo(0.04, 0.52, 0.08, 0.01, 2), propMat);
-    const blade2 = blade1.clone();
-    blade2.rotation.x = Math.PI * 0.5;
-    const prop = new THREE.Group();
-    prop.position.set(-0.52, 0.68, 0);
-    prop.add(propHub, blade1, blade2);
-    body.add(prop);
+    const winMat = new THREE.MeshStandardMaterial({
+      color: '#fef08a',
+      emissive: new THREE.Color('#f59e0b'),
+      emissiveIntensity: 0.9,
+    });
+    [-0.22, 0, 0.22].forEach((wx) => {
+      const wL = new THREE.Mesh(getSphereGeo(0.05, 10, 8), winMat);
+      wL.position.set(wx, 0.68, 0.2);
+      const wR = wL.clone();
+      wR.position.z = -0.2;
+      body.add(wL, wR);
+    });
 
-    addBibPlate(body, bibNum, primary, 0, 1.32, 0.55, 0.46, 0.28);
-    return { root, body, propellers: [prop], labelAnchorY: 2.2 };
+    // Twin side-mounted brass propellers
+    const propMat = makeGoldMat('#fbbf24');
+    const propellers: THREE.Object3D[] = [];
+    [-0.3, 0.3].forEach((pz) => {
+      const prop = new THREE.Group();
+      prop.position.set(-0.48, 0.68, pz);
+      const hub = new THREE.Mesh(getCylGeo(0.05, 0.05, 0.08, 12), propMat);
+      hub.rotation.z = Math.PI * 0.5;
+      const b1 = new THREE.Mesh(getRoundedBoxGeo(0.03, 0.42, 0.07, 0.01, 2), propMat);
+      const b2 = b1.clone();
+      b2.rotation.x = Math.PI * 0.5;
+      prop.add(hub, b1, b2);
+      body.add(prop);
+      propellers.push(prop);
+    });
+
+    addBibPlate(body, bibNum, primary, 0, 1.34, 0.56, 0.46, 0.28);
+    return { root, body, propellers, labelAnchorY: 2.25 };
   }
 
   if (archetype === 'root_tree' || archetype === 'smoking_tree') {
-    // Sculpted Gnarled Bark Trunk with Organic Roots
     const trunk = new THREE.Mesh(getCylGeo(0.3, 0.42, 1.05, 24), makeWoodMat('#5c3818'));
     trunk.position.y = 0.88;
     body.add(trunk);
 
-    // Multi-Layer Lush Green Crown Spheres
     const crown1 = new THREE.Mesh(getSphereGeo(0.6, 28, 20), makeMat('#2f9e44', 0.8, 0));
     crown1.position.set(0, 1.56, 0);
     const crown2 = new THREE.Mesh(getSphereGeo(0.46, 24, 18), makeMat('#40c057', 0.8, 0));
@@ -265,7 +352,6 @@ export function buildFantasyRacer(
     addEyePair(head, 0.32, 1.04, 0.13, 0.062, '#141414');
     addSmileMouth(head, 0.34, 0.88, 0, 0.11);
 
-    // Scuttling Root Legs with Natural Joints
     const fl = makeLimbPivot(body, 0.18, 0.44, 0.24, 0.1, 0.06, 0.44, '#4a2c13');
     const fr = makeLimbPivot(body, 0.18, 0.44, -0.24, 0.1, 0.06, 0.44, '#4a2c13');
     const rl = makeLimbPivot(body, -0.2, 0.44, 0.24, 0.1, 0.06, 0.44, '#4a2c13');
@@ -294,19 +380,18 @@ export function buildFantasyRacer(
   }
 
   if (archetype === 'mushroom') {
-    // Velvety Toadstool with Gills & Spots
     const stem = new THREE.Mesh(getCylGeo(0.3, 0.38, 0.78, 28), makeMat('#fff8ed', 0.6, 0));
     stem.position.y = 0.52;
     body.add(stem);
 
+    const capColors = ['#e62235', '#7c3aed', '#f97316', '#0ea5e9', '#ec4899'];
     const cap = new THREE.Mesh(
       cachedGeo('mushroom_cap_066', () => new THREE.SphereGeometry(0.66, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.58)),
-      makeCarPaintMat('#e62235')
+      makeCarPaintMat(pick(capColors, v))
     );
     cap.position.y = 0.92;
     body.add(cap);
 
-    // Cream Spots
     const spotMat = makeMat('#fffdf8', 0.35, 0);
     [[0.38, 1.18, 0.28], [-0.32, 1.2, -0.28], [0.12, 1.46, -0.1], [-0.36, 1.14, 0.3]].forEach(([sx, sy, sz]) => {
       const sp = new THREE.Mesh(getSphereGeo(0.12, 14, 12), spotMat);
@@ -325,8 +410,9 @@ export function buildFantasyRacer(
   }
 
   if (archetype === 'gnome') {
-    // Sunny Backyard Garden Gnome with Blue Tunic, Red Pointed Hat & Flowing Beard
-    const coat = new THREE.Mesh(getCylGeo(0.26, 0.35, 0.6, 24), makeMat('#2572d6', 0.65, 0));
+    const coatHex = primary;
+    const hatHex = secondary;
+    const coat = new THREE.Mesh(getCylGeo(0.26, 0.35, 0.6, 24), makeMat(coatHex, 0.65, 0));
     coat.position.y = 0.58;
     body.add(coat);
 
@@ -339,7 +425,7 @@ export function buildFantasyRacer(
     beard.position.set(0.16, 0.8, 0);
     head.add(beard);
 
-    const hat = new THREE.Mesh(getConeGeo(0.28, 0.66, 24), makeCarPaintMat('#e11d48'));
+    const hat = new THREE.Mesh(getConeGeo(0.28, 0.66, 24), makeCarPaintMat(hatHex));
     hat.position.set(-0.04, 1.46, 0);
     hat.rotation.z = 0.18;
     head.add(hat);
@@ -348,43 +434,35 @@ export function buildFantasyRacer(
 
     const ll = makeLimbPivot(body, 0, 0.3, 0.14, 0.09, 0.07, 0.3, '#1e3a8a', '#5c3c1e');
     const rl = makeLimbPivot(body, 0, 0.3, -0.14, 0.09, 0.07, 0.3, '#1e3a8a', '#5c3c1e');
-    const lArm = makeLimbPivot(body, 0.07, 0.76, 0.3, 0.07, 0.05, 0.32, '#2572d6');
-    const rArm = makeLimbPivot(body, 0.07, 0.76, -0.3, 0.07, 0.05, 0.32, '#2572d6');
+    const lArm = makeLimbPivot(body, 0.07, 0.76, 0.3, 0.07, 0.05, 0.32, coatHex);
+    const rArm = makeLimbPivot(body, 0.07, 0.76, -0.3, 0.07, 0.05, 0.32, coatHex);
 
     addBibPlate(body, bibNum, primary, 0, 0.58, 0.33, 0.32, 0.2);
     return { root, body, head, leftLeg: ll, rightLeg: rl, leftArm: lArm, rightArm: rArm, labelAnchorY: 2.05 };
   }
 
   if (archetype === 'robot') {
-    // Retro-Futuristic Beveled Robot with Glowing Core & Antenna
-    const torso = new THREE.Mesh(
-      getRoundedBoxGeo(0.6, 0.68, 0.6, 0.06, 3),
-      makeCarPaintMat('#38bdf8')
-    );
+    const botHex = primary;
+    const torso = new THREE.Mesh(getRoundedBoxGeo(0.6, 0.68, 0.6, 0.06, 3), makeCarPaintMat(botHex));
     torso.position.y = 0.76;
     body.add(torso);
 
-    const botHead = new THREE.Mesh(
-      getRoundedBoxGeo(0.48, 0.42, 0.46, 0.06, 3),
-      makeChromeMat()
-    );
+    const botHead = new THREE.Mesh(getRoundedBoxGeo(0.48, 0.42, 0.46, 0.06, 3), makeChromeMat());
     botHead.position.y = 1.34;
     head.add(botHead);
 
-    // Glowing Cyan Visor
     const visor = new THREE.Mesh(
       getRoundedBoxGeo(0.08, 0.15, 0.36, 0.02, 2),
       new THREE.MeshStandardMaterial({
-        color: '#22d3ee',
-        emissive: new THREE.Color('#06b6d4'),
-        emissiveIntensity: 1.6,
+        color: secondary,
+        emissive: new THREE.Color(secondary),
+        emissiveIntensity: 1.5,
         roughness: 0.1,
       })
     );
     visor.position.set(0.24, 1.36, 0);
     head.add(visor);
 
-    // Chrome Antenna with Golden Beacon
     const antenna = new THREE.Mesh(getCylGeo(0.025, 0.025, 0.28, 14), makeChromeMat());
     antenna.position.set(0, 1.66, 0);
     const orb = new THREE.Mesh(
@@ -408,17 +486,16 @@ export function buildFantasyRacer(
     return { root, body, head, leftLeg: ll, rightLeg: rl, leftArm: lArm, rightArm: rArm, labelAnchorY: 2.05 };
   }
 
-  // 'monster' - Goofy Fuzzy Monster with Ribbed Horns
-  const belly = new THREE.Mesh(getSphereGeo(0.54, 28, 20), makeFurMat('#8b2cf5', '#c084fc', 0.85));
+  // 'monster'
+  const belly = new THREE.Mesh(getSphereGeo(0.54, 28, 20), makeFurMat(primary, secondary, 0.85));
   belly.scale.set(1.0, 1.22, 1.0);
   belly.position.y = 0.86;
   body.add(belly);
 
-  const spot = new THREE.Mesh(getSphereGeo(0.34, 20, 16), makeFurMat('#3bff9a', '#86efac', 0.85));
+  const spot = new THREE.Mesh(getSphereGeo(0.34, 20, 16), makeFurMat(secondary, '#ffffff', 0.85));
   spot.position.set(0.26, 0.76, 0);
   body.add(spot);
 
-  // Ribbed Yellow Curved Horns
   const hornMat = makeGoldMat('#fde047');
   [-0.24, 0.24].forEach((zOff) => {
     const horn = new THREE.Mesh(getConeGeo(0.09, 0.3, 16), hornMat);
@@ -429,10 +506,10 @@ export function buildFantasyRacer(
   addEyePair(head, 0.42, 1.1, 0.17, 0.092, '#f43f5e');
   addSmileMouth(head, 0.45, 0.86, 0, 0.17, '#0f172a');
 
-  const ll = makeLimbPivot(body, 0, 0.36, 0.22, 0.12, 0.1, 0.36, '#8b2cf5', '#3bff9a');
-  const rl = makeLimbPivot(body, 0, 0.36, -0.22, 0.12, 0.1, 0.36, '#8b2cf5', '#3bff9a');
-  const lArm = makeLimbPivot(body, 0.08, 0.96, 0.48, 0.09, 0.07, 0.44, '#8b2cf5');
-  const rArm = makeLimbPivot(body, 0.08, 0.96, -0.48, 0.09, 0.07, 0.44, '#8b2cf5');
+  const ll = makeLimbPivot(body, 0, 0.36, 0.22, 0.12, 0.1, 0.36, primary, secondary);
+  const rl = makeLimbPivot(body, 0, 0.36, -0.22, 0.12, 0.1, 0.36, primary, secondary);
+  const lArm = makeLimbPivot(body, 0.08, 0.96, 0.48, 0.09, 0.07, 0.44, primary);
+  const rArm = makeLimbPivot(body, 0.08, 0.96, -0.48, 0.09, 0.07, 0.44, primary);
 
   addBibPlate(body, bibNum, primary, 0, 0.78, 0.54, 0.38, 0.26);
   return { root, body, head, leftLeg: ll, rightLeg: rl, leftArm: lArm, rightArm: rArm, labelAnchorY: 1.95 };

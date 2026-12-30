@@ -128,13 +128,13 @@ export const RACER_ARCHETYPE_MAP: Record<RacerArchetypeId, RacerArchetypeDef> = 
 export const ALL_ARCHETYPE_IDS: RacerArchetypeId[] = RACER_ARCHETYPES.map((r) => r.id);
 
 export function resolveRacerArchetypeForSlot(
-  eventId: RaceThemeId,
+  _eventId: RaceThemeId,
   defaultLineup: RacerArchetypeId[],
   lineupMode: 'category_mix' | 'anything_goes' | RacerArchetypeId,
   slotIndex: number,
   seedOffset = 0
 ): RacerArchetypeId {
-  if (lineupMode === 'anything_goes' || eventId === 'anything_goes' || eventId === 'chaos_carnival') {
+  if (lineupMode === 'anything_goes') {
     const pool = ALL_ARCHETYPE_IDS;
     const idx = ((slotIndex * 7 + seedOffset) % pool.length + pool.length) % pool.length;
     return pool[idx];

@@ -47,6 +47,10 @@ export type AnimalArchetype =
   | 'donkey'
   | 'polarbear';
 
+function pick<T>(list: readonly T[], v: number, offset = 0): T {
+  return list[(Math.abs(v) + offset) % list.length];
+}
+
 function buildQuadrupedCore(
   bodyHex: string,
   muzzleHex: string,
@@ -68,13 +72,18 @@ function buildQuadrupedCore(
     spotsHex?: string;
     stripesHex?: string;
     hump?: boolean;
+    doubleHump?: boolean;
     hornColor?: string;
     unicornHorn?: boolean;
     maneHex?: string;
     eyeColor?: string;
     goggles?: boolean;
     bell?: boolean;
+    collarColor?: string;
     saddleColor?: string;
+    saddleTrim?: string;
+    rainbowMane?: boolean;
+    variantSeed?: number;
   } = {}
 ): RigParts {
   const root = new THREE.Group();
@@ -82,68 +91,99 @@ function buildQuadrupedCore(
   root.add(body);
   const head = new THREE.Group();
   body.add(head);
+  const seed = opts.variantSeed ?? Math.max(0, bibNum - 1);
 
   const legL = opts.legLen ?? 0.58;
   const legR = opts.legRad ?? 0.088;
   const bScale = opts.bodyScale ?? [1.42, 0.88, 0.84];
   const bodyY = legL + 0.36 * bScale[1];
 
-  // 1. Organic Muscular Torso with High-Definition Silky Smooth Mesh
+  // Organic muscular torso
   const fur = makeFurMat(bodyHex, '#fff6eb', 0.84);
   const torso = new THREE.Mesh(getSphereGeo(0.48, 32, 24), fur);
   torso.scale.set(bScale[0], bScale[1], bScale[2]);
   torso.position.y = bodyY;
   body.add(torso);
 
-  // Chest / Shoulder Muscle Definition
+  // Chest & hip muscle shaping
   const chestMuscle = new THREE.Mesh(getSphereGeo(0.38, 24, 18), fur);
-  chestMuscle.scale.set(0.9, 0.95, 0.9);
+  chestMuscle.scale.set(0.92, 0.96, 0.9);
   chestMuscle.position.set(0.24 * bScale[0], bodyY + 0.08, 0);
-  body.add(chestMuscle);
+  const hipMuscle = new THREE.Mesh(getSphereGeo(0.36, 20, 16), fur);
+  hipMuscle.scale.set(0.88, 0.94, 0.92);
+  hipMuscle.position.set(-0.24 * bScale[0], bodyY + 0.04, 0);
+  body.add(chestMuscle, hipMuscle);
 
   if (opts.hump) {
-    const hump = new THREE.Mesh(getSphereGeo(0.34, 28, 20), fur);
-    hump.scale.set(1.08, 1.25, 0.88);
-    hump.position.set(0, bodyY + 0.38, 0);
-    body.add(hump);
+    if (opts.doubleHump) {
+      const h1 = new THREE.Mesh(getSphereGeo(0.28, 24, 18), fur);
+      h1.scale.set(0.96, 1.24, 0.84);
+      h1.position.set(0.22, bodyY + 0.36, 0);
+      const h2 = new THREE.Mesh(getSphereGeo(0.28, 24, 18), fur);
+      h2.scale.set(0.96, 1.2, 0.84);
+      h2.position.set(-0.24, bodyY + 0.34, 0);
+      body.add(h1, h2);
+    } else {
+      const hump = new THREE.Mesh(getSphereGeo(0.34, 28, 20), fur);
+      hump.scale.set(1.08, 1.28, 0.88);
+      hump.position.set(0, bodyY + 0.38, 0);
+      body.add(hump);
+    }
   }
 
   if (opts.saddleColor) {
+    const blanket = new THREE.Mesh(
+      getRoundedBoxGeo(0.76, 0.14, 0.9, 0.04, 2),
+      makeMat(opts.saddleTrim ?? secondary, 0.72, 0.04)
+    );
+    blanket.position.set(-0.02, bodyY + 0.25, 0);
     const saddle = new THREE.Mesh(
-      getRoundedBoxGeo(0.58, 0.18, 0.82, 0.04, 2),
+      getRoundedBoxGeo(0.56, 0.18, 0.76, 0.04, 2),
       makeMat(opts.saddleColor, 0.45, 0.08)
     );
-    saddle.position.set(-0.02, bodyY + 0.3, 0);
-    // Brass Stirrups
+    saddle.position.set(-0.02, bodyY + 0.32, 0);
     const stirrupL = new THREE.Mesh(getTorusGeo(0.08, 0.02, 10, 18), makeGoldMat('#fbbf24'));
-    stirrupL.position.set(-0.02, bodyY - 0.1, 0.44);
+    stirrupL.position.set(-0.02, bodyY - 0.08, 0.44);
     const stirrupR = stirrupL.clone();
     stirrupR.position.z = -0.44;
-    body.add(saddle, stirrupL, stirrupR);
+    body.add(blanket, saddle, stirrupL, stirrupR);
+    // Decorative side tassels on desert/camel blankets
+    [-0.46, 0.46].forEach((zOff) => {
+      [-0.22, 0, 0.22].forEach((xOff) => {
+        const tassel = new THREE.Mesh(getSphereGeo(0.042, 10, 8), makeGoldMat('#fbbf24'));
+        tassel.position.set(xOff, bodyY + 0.16, zOff);
+        body.add(tassel);
+      });
+    });
   }
 
   if (opts.spotsHex) {
     const spMat = makeMat(opts.spotsHex, 0.85, 0);
-    [[0.22, bodyY + 0.18, 0.36], [-0.26, bodyY + 0.1, -0.34], [0.02, bodyY + 0.34, -0.24], [-0.08, bodyY - 0.12, 0.35]].forEach(
-      ([sx, sy, sz]) => {
-        const sp = new THREE.Mesh(getSphereGeo(0.15, 16, 12), spMat);
-        sp.position.set(sx, sy, sz);
-        body.add(sp);
-      }
-    );
+    const spotLayouts: [number, number, number, number][][] = [
+      [[0.22, bodyY + 0.18, 0.36, 0.15], [-0.26, bodyY + 0.1, -0.34, 0.16], [0.02, bodyY + 0.34, -0.24, 0.14], [-0.08, bodyY - 0.12, 0.35, 0.14]],
+      [[0.14, bodyY + 0.24, 0.34, 0.17], [-0.18, bodyY + 0.14, 0.36, 0.13], [0.28, bodyY + 0.06, -0.33, 0.15], [-0.28, bodyY + 0.26, -0.26, 0.16]],
+      [[-0.04, bodyY + 0.26, 0.34, 0.16], [0.26, bodyY - 0.04, 0.34, 0.14], [-0.22, bodyY + 0.02, -0.36, 0.18], [0.16, bodyY + 0.3, -0.22, 0.13]],
+    ];
+    pick(spotLayouts, seed).forEach(([sx, sy, sz, sr]) => {
+      const sp = new THREE.Mesh(getSphereGeo(sr, 16, 12), spMat);
+      sp.position.set(sx, sy, sz);
+      body.add(sp);
+    });
   }
 
   if (opts.stripesHex) {
     const stMat = makeMat(opts.stripesHex, 0.88, 0);
-    [-0.32, -0.12, 0.08, 0.28].forEach((bx) => {
-      const band = new THREE.Mesh(getTorusGeo(0.4, 0.038, 10, 24), stMat);
+    const count = 4 + (seed % 2);
+    for (let i = 0; i < count; i++) {
+      const bx = -0.36 + (i / (count - 1)) * 0.72;
+      const band = new THREE.Mesh(getTorusGeo(0.4 * Math.min(bScale[1], bScale[2]) + 0.06, 0.032 + (i % 2) * 0.012, 10, 24), stMat);
       band.rotation.y = Math.PI * 0.5;
       band.position.set(bx, bodyY, 0);
       body.add(band);
-    });
+    }
   }
 
-  // 2. Sculpted Anatomical Neck
+  // Sculpted anatomical neck
   const neckX = opts.neckX ?? 0.56;
   const neckY = opts.neckY ?? bodyY + 0.38;
   const neckHeight = Math.max(0.38, neckY - bodyY + 0.18);
@@ -152,20 +192,19 @@ function buildQuadrupedCore(
   neck.rotation.z = -0.45;
   head.add(neck);
 
-  // 3. Sculpted Head & Cranium
+  // Sculpted head & cranium
   const hs = opts.headSize ?? 0.27;
   const skull = new THREE.Mesh(getSphereGeo(hs, 28, 20), fur);
   skull.position.set(neckX + 0.12, neckY + 0.16, 0);
   head.add(skull);
 
-  // 4. Snout with Nostril Relief
+  // Snout with nostrils
   const snLen = opts.snoutLen ?? 0.3;
   const muzzle = new THREE.Mesh(getSphereGeo(hs * 0.74, 24, 18), makeMat(muzzleHex, 0.65, 0.02));
   muzzle.scale.set(snLen / 0.24, 0.84, 0.86);
   muzzle.position.set(neckX + 0.12 + hs * 0.74 + snLen * 0.24, neckY + 0.1, 0);
   head.add(muzzle);
 
-  // Nostrils
   const nostrilMat = makeMat('#18181b', 0.9, 0);
   const nL = new THREE.Mesh(getSphereGeo(hs * 0.08, 10, 8), nostrilMat);
   nL.position.set(neckX + 0.12 + hs * 0.74 + snLen * 0.48, neckY + 0.12, hs * 0.14);
@@ -182,8 +221,17 @@ function buildQuadrupedCore(
     head.add(gBand);
   }
 
+  if (opts.collarColor) {
+    const collar = new THREE.Mesh(getTorusGeo(0.22, 0.036, 10, 22), makeCarPaintMat(opts.collarColor));
+    collar.rotation.x = Math.PI * 0.5;
+    collar.position.set(neckX * 0.88, bodyY + 0.2, 0);
+    const tag = new THREE.Mesh(getSphereGeo(0.055, 12, 10), makeGoldMat('#fbbf24'));
+    tag.position.set(neckX + 0.04, bodyY + 0.09, 0);
+    head.add(collar, tag);
+  }
+
   if (opts.bell) {
-    const strap = new THREE.Mesh(getTorusGeo(0.24, 0.035, 10, 20), makeCarPaintMat('#ef4444'));
+    const strap = new THREE.Mesh(getTorusGeo(0.24, 0.035, 10, 20), makeCarPaintMat(primary));
     strap.rotation.x = Math.PI * 0.5;
     strap.position.set(neckX * 0.88, bodyY + 0.18, 0);
     const bell = new THREE.Mesh(getConeGeo(0.09, 0.15, 16), makeGoldMat('#fbbf24'));
@@ -191,7 +239,7 @@ function buildQuadrupedCore(
     head.add(strap, bell);
   }
 
-  // 5. Layered Outer / Inner Ears
+  // Layered outer / inner ears
   const earL = opts.earLen ?? 0.24;
   const eLeft = new THREE.Mesh(getConeGeo(0.08, earL, 18), fur);
   eLeft.position.set(neckX + 0.02, neckY + 0.16 + hs * 0.9, hs * 0.58);
@@ -202,7 +250,6 @@ function buildQuadrupedCore(
   eRight.rotation.x = opts.earDroop ? -0.55 : 0.2;
   head.add(eLeft, eRight);
 
-  // Inner ear pink shading
   const innerEarMat = makeMat('#f9a8d4', 0.75, 0);
   const inL = new THREE.Mesh(getConeGeo(0.05, earL * 0.8, 14), innerEarMat);
   inL.position.set(neckX + 0.03, neckY + 0.16 + hs * 0.9, hs * 0.56);
@@ -222,28 +269,39 @@ function buildQuadrupedCore(
   }
 
   if (opts.unicornHorn) {
-    const uHorn = new THREE.Mesh(getConeGeo(0.065, 0.46, 20), makeGoldMat('#ffd700'));
+    const hornColors = ['#ffd700', '#e879f9', '#38bdf8', '#fde68a', '#f472b6'];
+    const uHorn = new THREE.Mesh(getConeGeo(0.068, 0.5, 20), makeGoldMat(pick(hornColors, seed)));
     uHorn.position.set(neckX + 0.28, neckY + 0.16 + hs * 1.14, 0);
     uHorn.rotation.z = -0.35;
     head.add(uHorn);
+    // Spiral accent rings along horn
+    for (let r = 0; r < 3; r++) {
+      const ring = new THREE.Mesh(getTorusGeo(0.048 - r * 0.01, 0.012, 8, 16), makeChromeMat());
+      ring.rotation.x = Math.PI * 0.5;
+      ring.rotation.y = 0.35;
+      ring.position.set(neckX + 0.24 + r * 0.05, neckY + 0.16 + hs * 1.0 + r * 0.11, 0);
+      head.add(ring);
+    }
   }
 
-  if (opts.maneHex) {
-    for (let i = 0; i < 5; i++) {
-      const m = new THREE.Mesh(getSphereGeo(0.1, 16, 12), makeFurMat(i % 2 === 0 ? opts.maneHex : secondary, '#ffffff', 0.8));
-      m.position.set(neckX - i * 0.08, neckY + 0.14 - i * 0.1, 0);
+  if (opts.maneHex || opts.rainbowMane) {
+    const rainbow = ['#ec4899', '#8b5cf6', '#38bdf8', '#fde047', '#f472b6', '#34d399'];
+    for (let i = 0; i < 6; i++) {
+      const mc = opts.rainbowMane ? pick(rainbow, seed + i) : (i % 2 === 0 ? opts.maneHex! : secondary);
+      const m = new THREE.Mesh(getSphereGeo(0.095 + (i === 0 ? 0.02 : 0), 16, 12), makeFurMat(mc, '#ffffff', 0.8));
+      m.position.set(neckX - i * 0.08, neckY + 0.16 - i * 0.095, 0);
       head.add(m);
     }
   }
 
-  // 6. Sculpted Flowing Tail with Tuft
+  // Sculpted flowing tail
   const tailLen = opts.tailLen ?? 0.46;
-  const tail = new THREE.Mesh(getConeGeo(0.065, tailLen, 18), makeFurMat(opts.maneHex ?? bodyHex, '#ffffff', 0.8));
+  const tail = new THREE.Mesh(getConeGeo(0.068, tailLen, 18), makeFurMat(opts.maneHex ?? bodyHex, '#ffffff', 0.8));
   tail.position.set(-0.6 * bScale[0], bodyY + 0.08, 0);
   tail.rotation.z = Math.PI * 0.7;
   body.add(tail);
 
-  // 7. Articulated Legs with Jointing & Hooves/Paws
+  // Articulated legs with hooves/paws
   const fDist = 0.28 * bScale[0];
   const zSpread = 0.26 * bScale[2];
   const fl = makeLimbPivot(body, fDist, legL + 0.08, zSpread, legR, legR * 0.82, legL, bodyHex, hoofHex);
@@ -271,28 +329,52 @@ export function buildAnimalRacer(
   secondary: string,
   bibNum: number
 ): RigParts {
+  const v = Math.max(0, bibNum - 1);
+
   switch (archetype) {
-    case 'camel':
-      return buildQuadrupedCore('#d99138', '#e6b87d', '#4a3219', primary, secondary, bibNum, {
+    case 'camel': {
+      const coats = [
+        ['#d99138', '#e6b87d', '#4a3219'],
+        ['#c67f2c', '#dfae73', '#3b2410'],
+        ['#e6c48c', '#f5dec0', '#5a4326'],
+        ['#a45a2a', '#c9885b', '#331c0d'],
+        ['#d4a359', '#ebd0a2', '#4c3419'],
+        ['#b87333', '#db9f67', '#3a220e'],
+        ['#e0b26c', '#f2d4a4', '#4d361b'],
+        ['#8e5128', '#bb7e54', '#2c1709'],
+      ] as const;
+      const saddleColors = ['#c82834', '#0f766e', '#1d4ed8', '#7c2d12', '#7e22ce', '#b45309', '#be123c', '#0369a1'];
+      const [coat, muz, hoof] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, hoof, primary, secondary, bibNum, {
         hump: true,
-        saddleColor: '#c82834',
-        neckY: 1.52,
+        doubleHump: v % 3 === 1,
+        saddleColor: pick(saddleColors, v),
+        saddleTrim: secondary,
+        neckY: 1.48 + (v % 3) * 0.08,
         neckX: 0.62,
-        legLen: 0.74,
+        legLen: 0.72 + (v % 2) * 0.06,
         earLen: 0.15,
+        variantSeed: v,
       });
-    case 'giraffe':
-      return buildQuadrupedCore('#f2b749', '#ffe1a8', '#3e2712', primary, secondary, bibNum, {
-        spotsHex: '#8a4c18',
+    }
+    case 'giraffe': {
+      const coats = [['#f2b749', '#ffe1a8', '#8a4c18'], ['#e9a838', '#f9d89c', '#6c3810'], ['#f5cb6c', '#fff0ca', '#9b5820']] as const;
+      const [coat, muz, spot] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, '#3e2712', primary, secondary, bibNum, {
+        spotsHex: spot,
         neckY: 2.12,
         neckX: 0.46,
         legLen: 0.92,
         legRad: 0.076,
-        hornColor: '#8a4c18',
+        hornColor: spot,
         earLen: 0.17,
+        variantSeed: v,
       });
-    case 'elephant':
-      return buildQuadrupedCore('#7d8a99', '#94a3b8', '#475569', primary, secondary, bibNum, {
+    }
+    case 'elephant': {
+      const coats = [['#7d8a99', '#94a3b8'], ['#64748b', '#94a3b8'], ['#8b7f76', '#a89f96']] as const;
+      const [coat, muz] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, '#475569', primary, secondary, bibNum, {
         bodyScale: [1.6, 1.18, 1.14],
         neckY: 1.18,
         neckX: 0.6,
@@ -303,15 +385,32 @@ export function buildAnimalRacer(
         legLen: 0.6,
         legRad: 0.15,
         hornColor: '#fef9e7',
+        variantSeed: v,
       });
-    case 'horse':
-      return buildQuadrupedCore('#8d4820', '#b86b38', '#1e1b18', primary, secondary, bibNum, {
-        maneHex: '#231710',
-        neckY: 1.42,
+    }
+    case 'horse': {
+      const coats = [
+        ['#8d4820', '#b86b38', '#231710', '#1e1b18'],
+        ['#27272a', '#52525b', '#09090b', '#18181b'],
+        ['#f5f0e6', '#e2d9cb', '#d4d4d8', '#3f3f46'],
+        ['#b45309', '#d97706', '#fde68a', '#292524'],
+        ['#7f1d1d', '#991b1b', '#1c1917', '#1c1917'],
+        ['#d6c3a5', '#f5ede0', '#57534e', '#292524'],
+        ['#52525b', '#a1a1aa', '#18181b', '#18181b'],
+        ['#9a5b32', '#c88d61', '#3b2010', '#231710'],
+      ] as const;
+      const [coat, muz, mane, hoof] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, hoof, primary, secondary, bibNum, {
+        maneHex: mane,
+        saddleColor: v % 2 === 0 ? primary : undefined,
+        saddleTrim: secondary,
+        neckY: 1.42 + (v % 2) * 0.06,
         neckX: 0.58,
-        legLen: 0.7,
-        tailLen: 0.58,
+        legLen: 0.72,
+        tailLen: 0.62,
+        variantSeed: v,
       });
+    }
     case 'donkey':
       return buildQuadrupedCore('#7e716a', '#e8dad2', '#1c1917', primary, secondary, bibNum, {
         maneHex: '#332924',
@@ -319,70 +418,163 @@ export function buildAnimalRacer(
         neckY: 1.34,
         neckX: 0.54,
         legLen: 0.62,
-        saddleColor: '#e11d48',
+        saddleColor: primary,
+        variantSeed: v,
       });
-    case 'unicorn':
-      return buildQuadrupedCore('#f8faff', '#ffd6eb', '#fbbf24', primary, secondary, bibNum, {
+    case 'unicorn': {
+      const coats = [
+        ['#f8faff', '#ffd6eb', '#ec4899', '#7c3aed'],
+        ['#fef3f2', '#fbcfe8', '#a855f7', '#db2777'],
+        ['#f0f9ff', '#e0f2fe', '#38bdf8', '#2563eb'],
+        ['#fefce8', '#fef08a', '#f472b6', '#c026d3'],
+        ['#f5f3ff', '#ddd6fe', '#2dd4bf', '#7c3aed'],
+        ['#fff7ed', '#ffedd5', '#fb7185', '#9333ea'],
+      ] as const;
+      const [coat, muz, mane, eye] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, '#fbbf24', primary, secondary, bibNum, {
         unicornHorn: true,
-        maneHex: '#ec4899',
-        neckY: 1.44,
+        maneHex: mane,
+        rainbowMane: v % 2 === 0,
+        neckY: 1.46,
         neckX: 0.58,
-        legLen: 0.7,
-        eyeColor: '#7c3aed',
+        legLen: 0.72,
+        eyeColor: eye,
+        variantSeed: v,
       });
-    case 'cow':
-      return buildQuadrupedCore('#f5f2eb', '#f9a8d4', '#1f2937', primary, secondary, bibNum, {
-        spotsHex: '#1e242d',
-        hornColor: '#fef3c7',
+    }
+    case 'cow': {
+      const breeds = [
+        ['#f5f2eb', '#f9a8d4', '#1e242d'],
+        ['#9a5b32', '#f3d1c1', '#ffffff'],
+        ['#f7f3ea', '#f5b8be', '#6b3f1d'],
+        ['#27272a', '#d6b4a8', '#f8fafc'],
+        ['#d97736', '#f7c5a8', '#fff7ed'],
+        ['#ebe5d9', '#f9a8d4', '#4b5563'],
+      ] as const;
+      const [coat, muz, spot] = pick(breeds, v);
+      return buildQuadrupedCore(coat, muz, '#1f2937', primary, secondary, bibNum, {
+        spotsHex: spot,
+        hornColor: v % 3 === 0 ? '#fef3c7' : '#d6d3d1',
         bell: true,
         legLen: 0.6,
+        variantSeed: v,
       });
-    case 'tiger':
-      return buildQuadrupedCore('#ff7314', '#fff2e0', '#18181b', primary, secondary, bibNum, {
-        stripesHex: '#17171b',
+    }
+    case 'tiger': {
+      const coats = [
+        ['#ff7314', '#fff2e0', '#17171b'],
+        ['#f59e0b', '#fef3c7', '#1c1917'],
+        ['#f1f5f9', '#ffffff', '#334155'],
+        ['#ea580c', '#ffedd5', '#18181b'],
+        ['#d97706', '#fef3c7', '#271a12'],
+        ['#fb923c', '#fff7ed', '#1f2937'],
+      ] as const;
+      const [coat, muz, stripe] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, '#18181b', primary, secondary, bibNum, {
+        stripesHex: stripe,
         earLen: 0.17,
         tailLen: 0.64,
         legLen: 0.6,
+        eyeColor: v % 3 === 2 ? '#38bdf8' : '#16a34a',
+        variantSeed: v,
       });
-    case 'fox':
-      return buildQuadrupedCore('#e5531a', '#fff6eb', '#1e1b18', primary, secondary, bibNum, {
+    }
+    case 'fox': {
+      const coats = [
+        ['#e5531a', '#fff6eb', '#fff6eb'],
+        ['#c2410c', '#ffedd5', '#f5f5f4'],
+        ['#f8fafc', '#e2e8f0', '#ffffff'],
+        ['#64748b', '#e2e8f0', '#f8fafc'],
+        ['#ea8c38', '#fff7ed', '#fffbeb'],
+        ['#991b1b', '#fecaca', '#fff1f2'],
+      ] as const;
+      const [coat, muz, mane] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, '#1e1b18', primary, secondary, bibNum, {
         bodyScale: [1.32, 0.8, 0.74],
-        earLen: 0.3,
-        tailLen: 0.66,
-        maneHex: '#fff6eb',
+        earLen: 0.32,
+        tailLen: 0.68,
+        maneHex: mane,
         legLen: 0.48,
+        variantSeed: v,
       });
-    case 'cat':
-      return buildQuadrupedCore('#f48024', '#fff3e0', '#fef3c7', primary, secondary, bibNum, {
-        stripesHex: '#b45309',
+    }
+    case 'cat': {
+      const coats = [
+        ['#f48024', '#fff3e0', '#b45309', '#16a34a'],
+        ['#334155', '#e2e8f0', '#0f172a', '#eab308'],
+        ['#f8fafc', '#fce7f3', '#cbd5e1', '#38bdf8'],
+        ['#78350f', '#fde68a', '#451a03', '#22c55e'],
+        ['#6b7280', '#f3f4f6', '#374151', '#10b981'],
+        ['#18181b', '#3f3f46', '#09090b', '#facc15'],
+        ['#e6ccb2', '#ede0d4', '#7f5539', '#0ea5e9'],
+        ['#fb923c', '#ffedd5', '#c2410c', '#16a34a'],
+      ] as const;
+      const [coat, muz, stripe, eye] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, '#fef3c7', primary, secondary, bibNum, {
+        stripesHex: v % 3 === 1 ? undefined : stripe,
+        spotsHex: v % 3 === 1 ? stripe : undefined,
         bodyScale: [1.24, 0.78, 0.74],
-        earLen: 0.24,
+        earLen: 0.25,
         tailLen: 0.68,
         legLen: 0.46,
-        eyeColor: '#16a34a',
+        collarColor: primary,
+        eyeColor: eye,
+        variantSeed: v,
       });
-    case 'dog_spaniel':
-      return buildQuadrupedCore('#e09a3e', '#f5d29c', '#7c4d18', primary, secondary, bibNum, {
-        earLen: 0.38,
+    }
+    case 'dog_spaniel': {
+      const coats = [
+        ['#e09a3e', '#f5d29c', '#7c4d18'],
+        ['#854d0e', '#d6b48a', '#422006'],
+        ['#b45309', '#fde68a', '#451a03'],
+        ['#27272a', '#71717a', '#18181b'],
+        ['#d6c3a5', '#f5ede0', '#78573c'],
+      ] as const;
+      const [coat, muz, hoof] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, hoof, primary, secondary, bibNum, {
+        earLen: 0.4,
         earDroop: 1,
         legLen: 0.5,
+        collarColor: primary,
+        variantSeed: v,
       });
-    case 'dog_husky':
-      return buildQuadrupedCore('#63768f', '#f8fafc', '#475569', primary, secondary, bibNum, {
+    }
+    case 'dog_husky': {
+      const coats = [
+        ['#63768f', '#f8fafc', '#475569', '#00c4ff'],
+        ['#1e293b', '#f1f5f9', '#334155', '#38bdf8'],
+        ['#9a5b32', '#fef3c7', '#5c3419', '#0ea5e9'],
+        ['#94a3b8', '#ffffff', '#64748b', '#92400e'],
+      ] as const;
+      const [coat, muz, hoof, eye] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, hoof, primary, secondary, bibNum, {
         earLen: 0.28,
-        eyeColor: '#00c4ff',
-        tailLen: 0.5,
+        eyeColor: eye,
+        tailLen: 0.52,
         legLen: 0.58,
+        collarColor: primary,
+        variantSeed: v,
       });
-    case 'dog_pug':
-      return buildQuadrupedCore('#d8b48a', '#292524', '#44403c', primary, secondary, bibNum, {
+    }
+    case 'dog_pug': {
+      const coats = [
+        ['#d8b48a', '#292524', '#44403c'],
+        ['#1c1917', '#09090b', '#27272a'],
+        ['#e7d8c5', '#3f3f46', '#57534e'],
+        ['#c2996d', '#292524', '#3d2c1e'],
+      ] as const;
+      const [coat, muz, hoof] = pick(coats, v);
+      return buildQuadrupedCore(coat, muz, hoof, primary, secondary, bibNum, {
         bodyScale: [1.18, 0.95, 0.9],
         snoutLen: 0.15,
         earDroop: 1,
         earLen: 0.19,
         legLen: 0.36,
         tailLen: 0.24,
+        collarColor: primary,
+        variantSeed: v,
       });
+    }
     case 'pig':
       return buildQuadrupedCore('#ff96ad', '#ffb8c6', '#be123c', primary, secondary, bibNum, {
         bodyScale: [1.36, 0.95, 0.9],
@@ -391,6 +583,7 @@ export function buildAnimalRacer(
         earDroop: 1,
         legLen: 0.42,
         tailLen: 0.24,
+        variantSeed: v,
       });
     case 'polarbear':
       return buildQuadrupedCore('#eef6fc', '#ffffff', '#94a3b8', primary, secondary, bibNum, {
@@ -399,10 +592,10 @@ export function buildAnimalRacer(
         goggles: true,
         legLen: 0.56,
         legRad: 0.13,
+        variantSeed: v,
       });
   }
 
-  // Remaining distinct custom silhouettes: frog, turtle, snail, duck, chicken, penguin, rabbit, kangaroo, gorilla, dinosaur
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -410,14 +603,39 @@ export function buildAnimalRacer(
   body.add(head);
 
   if (archetype === 'frog') {
-    // Sculpted Tree Frog with Glossy Sheen & Racing Goggles
-    const belly = new THREE.Mesh(getSphereGeo(0.48, 28, 22), makeCarPaintMat('#4cd926'));
-    belly.scale.set(1.25, 0.82, 1.08);
-    belly.position.y = 0.54;
-    body.add(belly);
+    const palettes = [
+      ['#4cd926', '#2ea414', '#bef264', '#f97316'],
+      ['#06b6d4', '#0e7490', '#67e8f9', '#facc15'],
+      ['#ef4444', '#b91c1c', '#fde047', '#0f172a'],
+      ['#a3e635', '#4d7c0f', '#fef08a', '#ec4899'],
+      ['#10b981', '#047857', '#6ee7b7', '#f59e0b'],
+      ['#f97316', '#c2410c', '#fed7aa', '#1d4ed8'],
+      ['#8b5cf6', '#6d28d9', '#ddd6fe', '#fbbf24'],
+      ['#22c55e', '#15803d', '#86efac', '#ef4444'],
+    ] as const;
+    const [skin, darkSkin, spotHex, goggleHex] = pick(palettes, v);
 
-    // Bulging Top Eyes + Polycarbonate Racing Goggles
-    const gL = new THREE.Mesh(getTorusGeo(0.15, 0.045, 12, 24), makeCarPaintMat('#f97316'));
+    const torso = new THREE.Mesh(getSphereGeo(0.48, 28, 22), makeCarPaintMat(skin));
+    torso.scale.set(1.25, 0.82, 1.08);
+    torso.position.y = 0.54;
+    body.add(torso);
+
+    // Light belly patch & dorsal markings
+    const underbelly = new THREE.Mesh(getSphereGeo(0.38, 22, 16), makeMat('#f8fafc', 0.5, 0));
+    underbelly.scale.set(1.1, 0.45, 0.9);
+    underbelly.position.set(0.08, 0.34, 0);
+    body.add(underbelly);
+
+    const spotMat = makeMat(spotHex, 0.4, 0.05);
+    [[-0.2, 0.88, 0.16], [0.02, 0.9, -0.18], [-0.36, 0.78, -0.04]].forEach(([sx, sy, sz]) => {
+      const sp = new THREE.Mesh(getSphereGeo(0.085, 12, 10), spotMat);
+      sp.scale.set(1, 0.5, 1);
+      sp.position.set(sx, sy, sz);
+      body.add(sp);
+    });
+
+    // Bulging top eyes & racing goggles
+    const gL = new THREE.Mesh(getTorusGeo(0.15, 0.045, 12, 24), makeCarPaintMat(goggleHex));
     gL.position.set(0.34, 0.96, 0.2);
     gL.rotation.y = Math.PI * 0.5;
     const gR = gL.clone();
@@ -427,65 +645,106 @@ export function buildAnimalRacer(
     addEyePair(head, 0.36, 0.96, 0.2, 0.092, '#141720');
     addSmileMouth(head, 0.54, 0.64, 0, 0.19);
 
-    const fl = makeLimbPivot(body, 0.28, 0.34, 0.4, 0.08, 0.065, 0.34, '#4cd926', '#f97316');
-    const fr = makeLimbPivot(body, 0.28, 0.34, -0.4, 0.08, 0.065, 0.34, '#4cd926', '#f97316');
-    const rl = makeLimbPivot(body, -0.36, 0.4, 0.44, 0.12, 0.085, 0.44, '#36b519', '#f97316');
-    const rr = makeLimbPivot(body, -0.36, 0.4, -0.44, 0.12, 0.085, 0.44, '#36b519', '#f97316');
+    const fl = makeLimbPivot(body, 0.28, 0.34, 0.4, 0.08, 0.065, 0.34, skin, goggleHex);
+    const fr = makeLimbPivot(body, 0.28, 0.34, -0.4, 0.08, 0.065, 0.34, skin, goggleHex);
+    const rl = makeLimbPivot(body, -0.36, 0.4, 0.44, 0.13, 0.088, 0.46, darkSkin, goggleHex);
+    const rr = makeLimbPivot(body, -0.36, 0.4, -0.44, 0.13, 0.088, 0.46, darkSkin, goggleHex);
 
     addBibPlate(body, bibNum, primary, 0.04, 0.56, 0.52, 0.36, 0.24);
     return { root, body, head, leftLeg: fl, rightLeg: fr, rearLeftLeg: rl, rearRightLeg: rr, labelAnchorY: 1.5 };
   }
 
   if (archetype === 'turtle') {
-    // High-Definition Carapace with Hexagonal Scutes & Quad 3D Roller Skates
+    const shellPalettes = [
+      ['#15803d', '#fbbf24', '#4ade80', '#ef4444'],
+      ['#0f766e', '#5eead4', '#34d399', '#3b82f6'],
+      ['#9a3412', '#fbbf24', '#86efac', '#f97316'],
+      ['#1d4ed8', '#facc15', '#4ade80', '#ec4899'],
+      ['#6b21a8', '#e879f9', '#34d399', '#eab308'],
+      ['#365314', '#bef264', '#4ade80', '#06b6d4'],
+    ] as const;
+    const [shellHex, rimHex, skinHex, skateHex] = pick(shellPalettes, v);
+
     const shell = new THREE.Mesh(
       cachedGeo('turtle_shell_058', () => new THREE.SphereGeometry(0.58, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.56)),
-      makeCarPaintMat('#15803d')
+      makeCarPaintMat(shellHex)
     );
     shell.scale.set(1.28, 0.9, 1.02);
-    shell.position.y = 0.46;
+    shell.position.y = 0.56;
     body.add(shell);
 
-    const rim = new THREE.Mesh(getTorusGeo(0.58, 0.075, 12, 28), makeGoldMat('#fbbf24'));
+    // Raised scute pattern on shell
+    const scuteMat = makeMat(rimHex, 0.45, 0.12);
+    [[0, 0.99, 0], [0.28, 0.9, 0.2], [0.28, 0.9, -0.2], [-0.28, 0.9, 0.2], [-0.28, 0.9, -0.2]].forEach(([sx, sy, sz]) => {
+      const scute = new THREE.Mesh(getCylGeo(0.11, 0.14, 0.06, 6), scuteMat);
+      scute.position.set(sx, sy, sz);
+      body.add(scute);
+    });
+
+    const rim = new THREE.Mesh(getTorusGeo(0.58, 0.075, 12, 28), makeGoldMat(rimHex));
     rim.rotation.x = Math.PI * 0.5;
     rim.scale.set(1.26, 1.0, 1);
-    rim.position.y = 0.48;
+    rim.position.y = 0.58;
     body.add(rim);
 
-    const tHead = new THREE.Mesh(getSphereGeo(0.24, 24, 18), makeMat('#4ade80', 0.4, 0.05));
-    tHead.position.set(0.74, 0.65, 0);
+    // Visible turtle legs leading into proper quad roller skate boots
+    const tHead = new THREE.Mesh(getSphereGeo(0.24, 24, 18), makeMat(skinHex, 0.4, 0.05));
+    tHead.position.set(0.76, 0.74, 0);
     head.add(tHead);
-    addEyePair(head, 0.88, 0.7, 0.095, 0.058);
-    addSmileMouth(head, 0.92, 0.58, 0, 0.09);
+    addEyePair(head, 0.9, 0.79, 0.095, 0.058);
+    addSmileMouth(head, 0.94, 0.67, 0, 0.09);
 
-    // Quad Alloy Wheel Roller Skates with Brake Snubbers
-    const wheels: THREE.Object3D[] = [
-      addWheel(body, 0.44, 0.13, 0.46, 0.13, 0.09, '#ff2442'),
-      addWheel(body, 0.44, 0.13, -0.46, 0.13, 0.09, '#ff2442'),
-      addWheel(body, -0.44, 0.13, 0.46, 0.13, 0.09, '#ff2442'),
-      addWheel(body, -0.44, 0.13, -0.46, 0.13, 0.09, '#ff2442'),
+    const wheels: THREE.Object3D[] = [];
+    const skatePositions: [number, number][] = [
+      [0.42, 0.42],
+      [0.42, -0.42],
+      [-0.42, 0.42],
+      [-0.42, -0.42],
     ];
+    skatePositions.forEach(([sx, sz]) => {
+      const leg = new THREE.Mesh(getCylGeo(0.08, 0.07, 0.26, 12), makeMat(skinHex, 0.48, 0.04));
+      leg.position.set(sx, 0.4, sz);
+      body.add(leg);
+      // High-top quad roller skate boot
+      const boot = new THREE.Mesh(getRoundedBoxGeo(0.32, 0.18, 0.19, 0.04, 2), makeCarPaintMat(skateHex));
+      boot.position.set(sx + 0.04, 0.24, sz);
+      const cuff = new THREE.Mesh(getRoundedBoxGeo(0.22, 0.08, 0.2, 0.02, 2), makeMat('#ffffff', 0.4, 0));
+      cuff.position.set(sx, 0.34, sz);
+      const plate = new THREE.Mesh(getRoundedBoxGeo(0.34, 0.04, 0.14, 0.01, 2), makeChromeMat());
+      plate.position.set(sx + 0.04, 0.14, sz);
+      // Front toe stop
+      const stop = new THREE.Mesh(getCylGeo(0.036, 0.04, 0.06, 10), makeMat('#18181b', 0.75, 0));
+      stop.position.set(sx + 0.2, 0.1, sz);
+      body.add(boot, cuff, plate, stop);
+      // Dual skate wheels per corner (inner + outer)
+      wheels.push(addWheel(body, sx + 0.13, 0.085, sz + 0.09, 0.085, 0.052, '#facc15'));
+      wheels.push(addWheel(body, sx - 0.05, 0.085, sz + 0.09, 0.085, 0.052, '#facc15'));
+      wheels.push(addWheel(body, sx + 0.13, 0.085, sz - 0.09, 0.085, 0.052, '#facc15'));
+      wheels.push(addWheel(body, sx - 0.05, 0.085, sz - 0.09, 0.085, 0.052, '#facc15'));
+    });
 
-    addBibPlate(body, bibNum, primary, 0, 0.68, 0.58, 0.38, 0.24);
-    return { root, body, head, wheels, labelAnchorY: 1.45 };
+    addBibPlate(body, bibNum, primary, 0, 0.76, 0.58, 0.38, 0.24);
+    return { root, body, head, wheels, labelAnchorY: 1.55 };
   }
 
   if (archetype === 'snail') {
-    // Pearlescent Golden Nautilus Shell on Rippling Foot with Bouncy Eye Stalks
-    const foot = new THREE.Mesh(getCylGeo(0.24, 0.28, 1.48, 24), makeMat('#22c7b8', 0.28, 0.05));
+    const shellColors = ['#ff6622', '#ec4899', '#8b5cf6', '#0ea5e9', '#10b981', '#eab308'];
+    const bodyColors = ['#22c7b8', '#fde68a', '#fbcfe8', '#a5f3fc', '#d9f99d'];
+    const footHex = pick(bodyColors, v);
+    const foot = new THREE.Mesh(getCylGeo(0.24, 0.28, 1.48, 24), makeMat(footHex, 0.28, 0.05));
     foot.rotation.z = -Math.PI * 0.5;
     foot.position.y = 0.24;
     body.add(foot);
 
-    const shell = new THREE.Mesh(getTorusGeo(0.34, 0.19, 18, 32), makeCarPaintMat('#ff6622'));
+    const shell = new THREE.Mesh(getTorusGeo(0.34, 0.19, 18, 32), makeCarPaintMat(pick(shellColors, v)));
     shell.position.set(-0.1, 0.7, 0);
     body.add(shell);
 
-    const spiral = new THREE.Mesh(getSphereGeo(0.24, 24, 18), makeGoldMat('#fbbf24'));
+    const spiral = new THREE.Mesh(getSphereGeo(0.24, 24, 18), makeGoldMat(secondary));
     spiral.position.set(-0.1, 0.7, 0);
     body.add(spiral);
 
-    const stL = new THREE.Mesh(getCylGeo(0.035, 0.035, 0.42, 14), makeMat('#22c7b8', 0.35, 0));
+    const stL = new THREE.Mesh(getCylGeo(0.035, 0.035, 0.42, 14), makeMat(footHex, 0.35, 0));
     stL.position.set(0.58, 0.6, 0.13);
     const stR = stL.clone();
     stR.position.z = -0.13;
@@ -520,12 +779,10 @@ export function buildAnimalRacer(
     head.add(birdHead);
 
     if (isPen) {
-      // Swimming Goggles with Polycarbonate Lenses
       const gog = new THREE.Mesh(getCylGeo(0.28, 0.28, 0.09, 24), makeChromeMat());
       gog.position.set(0.1, 1.42, 0);
       head.add(gog);
     } else if (!isDuck) {
-      // Sculpted Rooster Comb & Wattle
       const comb = new THREE.Mesh(
         getRoundedBoxGeo(0.26, 0.2, 0.08, 0.03, 2),
         makeCarPaintMat('#e61c34')
@@ -596,11 +853,29 @@ export function buildAnimalRacer(
 
   // 'gorilla' or 'dinosaur'
   const isDino = archetype === 'dinosaur';
-  const col = isDino ? '#1fb57a' : '#333944';
-  const chest = new THREE.Mesh(getSphereGeo(0.52, 28, 22), makeMat(col, 0.65, 0.05));
+  const gorillaCoats = [
+    ['#2d323b', '#9ca3af'],
+    ['#1e1b18', '#cbd5e1'],
+    ['#3f322a', '#a8a29e'],
+    ['#374151', '#d1d5db'],
+    ['#4a3b32', '#94a3b8'],
+    ['#1f2937', '#e5e7eb'],
+  ] as const;
+  const dinoCoats = ['#1fb57a', '#16a34a', '#0284c7', '#7c3aed', '#ea580c'];
+  const [col, backHex] = isDino ? [pick(dinoCoats, v), '#ff5238'] : pick(gorillaCoats, v);
+
+  const chest = new THREE.Mesh(getSphereGeo(0.52, 28, 22), makeFurMat(col, '#94a3b8', 0.85));
   chest.scale.set(1.06, 1.26, 0.96);
   chest.position.y = 0.84;
   body.add(chest);
+
+  if (!isDino) {
+    // Silverback saddle fur + muscular chest plate
+    const silverBack = new THREE.Mesh(getSphereGeo(0.42, 20, 16), makeFurMat(backHex, '#ffffff', 0.86));
+    silverBack.scale.set(0.86, 0.92, 0.9);
+    silverBack.position.set(-0.2, 0.96, 0);
+    body.add(silverBack);
+  }
 
   const cHead = new THREE.Mesh(
     isDino ? getRoundedBoxGeo(0.58, 0.36, 0.38, 0.06, 3) : getSphereGeo(0.3, 24, 18),
@@ -609,11 +884,17 @@ export function buildAnimalRacer(
   cHead.position.set(isDino ? 0.36 : 0.18, 1.48, 0);
   head.add(cHead);
 
-  addEyePair(head, isDino ? 0.54 : 0.38, 1.54, 0.14, 0.06, isDino ? '#fbbf24' : '#141720');
-  addSmileMouth(head, isDino ? 0.62 : 0.4, 1.38, 0, 0.13);
+  if (!isDino) {
+    const brow = new THREE.Mesh(getRoundedBoxGeo(0.24, 0.11, 0.38, 0.04, 2), makeMat('#18181b', 0.65, 0.04));
+    brow.position.set(0.34, 1.6, 0);
+    head.add(brow);
+  }
+
+  addEyePair(head, isDino ? 0.54 : 0.38, 1.52, 0.14, 0.06, isDino ? '#fbbf24' : '#141720');
+  addSmileMouth(head, isDino ? 0.62 : 0.4, 1.36, 0, 0.13);
 
   if (isDino) {
-    const spikeMat = makeMat('#ff5238', 0.4, 0.05);
+    const spikeMat = makeMat(backHex, 0.4, 0.05);
     [1.4, 1.16, 0.9, 0.65].forEach((sy, idx) => {
       const sp = new THREE.Mesh(getConeGeo(0.085, 0.24, 14), spikeMat);
       sp.position.set(-0.28 - idx * 0.1, sy, 0);
@@ -633,8 +914,8 @@ export function buildAnimalRacer(
 
   const lL = makeLimbPivot(body, 0, 0.4, 0.23, 0.13, 0.1, 0.4, col);
   const rL = makeLimbPivot(body, 0, 0.4, -0.23, 0.13, 0.1, 0.4, col);
-  const lA = makeLimbPivot(body, 0.13, 1.04, 0.46, 0.11, 0.075, 0.5, col);
-  const rA = makeLimbPivot(body, 0.13, 1.04, -0.46, 0.11, 0.075, 0.5, col);
+  const lA = makeLimbPivot(body, 0.13, 1.04, 0.46, 0.12, 0.082, 0.52, col);
+  const rA = makeLimbPivot(body, 0.13, 1.04, -0.46, 0.12, 0.082, 0.52, col);
 
   addBibPlate(body, bibNum, primary, 0.08, 0.84, 0.5, 0.4, 0.26);
   return { root, body, head, leftLeg: lL, rightLeg: rL, leftArm: lA, rightArm: rA, tail, labelAnchorY: 2.05 };

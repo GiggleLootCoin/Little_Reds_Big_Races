@@ -1048,6 +1048,7 @@ export class RaceEngine {
       this.racers.length === updatedSlots.length &&
       this.racers.every((r, idx) =>
         r.slot.name === updatedSlots[idx].name &&
+        r.slot.archetypeId === updatedSlots[idx].archetypeId &&
         r.slot.colorHex === updatedSlots[idx].colorHex &&
         r.slot.secondaryColorHex === updatedSlots[idx].secondaryColorHex &&
         r.slot.displayNumber === updatedSlots[idx].displayNumber

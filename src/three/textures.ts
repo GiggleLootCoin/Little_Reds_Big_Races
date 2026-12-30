@@ -648,14 +648,12 @@ export function createTrackTexture(
     ctx.fillStyle = isMud ? '#fef08a' : '#d99e68';
     ctx.fillRect(0, 14, w, 3);
     ctx.fillRect(0, h - 17, w, 3);
-  } else if (theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier') {
-    // Rich translucent sunlit waterways / polar fjord channels with layered caustics & current bands
-    const isArctic = theme === 'glacier';
-    const isHarbor = theme === 'regatta';
+  } else if (theme === 'lilymarsh' || theme === 'pirate_cove') {
+    // Rich translucent sunlit wetland marsh or deep turquoise pirate sea
     const isMarsh = theme === 'lilymarsh';
-    const cEdge = isArctic ? '#0e7490' : isHarbor ? '#0c3a6e' : isMarsh ? '#0c5263' : '#0369a1';
-    const cMid = isArctic ? '#38bdf8' : isHarbor ? '#0284c7' : isMarsh ? '#1b9aaa' : '#0ea5e9';
-    const cCenter = isArctic ? '#7dd3fc' : isHarbor ? '#38bdf8' : isMarsh ? '#2ec4b6' : '#22d3ee';
+    const cEdge = isMarsh ? '#0c5263' : '#035282';
+    const cMid = isMarsh ? '#1b9aaa' : '#0a8bc2';
+    const cCenter = isMarsh ? '#2ec4b6' : '#18b8e0';
 
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, cEdge);
@@ -692,55 +690,76 @@ export function createTrackTexture(
       ctx.bezierCurveTo(x + len * 0.33, y - amp, x + len * 0.66, y + amp, x + len, y);
       ctx.stroke();
     }
-    if (isHarbor) {
-      for (let x = 0; x < w; x += 64) {
-        ctx.fillStyle = (x / 64) % 2 === 0 ? '#ef4444' : '#ffffff';
-        ctx.fillRect(x, 0, 64, 12);
-        ctx.fillRect(x, h - 12, 64, 12);
-      }
-    } else {
-      for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
-        const bankG = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 24);
-        bankG.addColorStop(0, isArctic ? 'rgba(224,248,255,0.75)' : 'rgba(12,62,72,0.62)');
-        bankG.addColorStop(1, 'rgba(12,62,72,0)');
-        ctx.fillStyle = bankG;
-        ctx.fillRect(0, dir > 0 ? 0 : h - 24, w, 24);
-      }
+    for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
+      const bankG = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 24);
+      bankG.addColorStop(0, isMarsh ? 'rgba(20,90,64,0.68)' : 'rgba(12,62,72,0.62)');
+      bankG.addColorStop(1, 'rgba(12,62,72,0)');
+      ctx.fillStyle = bankG;
+      ctx.fillRect(0, dir > 0 ? 0 : h - 24, w, 24);
     }
-  } else if (theme === 'pasture' || theme === 'gnomegarden') {
-    // Packed sandy-loam country dirt / enchanted garden stone-moss trail
-    const isGarden = theme === 'gnomegarden';
-    ctx.fillStyle = isGarden ? '#606d5b' : '#b28352';
+  } else if (theme === 'pasture' || theme === 'cow_pasture' || theme === 'dog_park' || theme === 'fox_woods') {
+    // Packed loam, grass-bordered country trail, agility track, or autumn forest floor
+    const baseHex =
+      theme === 'cow_pasture' ? '#9e784c'
+      : theme === 'dog_park' ? '#c8a878'
+      : theme === 'fox_woods' ? '#7c5335'
+      : '#b28352';
+    ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, w, h);
 
-    if (isGarden) {
-      const cw = 44;
-      const ch = 28;
-      for (let r = 0; r < h / ch; r++) {
-        const off = (r % 2) * (cw / 2);
-        for (let c = -1; c < w / cw + 1; c++) {
-          const shade = 112 + Math.floor(seeded(r * 23 + c * 17) * 44);
-          ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade - 4})`;
-          ctx.beginPath();
-          ctx.roundRect(c * cw + off + 2.5, r * ch + 2.5, cw - 5, ch - 5, 8);
-          ctx.fill();
-        }
-      }
-      ctx.fillStyle = '#16a34a';
-      ctx.fillRect(0, 0, w, 12);
-      ctx.fillRect(0, h - 12, w, 12);
-    } else {
-      for (let i = 0; i < 3200; i++) {
+    for (let i = 0; i < 3200; i++) {
+      if (theme === 'fox_woods' && i % 9 === 0) {
+        ctx.fillStyle = i % 18 === 0 ? 'rgba(234,88,12,0.55)' : 'rgba(217,119,6,0.48)';
+        ctx.fillRect(seeded(i * 3.1) * w, seeded(i * 7.7) * h, 4.5, 3);
+      } else {
         ctx.fillStyle = i % 2 === 0 ? 'rgba(232,196,140,0.22)' : 'rgba(72,42,18,0.18)';
         ctx.fillRect(seeded(i * 3.1) * w, seeded(i * 7.7) * h, 2.5, 2.5);
       }
-      ctx.fillStyle = '#4d7c0f';
+    }
+    ctx.fillStyle = theme === 'fox_woods' ? '#9a3412' : theme === 'dog_park' ? '#16a34a' : '#4d7c0f';
+    ctx.fillRect(0, 0, w, 14);
+    ctx.fillRect(0, h - 14, w, 14);
+  } else if (theme === 'cat_garden' || theme === 'kettle_teahouse' || theme === 'turtle_park') {
+    // Manicured garden flagstones, smooth slate skateway, or ceramic tea-house walkway
+    const isSkate = theme === 'turtle_park';
+    const isTea = theme === 'kettle_teahouse';
+    ctx.fillStyle = isSkate ? '#cbd5e1' : isTea ? '#d8d0c2' : '#7b8b76';
+    ctx.fillRect(0, 0, w, h);
+
+    if (isSkate) {
+      for (let i = 0; i < 2400; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(71,85,105,0.16)';
+        ctx.fillRect(seeded(i * 3.7) * w, seeded(i * 6.3) * h, 3, 2);
+      }
+      ctx.fillStyle = '#0f766e';
       ctx.fillRect(0, 0, w, 14);
       ctx.fillRect(0, h - 14, w, 14);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(0, 14, w, 3);
+      ctx.fillRect(0, h - 17, w, 3);
+    } else {
+      const cw = isTea ? 52 : 44;
+      const ch = isTea ? 32 : 28;
+      for (let r = 0; r < h / ch; r++) {
+        const off = (r % 2) * (cw / 2);
+        for (let c = -1; c < w / cw + 1; c++) {
+          const shade = (isTea ? 185 : 122) + Math.floor(seeded(r * 23 + c * 17) * 34);
+          ctx.fillStyle = isTea
+            ? `rgb(${shade}, ${shade - 8}, ${shade - 20})`
+            : `rgb(${shade}, ${shade + 8}, ${shade - 4})`;
+          ctx.beginPath();
+          ctx.roundRect(c * cw + off + 2.5, r * ch + 2.5, cw - 5, ch - 5, 7);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = isTea ? '#9f1239' : '#15803d';
+      ctx.fillRect(0, 0, w, 12);
+      ctx.fillRect(0, h - 12, w, 12);
     }
-  } else if (theme === 'jungle') {
-    // Ancient mossy stone temple road threaded with vines & golden trims
-    ctx.fillStyle = '#3b4a3c';
+  } else if (theme === 'jungle' || theme === 'tiger_wilds') {
+    // Ancient mossy rainforest stone road or lush jungle earth-and-bamboo trail
+    const isTiger = theme === 'tiger_wilds';
+    ctx.fillStyle = isTiger ? '#4c3f30' : '#3b4a3c';
     ctx.fillRect(0, 0, w, h);
     const bw = 56;
     const bh = 28;
@@ -748,13 +767,15 @@ export function createTrackTexture(
       const off = (r % 2) * (bw / 2);
       for (let c = -1; c < w / bw + 1; c++) {
         const pick = Math.floor(seeded(r * 19 + c * 29) * 3);
-        ctx.fillStyle = pick === 0 ? '#576852' : pick === 1 ? '#4d5d48' : '#65785d';
+        ctx.fillStyle = isTiger
+          ? (pick === 0 ? '#6e573e' : pick === 1 ? '#5c4935' : '#7a6348')
+          : (pick === 0 ? '#576852' : pick === 1 ? '#4d5d48' : '#65785d');
         ctx.beginPath();
         ctx.roundRect(c * bw + off + 2.5, r * bh + 2.5, bw - 5, bh - 5, 5);
         ctx.fill();
       }
     }
-    ctx.fillStyle = '#d97706';
+    ctx.fillStyle = isTiger ? '#f97316' : '#d97706';
     ctx.fillRect(0, 0, w, 12);
     ctx.fillRect(0, h - 12, w, 12);
   } else if (theme === 'dragonpeak') {
@@ -786,73 +807,93 @@ export function createTrackTexture(
     ctx.fillStyle = '#facc15';
     ctx.fillRect(0, 12, w, 3);
     ctx.fillRect(0, h - 15, w, 3);
-  } else if (theme === 'skyway') {
-    // Radiant sunlit cloud-pearl & cerulean skyway bridge
+  } else if (theme === 'unicorn_kingdom') {
+    // Enchanted iridescent pearl marble boulevard with gilded golden curbs
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#7dd3fc');
-    grad.addColorStop(0.18, '#bae6fd');
-    grad.addColorStop(0.5, '#f0f9ff');
-    grad.addColorStop(0.82, '#bae6fd');
-    grad.addColorStop(1, '#7dd3fc');
+    grad.addColorStop(0, '#e9d5ff');
+    grad.addColorStop(0.22, '#fce7f3');
+    grad.addColorStop(0.5, '#fdf4ff');
+    grad.addColorStop(0.78, '#e0f2fe');
+    grad.addColorStop(1, '#e9d5ff');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 650; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.75)' : 'rgba(56,189,248,0.22)';
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.8)' : i % 3 === 1 ? 'rgba(244,114,182,0.18)' : 'rgba(167,139,250,0.18)';
       ctx.beginPath();
-      ctx.arc(seeded(i * 5) * w, seeded(i * 7) * h, 1.5 + seeded(i * 3) * 3, 0, Math.PI * 2);
+      ctx.arc(seeded(i * 5) * w, seeded(i * 7) * h, 2 + seeded(i * 3) * 4, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#0284c7';
-    ctx.fillRect(0, 0, w, 14);
-    ctx.fillRect(0, h - 14, w, 14);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 14, w, 4);
-    ctx.fillRect(0, h - 18, w, 4);
-  } else if (theme === 'cyberlab') {
-    // Sleek matte carbon-graphite neon circuit runway with cyan & magenta traces
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(34, 211, 238, 0.22)';
-    ctx.lineWidth = 2;
-    for (let x = 0; x < w; x += 64) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-    ctx.lineWidth = 5;
-    for (let x = 48; x < w; x += 128) {
-      for (let i = 0; i < lines; i++) {
-        const cy = (i + 0.5) * laneStep;
-        const arm = Math.min(laneStep * 0.3, 15);
-        ctx.beginPath();
-        ctx.moveTo(x - arm, cy - arm);
-        ctx.lineTo(x, cy);
-        ctx.lineTo(x - arm, cy + arm);
-        ctx.stroke();
-      }
-    }
-    ctx.fillStyle = '#06b6d4';
+    ctx.fillStyle = '#a855f7';
     ctx.fillRect(0, 0, w, 12);
     ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#ec4899';
+    ctx.fillStyle = '#facc15';
     ctx.fillRect(0, 12, w, 4);
     ctx.fillRect(0, h - 16, w, 4);
-  } else if (theme === 'kitchen') {
-    // Warm honey butcher-block hardwood planks with gleaming brass trim
-    ctx.fillStyle = '#c88d55';
+  } else if (theme === 'skyway') {
+    // Terrestrial aviation test-facility tarmac runway with crisp radar-line markings
+    ctx.fillStyle = '#334155';
     ctx.fillRect(0, 0, w, h);
-    const plankH = 32;
-    for (let y = 0; y < h; y += plankH) {
-      ctx.fillStyle = (y / plankH) % 2 === 0 ? 'rgba(255,236,205,0.22)' : 'rgba(110,60,22,0.16)';
-      ctx.fillRect(0, y, w, plankH);
-      ctx.fillStyle = 'rgba(72,38,14,0.36)';
-      ctx.fillRect(0, y, w, 2);
-      ctx.fillStyle = 'rgba(255,244,220,0.18)';
-      ctx.fillRect(0, y + 8, w, 4);
+    for (let i = 0; i < 4200; i++) {
+      const shade = 40 + Math.floor(seeded(i * 3.7) * 34);
+      ctx.fillStyle = `rgb(${shade},${shade + 6},${shade + 14})`;
+      ctx.fillRect(seeded(i * 7.1) * w, seeded(i * 11.3) * h, 2.5, 2.5);
     }
-    ctx.fillStyle = '#e11d48';
+    for (let x = 32; x < w; x += 128) {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+      ctx.fillRect(x, h * 0.5 - 3, 56, 6);
+    }
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(0, 0, w, 12);
+    ctx.fillRect(0, h - 12, w, 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 12, w, 4);
+    ctx.fillRect(0, h - 16, w, 4);
+  } else if (theme === 'balloon_fest') {
+    // Bright alpine valley launch meadow course with woven ribbon lane edges
+    ctx.fillStyle = '#4f9d4c';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3600; i++) {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(190,242,100,0.28)' : 'rgba(22,101,52,0.22)';
+      ctx.fillRect(seeded(i * 3.1) * w, seeded(i * 7.9) * h, 3, 2);
+    }
+    for (let x = 0; x < w; x += 48) {
+      ctx.fillStyle = (x / 48) % 2 === 0 ? '#ef4444' : '#facc15';
+      ctx.fillRect(x, 0, 48, 12);
+      ctx.fillRect(x, h - 12, 48, 12);
+    }
+  } else if (theme === 'airship_harbor') {
+    // Steampunk brass-trimmed sky-harbor timber & iron gantry deck
+    ctx.fillStyle = '#6f4e37';
+    ctx.fillRect(0, 0, w, h);
+    const plankH = 28;
+    for (let y = 0; y < h; y += plankH) {
+      ctx.fillStyle = (y / plankH) % 2 === 0 ? 'rgba(245,208,160,0.16)' : 'rgba(42,24,12,0.22)';
+      ctx.fillRect(0, y, w, plankH);
+      ctx.fillStyle = 'rgba(24,14,6,0.45)';
+      ctx.fillRect(0, y, w, 2);
+    }
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(0, 0, w, 14);
+    ctx.fillRect(0, h - 14, w, 14);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(0, 14, w, 3);
+    ctx.fillRect(0, h - 17, w, 3);
+  } else if (theme === 'kitchen' || theme === 'mug_cafe' || theme === 'vacuum_house') {
+    // Warm honey butcher-block hardwood (kitchen/vacuum) or espresso marble (mug_cafe)
+    const isCafe = theme === 'mug_cafe';
+    const isHouse = theme === 'vacuum_house';
+    ctx.fillStyle = isCafe ? '#efe5d5' : isHouse ? '#b57b48' : '#c88d55';
+    ctx.fillRect(0, 0, w, h);
+    const plankH = isCafe ? 48 : 32;
+    for (let y = 0; y < h; y += plankH) {
+      ctx.fillStyle = isCafe
+        ? ((y / plankH) % 2 === 0 ? 'rgba(255,255,255,0.24)' : 'rgba(120,76,42,0.12)')
+        : ((y / plankH) % 2 === 0 ? 'rgba(255,236,205,0.22)' : 'rgba(110,60,22,0.16)');
+      ctx.fillRect(0, y, w, plankH);
+      ctx.fillStyle = isCafe ? 'rgba(120,76,42,0.22)' : 'rgba(72,38,14,0.36)';
+      ctx.fillRect(0, y, w, 2);
+    }
+    ctx.fillStyle = isCafe ? '#78350f' : isHouse ? '#0f766e' : '#e11d48';
     ctx.fillRect(0, 0, w, 12);
     ctx.fillRect(0, h - 12, w, 12);
     ctx.fillStyle = '#facc15';
@@ -881,29 +922,15 @@ export function createTrackTexture(
     ctx.fillStyle = '#0284c7';
     ctx.fillRect(0, 0, w, 14);
     ctx.fillRect(0, h - 14, w, 14);
-  } else if (theme === 'chaos_carnival') {
-    // Vivid boardwalk carnival timber deck & festive painted midway curbs
-    ctx.fillStyle = '#a86432';
-    ctx.fillRect(0, 0, w, h);
-    const plankH = 28;
-    for (let y = 0; y < h; y += plankH) {
-      ctx.fillStyle = (y / plankH) % 2 === 0 ? 'rgba(255,228,186,0.16)' : 'rgba(54,28,10,0.22)';
-      ctx.fillRect(0, y, w, plankH);
-      ctx.fillStyle = 'rgba(32,14,4,0.42)';
-      ctx.fillRect(0, y, w, 2);
-    }
-    for (let x = 0; x < w; x += 48) {
-      ctx.fillStyle = (x / 48) % 2 === 0 ? '#ef4444' : '#facc15';
-      ctx.fillRect(x, 0, 48, 16);
-      ctx.fillRect(x, h - 16, 48, 16);
-    }
   } else {
-    // Grand Prix / Speedway / Suburbia / Anything Goes — crisp motorsport asphalt with apex FIA curbs
-    const isGrand = theme === 'anything_goes';
+    // Classic Car Speedway, Amazon Suburbia, Uber Eats City, Ice Cream Coast boardwalk asphalt
+    const isUber = theme === 'uber_city';
+    const isCoast = theme === 'ice_cream_coast';
+    const isSuburb = theme === 'suburbia';
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#2a2f3a');
-    grad.addColorStop(0.5, '#171a22');
-    grad.addColorStop(1, '#2a2f3a');
+    grad.addColorStop(0, isCoast ? '#475569' : '#2a2f3a');
+    grad.addColorStop(0.5, isCoast ? '#334155' : '#171a22');
+    grad.addColorStop(1, isCoast ? '#475569' : '#2a2f3a');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 6200; i++) {
@@ -917,23 +944,26 @@ export function createTrackTexture(
       ctx.fillRect(0, cy - laneStep * 0.25, w, laneStep * 0.5);
     }
     for (let x = 0; x < w; x += 48) {
-      ctx.fillStyle = (x / 48) % 2 === 0 ? (isGrand ? '#f59e0b' : '#d4202c') : '#f8f6f2';
+      ctx.fillStyle = (x / 48) % 2 === 0
+        ? (isUber ? '#16a34a' : isSuburb ? '#f59e0b' : isCoast ? '#ec4899' : '#d4202c')
+        : '#f8f6f2';
       ctx.fillRect(x, 0, 48, 16);
       ctx.fillRect(x, h - 16, 48, 16);
     }
   }
 
   // Crisp lane dividers
-  const isWater = theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier';
-  const isDirt = theme === 'safari' || theme === 'dirtarena' || theme === 'pasture';
+  const isWater = theme === 'lilymarsh' || theme === 'pirate_cove';
+  const isDirt = theme === 'safari' || theme === 'dirtarena' || theme === 'pasture' || theme === 'cow_pasture' || theme === 'dog_park' || theme === 'fox_woods';
   ctx.lineWidth = isWater ? 1.5 : lines > 18 ? 1.6 : 2.6;
   ctx.setLineDash(isWater ? [22, 34] : isDirt ? [18, 30] : [36, 26]);
   ctx.strokeStyle =
-    isWater ? 'rgba(215, 250, 255, 0.3)'
-    : isDirt ? 'rgba(255, 224, 178, 0.32)'
-    : theme === 'cyberlab' ? 'rgba(34, 211, 238, 0.52)'
-    : theme === 'laundry' || theme === 'skyway' ? 'rgba(14, 116, 144, 0.38)'
-    : theme === 'anything_goes' ? 'rgba(250, 204, 21, 0.62)'
+    isWater ? 'rgba(215, 250, 255, 0.32)'
+    : isDirt ? 'rgba(255, 224, 178, 0.34)'
+    : theme === 'skyway' ? 'rgba(56, 189, 248, 0.58)'
+    : theme === 'laundry' || theme === 'turtle_park' ? 'rgba(14, 116, 144, 0.38)'
+    : theme === 'uber_city' ? 'rgba(74, 222, 128, 0.55)'
+    : theme === 'unicorn_kingdom' ? 'rgba(192, 132, 252, 0.52)'
     : 'rgba(255, 255, 255, 0.52)';
 
   for (let i = 1; i < lines; i++) {
@@ -967,7 +997,7 @@ export function createTrackBumpTexture(
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, w, h);
 
-  if (theme === 'jungle' || theme === 'gnomegarden') {
+  if (theme === 'jungle' || theme === 'tiger_wilds' || theme === 'cat_garden' || theme === 'kettle_teahouse') {
     ctx.fillStyle = '#242424';
     ctx.fillRect(0, 0, w, h);
     const cw = 24;
@@ -994,14 +1024,14 @@ export function createTrackBumpTexture(
         ctx.fill();
       }
     }
-  } else if (theme === 'kitchen' || theme === 'chaos_carnival') {
+  } else if (theme === 'kitchen' || theme === 'vacuum_house' || theme === 'airship_harbor') {
     for (let y = 0; y < h; y += 16) {
       ctx.fillStyle = '#9a9a9a';
       ctx.fillRect(0, y + 1, w, 14);
       ctx.fillStyle = '#222222';
       ctx.fillRect(0, y, w, 1.5);
     }
-  } else if (theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier') {
+  } else if (theme === 'lilymarsh' || theme === 'pirate_cove') {
     ctx.fillStyle = '#505050';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 200; i++) {
@@ -1044,7 +1074,7 @@ export function createTrackNormalTexture(
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, w, h);
 
-  if (theme === 'jungle' || theme === 'gnomegarden') {
+  if (theme === 'jungle' || theme === 'tiger_wilds' || theme === 'cat_garden' || theme === 'kettle_teahouse') {
     ctx.fillStyle = '#1c1c1c';
     ctx.fillRect(0, 0, w, h);
     const cw = 24;
@@ -1071,14 +1101,14 @@ export function createTrackNormalTexture(
         ctx.fill();
       }
     }
-  } else if (theme === 'kitchen' || theme === 'chaos_carnival') {
+  } else if (theme === 'kitchen' || theme === 'vacuum_house' || theme === 'airship_harbor') {
     for (let y = 0; y < h; y += 16) {
       ctx.fillStyle = '#9a9a9a';
       ctx.fillRect(0, y + 1, w, 14);
       ctx.fillStyle = '#1a1a1a';
       ctx.fillRect(0, y, w, 1.5);
     }
-  } else if (theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier') {
+  } else if (theme === 'lilymarsh' || theme === 'pirate_cove') {
     ctx.fillStyle = '#5a5a5a';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 280; i++) {
@@ -1100,16 +1130,16 @@ export function createTrackNormalTexture(
   }
 
   const strength =
-    theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier' ? 1.8
-    : theme === 'jungle' || theme === 'gnomegarden' ? 3.0
+    theme === 'lilymarsh' || theme === 'pirate_cove' ? 1.8
+    : theme === 'jungle' || theme === 'tiger_wilds' || theme === 'cat_garden' ? 3.0
     : 2.2;
   const normalCanvas = buildNormalCanvasFromHeight(canvas, strength);
   return configureTexture(normalCanvas, 8, 1, maxAnisotropy, false);
 }
 
 /**
- * Linear (NoColorSpace) roughness map so water crests, glazed tiles, cyber panels,
- * and polished marble reflect while earth, asphalt, and timber stay tactile.
+ * Linear (NoColorSpace) roughness map so water crests, glazed tiles, marble,
+ * and polished hardwood reflect while earth, asphalt, and timber stay tactile.
  */
 export function createTrackRoughnessTexture(
   theme: RaceThemeId,
@@ -1126,8 +1156,8 @@ export function createTrackRoughnessTexture(
   const lines = Math.min(Math.max(laneCount, 2), 30);
   const laneStep = h / lines;
 
-  if (theme === 'lilymarsh' || theme === 'pirate_cove' || theme === 'regatta' || theme === 'glacier') {
-    ctx.fillStyle = theme === 'glacier' ? '#363636' : '#505050';
+  if (theme === 'lilymarsh' || theme === 'pirate_cove') {
+    ctx.fillStyle = '#505050';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 320; i++) {
       const v = 32 + Math.floor(seeded(i * 7) * 86);
@@ -1136,14 +1166,14 @@ export function createTrackRoughnessTexture(
       ctx.ellipse(seeded(i * 3) * w, seeded(i * 11) * h, 10 + seeded(i * 5) * 28, 2 + seeded(i * 9) * 3, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (theme === 'laundry' || theme === 'cyberlab' || theme === 'kitchen') {
-    ctx.fillStyle = theme === 'laundry' ? '#484848' : '#767676';
+  } else if (theme === 'laundry' || theme === 'unicorn_kingdom' || theme === 'mug_cafe' || theme === 'kitchen') {
+    ctx.fillStyle = theme === 'laundry' || theme === 'unicorn_kingdom' ? '#484848' : '#767676';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 400; i++) {
       ctx.fillStyle = '#282828';
       ctx.fillRect(seeded(i * 3) * w, seeded(i * 9) * h, 5, 5);
     }
-  } else if (theme === 'speedway' || theme === 'suburbia' || theme === 'anything_goes') {
+  } else if (theme === 'speedway' || theme === 'suburbia' || theme === 'uber_city' || theme === 'skyway' || theme === 'ice_cream_coast') {
     ctx.fillStyle = '#cfcfcf';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#787878';
@@ -1258,33 +1288,35 @@ export function createStoneWallTexture(maxAnisotropy: number, baseHex = '#6e7682
 
 /** Weathered timber with long grain, knots, split fibres and sun-bleached variation. */
 export function createWeatheredWoodTexture(maxAnisotropy: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#76502f'; ctx.fillRect(0, 0, 1024, 512);
-  for (let i = 0; i < 260; i++) {
-    const y = seeded(i * 4.7) * 512;
-    const x = seeded(i * 9.1) * 1024;
-    const w = 80 + seeded(i * 3.2) * 720;
-    ctx.strokeStyle = i % 4 === 0 ? 'rgba(224,184,125,0.22)' : i % 3 === 0 ? 'rgba(28,17,10,0.34)' : 'rgba(42,25,13,0.18)';
-    ctx.lineWidth = 1 + seeded(i * 6.3) * 5;
-    ctx.beginPath(); ctx.moveTo(x, y);
-    ctx.bezierCurveTo(x + w * .25, y - 5, x + w * .65, y + 6, x + w, y + (seeded(i * 2.1) - .5) * 12);
-    ctx.stroke();
-  }
-  for (let i = 0; i < 13; i++) {
-    const x = seeded(i * 17.3) * 1024, y = seeded(i * 23.7) * 512;
-    ctx.strokeStyle = 'rgba(32,18,10,0.48)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(x, y, 8 + seeded(i) * 13, 3 + seeded(i * 2) * 6, seeded(i * 3) * 2, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(218,174,112,0.42)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.ellipse(x, y, 4 + seeded(i) * 8, 1.5 + seeded(i * 2) * 3, seeded(i * 3) * 2, 0, Math.PI * 2); ctx.stroke();
-  }
-  for (let i = 0; i < 1700; i++) {
-    const x = seeded(i * 7.3) * 1024, y = seeded(i * 11.9) * 512;
-    ctx.fillStyle = i % 2 ? 'rgba(240,207,155,0.13)' : 'rgba(18,12,8,0.16)';
-    ctx.fillRect(x, y, 1 + seeded(i * 2) * 3, 1);
-  }
-  return configureTexture(canvas, 3, 1, maxAnisotropy, true);
+  return getOrCacheWorldTex('weatheredWood:v1', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024; canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#76502f'; ctx.fillRect(0, 0, 1024, 512);
+    for (let i = 0; i < 260; i++) {
+      const y = seeded(i * 4.7) * 512;
+      const x = seeded(i * 9.1) * 1024;
+      const w = 80 + seeded(i * 3.2) * 720;
+      ctx.strokeStyle = i % 4 === 0 ? 'rgba(224,184,125,0.22)' : i % 3 === 0 ? 'rgba(28,17,10,0.34)' : 'rgba(42,25,13,0.18)';
+      ctx.lineWidth = 1 + seeded(i * 6.3) * 5;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x + w * .25, y - 5, x + w * .65, y + 6, x + w, y + (seeded(i * 2.1) - .5) * 12);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 13; i++) {
+      const x = seeded(i * 17.3) * 1024, y = seeded(i * 23.7) * 512;
+      ctx.strokeStyle = 'rgba(32,18,10,0.48)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(x, y, 8 + seeded(i) * 13, 3 + seeded(i * 2) * 6, seeded(i * 3) * 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(218,174,112,0.42)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(x, y, 4 + seeded(i) * 8, 1.5 + seeded(i * 2) * 3, seeded(i * 3) * 2, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (let i = 0; i < 1700; i++) {
+      const x = seeded(i * 7.3) * 1024, y = seeded(i * 11.9) * 512;
+      ctx.fillStyle = i % 2 ? 'rgba(240,207,155,0.13)' : 'rgba(18,12,8,0.16)';
+      ctx.fillRect(x, y, 1 + seeded(i * 2) * 3, 1);
+    }
+    return configureTexture(canvas, 3, 1, maxAnisotropy, true);
+  });
 }
 
 /** Layered desert sandstone with sediment bands, erosion streaks, fissures and mineral colour variation. */
@@ -1328,36 +1360,54 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
     const palette: Record<RaceThemeId, [string, string, string]> = {
       safari: ['#d46c2a', '#963b0d', '#f5a552'],
       lilymarsh: ['#35ad38', '#1a7520', '#84e352'],
-      pasture: ['#57b847', '#2f7a24', '#9be66e'],
-      jungle: ['#1c6b39', '#0e3d1e', '#4ca662'],
-      glacier: ['#b8ecff', '#5cb6e5', '#eefaff'],
-      dragonpeak: ['#3b2a26', '#1e1412', '#704538'],
-      skyway: ['#8dd8fa', '#4ca3d8', '#e6f7ff'],
-      gnomegarden: ['#45a846', '#216927', '#8ee678'],
-      cyberlab: ['#151d2e', '#0a0f1c', '#263856'],
-      speedway: ['#1f6e3a', '#103b1f', '#389957'],
+      dog_park: ['#4ca848', '#2a6f28', '#8ee66e'],
       dirtarena: ['#9c5028', '#5e2c12', '#cf7d46'],
       suburbia: ['#49a646', '#266828', '#8ee070'],
-      kitchen: ['#d9b88c', '#a88459', '#f5e2c6'],
-      laundry: ['#b8dcf0', '#79b2d4', '#eef8ff'],
+      dragonpeak: ['#3b2a26', '#1e1412', '#704538'],
+      turtle_park: ['#46a850', '#246b2c', '#92e384'],
+      skyway: ['#6a7a88', '#424f5e', '#94a6b8'],
+      balloon_fest: ['#4bb34a', '#246c28', '#9ae878'],
+      airship_harbor: ['#705e4c', '#45382c', '#9e8970'],
       pirate_cove: ['#f2cf88', '#c99b49', '#fff1c9'],
-      regatta: ['#2e8bc0', '#12507d', '#8fd6f7'],
-      anything_goes: ['#1b5a34', '#0e331e', '#2f824e'],
-      chaos_carnival: ['#2d7c54', '#164530', '#58b382'],
+      jungle: ['#1c6b39', '#0e3d1e', '#4ca662'],
+      laundry: ['#b8dcf0', '#79b2d4', '#eef8ff'],
+      pasture: ['#57b847', '#2f7a24', '#9be66e'],
+      cow_pasture: ['#68b842', '#387522', '#b0ea78'],
+      fox_woods: ['#b85c28', '#743412', '#e8a258'],
+      tiger_wilds: ['#2a6c34', '#143d1c', '#5ea658'],
+      uber_city: ['#2b3444', '#161b26', '#4a566b'],
+      speedway: ['#1f6e3a', '#103b1f', '#389957'],
+      mug_cafe: ['#8a5c3c', '#573620', '#c4946c'],
+      cat_garden: ['#4cb052', '#226c2a', '#9ae68e'],
+      unicorn_kingdom: ['#6ac47e', '#32824c', '#c8b8f8'],
+      vacuum_house: ['#b88454', '#7a5230', '#dfb284'],
+      kitchen: ['#d9b88c', '#a88459', '#f5e2c6'],
+      kettle_teahouse: ['#4d9c48', '#255c24', '#94d87e'],
+      ice_cream_coast: ['#f4d69c', '#cca462', '#fff4d8'],
     };
 
     const [base, dark, light] = palette[theme];
     const isGrass =
       theme === 'lilymarsh' ||
-      theme === 'pasture' ||
-      theme === 'jungle' ||
-      theme === 'gnomegarden' ||
-      theme === 'speedway' ||
+      theme === 'dog_park' ||
       theme === 'suburbia' ||
-      theme === 'anything_goes' ||
-      theme === 'chaos_carnival';
-    const isSandOrDirt = theme === 'safari' || theme === 'dirtarena' || theme === 'pirate_cove';
-    const isIce = theme === 'glacier';
+      theme === 'turtle_park' ||
+      theme === 'balloon_fest' ||
+      theme === 'jungle' ||
+      theme === 'pasture' ||
+      theme === 'cow_pasture' ||
+      theme === 'tiger_wilds' ||
+      theme === 'speedway' ||
+      theme === 'cat_garden' ||
+      theme === 'unicorn_kingdom' ||
+      theme === 'kettle_teahouse';
+    const isSandOrDirt =
+      theme === 'safari' ||
+      theme === 'dirtarena' ||
+      theme === 'pirate_cove' ||
+      theme === 'ice_cream_coast' ||
+      theme === 'fox_woods';
+    const isIce = false;
 
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, size, size);

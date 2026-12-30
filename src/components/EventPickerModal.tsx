@@ -2,27 +2,33 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Search, X } from 'lucide-react';
 import { RACE_EVENTS } from '../data/events';
 import type { EventCategory, RaceEventDef, RaceThemeId } from '../types/race';
-const heroImg = `${import.meta.env.BASE_URL}images/logo-hero.jpg`;
-
 export const EVENT_ARTWORK: Record<RaceThemeId, string> = {
-  safari: heroImg,
-  lilymarsh: heroImg,
-  pasture: heroImg,
-  jungle: heroImg,
-  glacier: heroImg,
-  dragonpeak: heroImg,
-  skyway: heroImg,
-  gnomegarden: heroImg,
-  cyberlab: heroImg,
-  speedway: heroImg,
-  dirtarena: heroImg,
-  suburbia: heroImg,
-  kitchen: heroImg,
-  laundry: heroImg,
-  pirate_cove: heroImg,
-  regatta: heroImg,
-  anything_goes: heroImg,
-  chaos_carnival: heroImg,
+  safari: `${import.meta.env.BASE_URL}images/race-worlds/safari.webp`,
+  lilymarsh: `${import.meta.env.BASE_URL}images/race-worlds/lilymarsh.webp`,
+  dog_park: `${import.meta.env.BASE_URL}images/race-worlds/dog_park.webp`,
+  dirtarena: `${import.meta.env.BASE_URL}images/race-worlds/dirtarena.webp`,
+  suburbia: `${import.meta.env.BASE_URL}images/race-worlds/suburbia.webp`,
+  dragonpeak: `${import.meta.env.BASE_URL}images/race-worlds/dragonpeak.webp`,
+  turtle_park: `${import.meta.env.BASE_URL}images/race-worlds/turtle_park.webp`,
+  skyway: `${import.meta.env.BASE_URL}images/race-worlds/skyway.webp`,
+  balloon_fest: `${import.meta.env.BASE_URL}images/race-worlds/balloon_fest.webp`,
+  airship_harbor: `${import.meta.env.BASE_URL}images/race-worlds/airship_harbor.webp`,
+  pirate_cove: `${import.meta.env.BASE_URL}images/race-worlds/pirate_cove.webp`,
+  jungle: `${import.meta.env.BASE_URL}images/race-worlds/jungle.webp`,
+  laundry: `${import.meta.env.BASE_URL}images/race-worlds/laundry.webp`,
+  pasture: `${import.meta.env.BASE_URL}images/race-worlds/pasture.webp`,
+  cow_pasture: `${import.meta.env.BASE_URL}images/race-worlds/cow_pasture.webp`,
+  fox_woods: `${import.meta.env.BASE_URL}images/race-worlds/fox_woods.webp`,
+  tiger_wilds: `${import.meta.env.BASE_URL}images/race-worlds/tiger_wilds.webp`,
+  uber_city: `${import.meta.env.BASE_URL}images/race-worlds/uber_city.webp`,
+  speedway: `${import.meta.env.BASE_URL}images/race-worlds/speedway.webp`,
+  mug_cafe: `${import.meta.env.BASE_URL}images/race-worlds/mug_cafe.webp`,
+  cat_garden: `${import.meta.env.BASE_URL}images/race-worlds/cat_garden.webp`,
+  unicorn_kingdom: `${import.meta.env.BASE_URL}images/race-worlds/unicorn_kingdom.webp`,
+  vacuum_house: `${import.meta.env.BASE_URL}images/race-worlds/vacuum_house.webp`,
+  kitchen: `${import.meta.env.BASE_URL}images/race-worlds/kitchen.webp`,
+  kettle_teahouse: `${import.meta.env.BASE_URL}images/race-worlds/kettle_teahouse.webp`,
+  ice_cream_coast: `${import.meta.env.BASE_URL}images/race-worlds/ice_cream_coast.webp`,
 };
 
 interface EventPickerModalProps {
@@ -35,11 +41,10 @@ interface EventPickerModalProps {
 const CATEGORIES: Array<'All' | EventCategory> = [
   'All',
   'Animal Racing',
-  'Fantasy & Imaginative',
-  'Vehicle Racing',
+  'Fantasy & Aerial Racing',
+  'Vehicle & Delivery Racing',
   'Appliance & Household',
-  'Pirate & Water Racing',
-  'Anything Goes Championship',
+  'Sea Racing',
 ];
 
 export const EventPickerModal: React.FC<EventPickerModalProps> = ({
@@ -112,7 +117,7 @@ export const EventPickerModal: React.FC<EventPickerModalProps> = ({
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Find safari, pirate cove, cyber lab, kitchen, glacier…"
+              placeholder="Find camels, frogs, dragons, UFOs, balloons, pirate ships, toasters…"
               aria-label="Search racing events"
               className="min-w-0 flex-1 bg-transparent text-base sm:text-sm text-white outline-none placeholder:text-slate-500"
             />

@@ -5,19 +5,19 @@ const read = (path) => readFileSync(path, 'utf8');
 const fail = (message) => { console.error(`FAIL: ${message}`); process.exitCode = 1; };
 const pass = (message) => console.log(`PASS: ${message}`);
 
-// 1. Catalog: 18 unique race events across 6 categories
+// 1. Catalog: 26 unique race events across 5 categories
 const events = read('src/data/events.ts');
 const eventIds = [...events.matchAll(/id:\s*'([a-z0-9_-]+)'/g)].map((m) => m[1]);
 const uniqueEventIds = [...new Set(eventIds)];
-if (uniqueEventIds.length !== 18) fail(`Expected 18 unique race events, found ${uniqueEventIds.length}`);
-else pass('18 unique race events are defined');
+if (uniqueEventIds.length !== 26) fail(`Expected 26 unique race events, found ${uniqueEventIds.length}`);
+else pass('26 unique race events are defined');
 
 const raceTypes = read('src/types/race.ts');
 const union = raceTypes.match(/export type RaceThemeId =([\s\S]*?);/);
 const themeIds = union ? [...union[1].matchAll(/'([a-z0-9_-]+)'/g)].map((m) => m[1]) : [];
-if (themeIds.length !== 18 || themeIds.some((id) => !uniqueEventIds.includes(id)) || uniqueEventIds.some((id) => !themeIds.includes(id))) {
+if (themeIds.length !== 26 || themeIds.some((id) => !uniqueEventIds.includes(id)) || uniqueEventIds.some((id) => !themeIds.includes(id))) {
   fail('RaceThemeId and event catalog do not match exactly');
-} else pass('TypeScript race-theme union matches the full 18-event catalog');
+} else pass('TypeScript race-theme union matches the full 26-event catalog');
 
 // 2. Racers: 60 archetypes with strictly human UFO pilot
 const racers = read('src/data/racers.ts');
@@ -30,24 +30,32 @@ if (racerIds.length !== 60 || !racerIds.includes('ufo_human')) {
 // 3. Picker artwork mapping
 const picker = read('src/components/EventPickerModal.tsx');
 const artworkMap = picker.match(/export const EVENT_ARTWORK:[\s\S]*?=\s*\{([\s\S]*?)\};/);
-const artworkIds = artworkMap ? [...artworkMap[1].matchAll(/([a-z0-9_-]+):\s*(?:heroImg|img[A-Z][a-zA-Z0-9]+)/g)].map((m) => m[1]) : [];
-if (artworkIds.length !== 18 || themeIds.some((id) => !artworkIds.includes(id))) fail('Event artwork mapping is missing one or more race themes');
-else pass('All 18 events have individual picker artwork mappings');
+const artworkEntries = artworkMap ? [...artworkMap[1].matchAll(/([a-z0-9_-]+):\s*`\$\{import\.meta\.env\.BASE_URL\}images\/race-worlds\/([a-z0-9_-]+)\.webp`/g)] : [];
+const artworkIds = artworkEntries.map((m) => m[1]);
+const targetFiles = artworkEntries.map((m) => m[2]);
+const uniqueTargets = new Set(targetFiles);
 
-const importedImages = [...picker.matchAll(/from\s+['"]\.\.\/assets\/images\/([^'"]+)['"]/g)].map((m) => m[1]);
-if (importedImages.length > 0) {
-  for (const image of importedImages) if (!existsSync(join('src/assets/images', image))) fail(`Missing event artwork: ${image}`);
-  pass(`All ${importedImages.length} imported event images exist`);
+if (artworkIds.length !== 26 || themeIds.some((id) => !artworkIds.includes(id))) {
+  fail('Event artwork mapping is missing one or more race themes');
+} else if (uniqueTargets.size !== 26) {
+  fail('Event artwork mapping must have unique images for every race event');
 } else {
-  pass('Event artwork mapped via unified branding asset');
+  let allExist = true;
+  for (const t of uniqueTargets) {
+    if (!existsSync(join('public/images/race-worlds', `${t}.webp`))) {
+      fail(`Missing race world image asset: public/images/race-worlds/${t}.webp`);
+      allExist = false;
+    }
+  }
+  if (allExist) pass('All 26 events have unique, individual 16:9 race-world artwork files verified on disk');
 }
 
 // 4. 3D world material/lighting profiles
 const profiles = read('src/three/assetManager.ts');
 const profileBlock = profiles.match(/const WORLD_PROFILES:[\s\S]*?=\s*\{([\s\S]*?)\n\};/);
 const profileIds = profileBlock ? [...profileBlock[1].matchAll(/^\s{2}([a-z0-9_]+):\s*\{/gm)].map((m) => m[1]) : [];
-if (profileIds.length !== 18 || themeIds.some((id) => !profileIds.includes(id))) fail('3D world material/lighting profiles are incomplete');
-else pass('All 18 worlds have explicit 3D material and lighting profiles');
+if (profileIds.length !== 26 || themeIds.some((id) => !profileIds.includes(id))) fail('3D world material/lighting profiles are incomplete');
+else pass('All 26 worlds have explicit 3D material and lighting profiles');
 
 // 5. PBR texture sets & HDR maps
 const assetTree = readdirSync('public/assets/pbr');

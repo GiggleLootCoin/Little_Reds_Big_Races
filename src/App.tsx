@@ -185,11 +185,21 @@ export default function App() {
     window.setTimeout(() => setNotice((prev) => (prev === msg ? null : prev)), 2600);
   }, []);
 
+  const dismissTimerRef = useRef<number>(0);
+
   const dismissOpeningScreen = useCallback(() => {
     setLoadingExiting(true);
-    window.setTimeout(() => {
+    if (dismissTimerRef.current) window.clearTimeout(dismissTimerRef.current);
+    dismissTimerRef.current = window.setTimeout(() => {
+      dismissTimerRef.current = 0;
       setShowOpeningScreen(false);
     }, 440);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (dismissTimerRef.current) window.clearTimeout(dismissTimerRef.current);
+    };
   }, []);
 
   // Mirror high-level app state for accessibility and automated test hooks
@@ -500,7 +510,7 @@ export default function App() {
         ? 'Anything Goes All-Stars lineup active'
         : mode === 'category_mix'
           ? 'Arena default racer mix active'
-          : `Locked champion lineup: ${mode}`
+          : `Locked champion lineup: ${RACER_ARCHETYPE_MAP[mode]?.name ?? mode}`
     );
   }, [rebuildLineup, flashNotice]);
 
@@ -517,6 +527,7 @@ export default function App() {
       setWorldTransitioning(true);
 
       const nextPhase: RacePhase = openArena ? 'ready' : 'title';
+      setCountdownNum(null);
       setWinnerResult(null);
       setProgress(0);
       setLapInfo(null);
@@ -529,20 +540,40 @@ export default function App() {
           try {
             const currentSlug = stateRef.current.audio.selectedTrackId;
             const nextTrackSlug = getRecommendedTrackSlug(ev.id);
+            const musicShouldPlay = !stateRef.current.audio.musicMuted && !stateRef.current.audio.muted;
             if (currentSlug !== nextTrackSlug) {
-              const info = racingMusic.selectTrack(nextTrackSlug, musicPlaying);
+              const info = racingMusic.selectTrack(nextTrackSlug, musicShouldPlay);
               setCurrentTrack(info);
-              if (musicPlaying) {
+              if (musicShouldPlay) {
                 racingMusic.setVolume(stateRef.current.audio.volume || 0.78);
               }
             }
 
+            const nextLineupMode =
+              stateRef.current.racerLineupMode !== 'category_mix' &&
+              (stateRef.current.racerLineupMode === 'anything_goes' ||
+                !ev.defaultLineup.includes(stateRef.current.racerLineupMode))
+                ? 'category_mix'
+                : stateRef.current.racerLineupMode;
+
             setState((prev) => ({
               ...prev,
               selectedEventId: ev.id,
+              racerLineupMode: nextLineupMode,
               audio: nextTrackSlug ? { ...prev.audio, selectedTrackId: nextTrackSlug } : prev.audio,
             }));
-            const nextSlots = slotsRef.current;
+
+            // Construct fresh racer slots tailored to the newly selected world
+            const nextSlots = buildRacerSlots(
+              stateRef.current.activeNames,
+              stateRef.current.maxParticipants,
+              stateRef.current.randomSampleFromPool,
+              ev.id,
+              nextLineupMode
+            );
+            setSlots(nextSlots);
+            slotsRef.current = nextSlots;
+
             if (engineRef.current) {
               engineRef.current.rebuildScene(ev, nextSlots);
               engineRef.current.setPhase(nextPhase);
@@ -558,12 +589,16 @@ export default function App() {
         }, 45);
       });
     },
-    [musicPlaying]
+    []
   );
 
   const handleEnterReady = useCallback(() => {
     raceAudio.unlock();
     raceAudio.playClick();
+    setCountdownNum(null);
+    setWinnerResult(null);
+    setLapInfo(null);
+    setLeaderName('');
     setPhase('ready');
     setRemainingSec(stateRef.current.durationSec);
     setProgress(0);
@@ -591,6 +626,7 @@ export default function App() {
 
       setWinnerResult(null);
       setCountdownNum(3);
+      setLapInfo(null);
       setRemainingSec(stateRef.current.durationSec);
       setProgress(0);
       setLeaderName('');
@@ -627,6 +663,7 @@ export default function App() {
     raceAudio.stopAtmosphere();
     setCountdownNum(null);
     setWinnerResult(null);
+    setLapInfo(null);
     setProgress(0);
     setLeaderName('');
     setRemainingSec(stateRef.current.durationSec);
@@ -695,7 +732,7 @@ export default function App() {
       }
       return {
         ...prev,
-        audio: { ...prev.audio, sfxMuted: nextMuted, muted: nextMuted },
+        audio: { ...prev.audio, sfxMuted: nextMuted, muted: nextMuted && Boolean(prev.audio.musicMuted) },
       };
     });
   }, [flashNotice]);
@@ -852,8 +889,8 @@ export default function App() {
     return featured.sort((a, b) => {
       if (a.id === 'safari') return -1;
       if (b.id === 'safari') return 1;
-      if (a.id === 'anything_goes') return -1;
-      if (b.id === 'anything_goes') return 1;
+      if (a.id === 'dragonpeak') return -1;
+      if (b.id === 'dragonpeak') return 1;
       return 0;
     });
   }, []);
@@ -876,13 +913,13 @@ export default function App() {
     } else {
       const vol = stateRef.current.audio.volume > 0 ? stateRef.current.audio.volume : 0.72;
       if (stateRef.current.audio.volume === 0) {
-        setState((prev) => ({ ...prev, audio: { ...prev.audio, volume: vol, musicMuted: false } }));
+        setState((prev) => ({ ...prev, audio: { ...prev.audio, volume: vol, musicMuted: false, muted: false } }));
       } else {
-        setState((prev) => ({ ...prev, audio: { ...prev.audio, musicMuted: false } }));
+        setState((prev) => ({ ...prev, audio: { ...prev.audio, musicMuted: false, muted: false } }));
       }
       racingMusic.setVolume(vol);
       const started = racingMusic.start(stateRef.current.audio.selectedTrackId || getRecommendedTrackSlug(stateRef.current.selectedEventId));
-      setState((prev) => ({ ...prev, audio: { ...prev.audio, musicMuted: !started } }));
+      setState((prev) => ({ ...prev, audio: { ...prev.audio, musicMuted: !started, muted: !started && Boolean(prev.audio.sfxMuted ?? prev.audio.muted) } }));
       setCurrentTrack(racingMusic.getCurrentTrack());
       flashNotice(started ? `Music on: ${racingMusic.getCurrentTrack().title}` : 'Tap again to start music');
     }
@@ -893,7 +930,7 @@ export default function App() {
     const vol = stateRef.current.audio.volume > 0 ? stateRef.current.audio.volume : 0.72;
     setState((prev) => ({
       ...prev,
-      audio: { ...prev.audio, selectedTrackId: track.slug, musicMuted: false, volume: vol },
+      audio: { ...prev.audio, selectedTrackId: track.slug, musicMuted: false, muted: false, volume: vol },
     }));
     racingMusic.setVolume(vol);
     racingMusic.start(track.slug);
@@ -916,7 +953,7 @@ export default function App() {
     raceAudio.unlock();
     const vol = stateRef.current.audio.volume > 0 ? stateRef.current.audio.volume : 0.72;
     if (!musicPlaying) {
-      setState((prev) => ({ ...prev, audio: { ...prev.audio, musicMuted: false, volume: vol } }));
+      setState((prev) => ({ ...prev, audio: { ...prev.audio, musicMuted: false, muted: false, volume: vol } }));
       racingMusic.setVolume(vol);
       racingMusic.start(stateRef.current.audio.selectedTrackId || getRecommendedTrackSlug(stateRef.current.selectedEventId));
     }
@@ -944,7 +981,7 @@ export default function App() {
           aria-label="Loading Little Red's Big Races"
         >
           <img
-            src={`${import.meta.env.BASE_URL}images/banner-sleds.jpg`}
+            src={`${import.meta.env.BASE_URL}images/loading-hero.jpg`}
             alt=""
             aria-hidden="true"
             className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"

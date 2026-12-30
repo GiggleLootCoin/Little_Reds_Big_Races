@@ -452,6 +452,118 @@ class RaceAudioEngine {
     src.stop(t0 + 0.45);
   }
 
+  private playSynthDragonRoar(peak = 0.14, pan = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(165, t0);
+    osc.frequency.exponentialRampToValueAtTime(58, t0 + 0.65);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, t0);
+    filter.frequency.exponentialRampToValueAtTime(180, t0 + 0.65);
+    filter.Q.value = 4.2;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.72);
+
+    osc.connect(filter);
+    filter.connect(g);
+    this.connectPanned(g, pan);
+    osc.start(t0);
+    osc.stop(t0 + 0.75);
+  }
+
+  private playSynthSkateGlide(peak = 0.08, pan = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted || !this.noiseBuffer) return;
+    const t0 = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(3200, t0);
+    bp.frequency.linearRampToValueAtTime(2200, t0 + 0.28);
+    bp.Q.value = 2.8;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+
+    src.connect(bp);
+    bp.connect(g);
+    this.connectPanned(g, pan);
+    src.start(t0);
+    src.stop(t0 + 0.35);
+  }
+
+  private playSynthShipCreak(peak = 0.09, pan = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(82, t0);
+    osc.frequency.linearRampToValueAtTime(118, t0 + 0.25);
+    osc.frequency.linearRampToValueAtTime(74, t0 + 0.55);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.58);
+
+    osc.connect(g);
+    this.connectPanned(g, pan);
+    osc.start(t0);
+    osc.stop(t0 + 0.6);
+  }
+
+  private playSynthSpinCycle(peak = 0.11, pan = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(95, t0);
+    osc.frequency.exponentialRampToValueAtTime(260, t0 + 0.52);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.58);
+
+    osc.connect(g);
+    this.connectPanned(g, pan);
+    osc.start(t0);
+    osc.stop(t0 + 0.6);
+  }
+
+  private playSynthTruckImpact(peak = 0.15, pan = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.muted) return;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(92, t0);
+    osc.frequency.exponentialRampToValueAtTime(28, t0 + 0.22);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+
+    osc.connect(g);
+    this.connectPanned(g, pan);
+    osc.start(t0);
+    osc.stop(t0 + 0.38);
+  }
+
   private playSynthBrassFanfare(peak = 0.14): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
@@ -800,19 +912,29 @@ class RaceAudioEngine {
     this.richChime(783.99, 0.68, 0.065, 0.04, 0.18);
 
     switch (profile) {
+      case 'dragon':
+        this.playSynthAirhorn(0.16, 0.75, 0);
+        this.playSynthDragonRoar(0.15, 0);
+        break;
       case 'splash':
         this.playSynthAirhorn(0.14, 0.68, -0.1);
         this.playSynthDuckQuack(0.14, 0.22, 1.04);
         break;
       case 'pirate':
         this.playSynthShipHorn(0.16, 1.35, 0);
+        this.playSynthShipCreak(0.12, -0.1);
         break;
       case 'marsh':
         this.playSynthAirhorn(0.12, 0.56, -0.1);
         this.playSynthFrogRibbit(0.13, 0.2, 1.0);
+        this.playSynthSkateGlide(0.1, 0.15);
+        break;
+      case 'dirt':
+        this.playSynthAirhorn(0.18, 0.8, 0);
+        this.playSynthTruckImpact(0.16, 0);
+        this.playSample('engine_5', 0.26, 1.05, 0.05, 1.4, 0);
         break;
       case 'engine':
-      case 'dirt':
       case 'street':
         this.playSynthAirhorn(0.18, 0.8, 0);
         this.playSample('engine_5', 0.26, 1.05, 0.05, 1.4, 0);
@@ -822,8 +944,12 @@ class RaceAudioEngine {
         this.playSynthUfoWarp(0.13, 0);
         this.playSynthBrassFanfare(0.11);
         break;
-      case 'kitchen':
       case 'appliance':
+        this.playSynthToasterPop(0.14, 0);
+        this.playSynthSpinCycle(0.12, 0.15);
+        this.playSynthAirhorn(0.11, 0.55, 0);
+        break;
+      case 'kitchen':
         this.playSynthToasterPop(0.14, 0);
         this.playSynthAirhorn(0.11, 0.55, 0);
         break;
@@ -852,6 +978,9 @@ class RaceAudioEngine {
     const seq = ++this.atmosphereSeq;
 
     switch (profile) {
+      case 'dragon':
+        this.startNoiseBed('lowpass', 450, 0.9, 0.055, -0.15, 0.15, 180);
+        break;
       case 'splash':
       case 'pirate':
       case 'marsh':
@@ -881,20 +1010,31 @@ class RaceAudioEngine {
         const pan = (count % 2 === 0 ? 1 : -1) * (0.2 + Math.random() * 0.35);
 
         switch (profile) {
+          case 'dragon':
+            this.playSynthDragonRoar(0.095, pan);
+            break;
           case 'splash':
             this.playSynthDuckQuack(0.075, pan, rateJitter);
             break;
           case 'pirate':
             if (count % 3 === 0) this.playSynthShipHorn(0.08, 0.85, pan * 0.5);
+            else this.playSynthShipCreak(0.07, pan);
             break;
           case 'marsh':
-            this.playSynthFrogRibbit(0.075, pan, rateJitter);
+            if (count % 2 === 0) this.playSynthFrogRibbit(0.075, pan, rateJitter);
+            else this.playSynthSkateGlide(0.065, pan);
+            break;
+          case 'dirt':
+            if (count % 2 === 0) this.playSynthTruckImpact(0.11, pan);
             break;
           case 'glacier':
             this.playSynthIceGlide(0.055, pan);
             break;
-          case 'kitchen':
           case 'appliance':
+            if (count % 2 === 0) this.playSynthSpinCycle(0.08, pan);
+            else this.playSynthToasterPop(0.07, pan);
+            break;
+          case 'kitchen':
             if (count % 2 === 0) this.playSynthToasterPop(0.07, pan);
             break;
           case 'skyway':

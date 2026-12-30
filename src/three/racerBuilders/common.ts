@@ -38,8 +38,8 @@ export function cachedGeo<T extends THREE.BufferGeometry>(key: string, build: ()
   return g;
 }
 
-/** High-definition silky smooth sphere (32x24 segments) - zero faceted polygon blobs */
-export function getSphereGeo(r: number, ws = 32, hs = 24): THREE.SphereGeometry {
+/** Smooth balanced sphere (18x12 default) - clean silhouette without mobile vertex bloat */
+export function getSphereGeo(r: number, ws = 18, hs = 12): THREE.SphereGeometry {
   return cachedGeo(`sph:${r.toFixed(3)}:${ws}:${hs}`, () => new THREE.SphereGeometry(r, ws, hs));
 }
 
@@ -48,13 +48,13 @@ export function getBoxGeo(w: number, h: number, d: number): THREE.BoxGeometry {
   return cachedGeo(`box:${w.toFixed(3)}:${h.toFixed(3)}:${d.toFixed(3)}`, () => new THREE.BoxGeometry(w, h, d));
 }
 
-/** High-definition rounded & beveled box - eliminates sharp blocky Minecraft-style edges */
+/** Rounded & beveled box - eliminates sharp blocky edges */
 export function getRoundedBoxGeo(
   w: number,
   h: number,
   d: number,
   radius = 0.05,
-  curveSegments = 3
+  curveSegments = 2
 ): THREE.BufferGeometry {
   const r = Math.min(radius, w * 0.45, h * 0.45, d * 0.45);
   const key = `rbox:${w.toFixed(3)}:${h.toFixed(3)}:${d.toFixed(3)}:${r.toFixed(3)}:${curveSegments}`;
@@ -77,7 +77,7 @@ export function getRoundedBoxGeo(
       bevelThickness: r,
       bevelSize: r,
       bevelSegments: curveSegments,
-      curveSegments: Math.max(4, curveSegments * 2),
+      curveSegments: Math.max(3, curveSegments * 2),
     });
     geo.center();
     geo.computeVertexNormals();
@@ -85,142 +85,207 @@ export function getRoundedBoxGeo(
   });
 }
 
-/** High-definition cylinder (32 segments) - silky smooth cylindrical surfaces */
-export function getCylGeo(rt: number, rb: number, h: number, seg = 32): THREE.CylinderGeometry {
+/** Smooth cylinder (20 segments default) */
+export function getCylGeo(rt: number, rb: number, h: number, seg = 20): THREE.CylinderGeometry {
   return cachedGeo(
     `cyl:${rt.toFixed(3)}:${rb.toFixed(3)}:${h.toFixed(3)}:${seg}`,
     () => new THREE.CylinderGeometry(rt, rb, h, seg)
   );
 }
 
-/** High-definition cone (28 segments) */
-export function getConeGeo(r: number, h: number, seg = 28): THREE.ConeGeometry {
+/** Smooth cone (18 segments default) */
+export function getConeGeo(r: number, h: number, seg = 18): THREE.ConeGeometry {
   return cachedGeo(`cone:${r.toFixed(3)}:${h.toFixed(3)}:${seg}`, () => new THREE.ConeGeometry(r, h, seg));
 }
 
-/** High-definition torus (16x32 segments) */
-export function getTorusGeo(r: number, tube: number, rs = 16, ts = 32, arc = Math.PI * 2): THREE.TorusGeometry {
+/** Smooth torus (10x20 segments default) */
+export function getTorusGeo(r: number, tube: number, rs = 10, ts = 20, arc = Math.PI * 2): THREE.TorusGeometry {
   return cachedGeo(
     `tor:${r.toFixed(3)}:${tube.toFixed(3)}:${rs}:${ts}:${arc.toFixed(3)}`,
     () => new THREE.TorusGeometry(r, tube, rs, ts, arc)
   );
 }
 
+const matCache = new Map<string, THREE.Material>();
+
+function cachedMat<T extends THREE.Material>(key: string, build: () => T): T {
+  const existing = matCache.get(key);
+  if (existing) return existing as T;
+  const m = build();
+  m.userData.sharedAsset = true;
+  matCache.set(key, m);
+  return m;
+}
+
+function colorKey(color: THREE.ColorRepresentation): string {
+  return new THREE.Color(color).getHexString();
+}
+
 /**
- * High-end PBR Physical Material with realistic clearcoat, metallic gloss, and studio reflections
+ * Cached PBR Material: uses lightweight MeshStandardMaterial for matte surfaces
+ * and clearcoat MeshPhysicalMaterial for glossy/metallic/extra-override parts.
  */
 export function makeMat(
   color: THREE.ColorRepresentation,
   roughness = 0.45,
   metalness = 0.08,
   extra?: Partial<THREE.MeshPhysicalMaterialParameters>
-): THREE.MeshPhysicalMaterial {
+): THREE.MeshStandardMaterial {
   const isMetallic = metalness > 0.4;
   const isGlossy = roughness < 0.4;
-  return new THREE.MeshPhysicalMaterial({
-    color,
-    roughness,
-    metalness,
-    clearcoat: isGlossy ? 0.95 : roughness < 0.6 ? 0.42 : 0.12,
-    clearcoatRoughness: isGlossy ? 0.08 : 0.22,
-    reflectivity: isMetallic ? 0.95 : 0.65,
-    envMapIntensity: isMetallic ? 1.95 : isGlossy ? 1.55 : 1.25,
-    ...extra,
-  });
+  const isMatte = roughness >= 0.55 && metalness < 0.25 && !extra;
+
+  if (isMatte) {
+    return cachedMat(
+      `std:${colorKey(color)}:${roughness.toFixed(2)}:${metalness.toFixed(2)}`,
+      () =>
+        new THREE.MeshStandardMaterial({
+          color,
+          roughness,
+          metalness,
+          envMapIntensity: 1.05,
+        })
+    );
+  }
+
+  const buildPhysical = () =>
+    new THREE.MeshPhysicalMaterial({
+      color,
+      roughness,
+      metalness,
+      clearcoat: isGlossy ? 0.95 : roughness < 0.6 ? 0.42 : 0.12,
+      clearcoatRoughness: isGlossy ? 0.08 : 0.22,
+      reflectivity: isMetallic ? 0.95 : 0.65,
+      envMapIntensity: isMetallic ? 1.95 : isGlossy ? 1.55 : 1.25,
+      ...extra,
+    });
+
+  if (extra) return buildPhysical();
+  return cachedMat(
+    `phys:${colorKey(color)}:${roughness.toFixed(2)}:${metalness.toFixed(2)}`,
+    buildPhysical
+  );
 }
 
 /** High-gloss automotive clearcoat paint with deep specular reflections */
 export function makeCarPaintMat(color: THREE.ColorRepresentation, flakeHex = '#ffffff'): THREE.MeshPhysicalMaterial {
   void flakeHex;
-  return new THREE.MeshPhysicalMaterial({
-    color,
-    roughness: 0.16,
-    metalness: 0.38,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    reflectivity: 0.92,
-    envMapIntensity: 1.85,
-  });
+  return cachedMat(
+    `paint:${colorKey(color)}`,
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.16,
+        metalness: 0.38,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        reflectivity: 0.92,
+        envMapIntensity: 1.85,
+      })
+  );
 }
 
 /** Mirror chrome with brilliant metallic sheen */
 export function makeChromeMat(): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
-    color: '#f8fafc',
-    roughness: 0.06,
-    metalness: 0.98,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
-    reflectivity: 1.0,
-    envMapIntensity: 2.4,
-  });
+  return cachedMat(
+    'chrome:v1',
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: '#f8fafc',
+        roughness: 0.06,
+        metalness: 0.98,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        reflectivity: 1.0,
+        envMapIntensity: 2.4,
+      })
+  );
 }
 
 /** Polished gold / brass metallic finish */
 export function makeGoldMat(color = '#f5c242'): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
-    color,
-    roughness: 0.14,
-    metalness: 0.92,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 2.1,
-  });
+  return cachedMat(
+    `gold:${colorKey(color)}`,
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.14,
+        metalness: 0.92,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.08,
+        envMapIntensity: 2.1,
+      })
+  );
 }
 
 /** Realistic matte rubber with tire tread grip */
-export function makeTireRubberMat(): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
-    color: '#15181e',
-    roughness: 0.86,
-    metalness: 0.02,
-    clearcoat: 0.08,
-    clearcoatRoughness: 0.6,
-    envMapIntensity: 0.8,
-  });
+export function makeTireRubberMat(): THREE.MeshStandardMaterial {
+  return cachedMat(
+    'tire:rubber:v1',
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#15181e',
+        roughness: 0.86,
+        metalness: 0.02,
+        envMapIntensity: 0.8,
+      })
+  );
 }
 
 /** Realistic textured wood finish with grain normal map */
 export function makeWoodMat(color = '#784421'): THREE.MeshStandardMaterial {
-  const woodTex = createWeatheredWoodTexture(4);
-  const woodNorm = createWoodNormalTexture(4);
-  return new THREE.MeshStandardMaterial({
-    map: woodTex,
-    normalMap: woodNorm,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    color,
-    roughness: 0.72,
-    metalness: 0.02,
+  return cachedMat(`wood:${colorKey(color)}`, () => {
+    const woodTex = createWeatheredWoodTexture(4);
+    const woodNorm = createWoodNormalTexture(4);
+    woodTex.userData.sharedAsset = true;
+    woodNorm.userData.sharedAsset = true;
+    return new THREE.MeshStandardMaterial({
+      map: woodTex,
+      normalMap: woodNorm,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      color,
+      roughness: 0.72,
+      metalness: 0.02,
+    });
   });
 }
 
 /** Realistic woven fur / organic felt with micro-sheen */
 export function makeFurMat(baseHex: string, sheenHex = '#fff5e6', roughness = 0.84): THREE.MeshPhysicalMaterial {
-  const set = createClothTexturePair(baseHex, baseHex, sheenHex, 4, 'felt');
-  return new THREE.MeshPhysicalMaterial({
-    map: set.map,
-    normalMap: set.normalMap,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughnessMap: set.roughnessMap,
-    roughness,
-    metalness: 0.0,
-    sheen: 1.0,
-    sheenRoughness: 0.55,
-    sheenColor: new THREE.Color(sheenHex),
-    envMapIntensity: 1.25,
+  return cachedMat(`fur:${colorKey(baseHex)}:${colorKey(sheenHex)}:${roughness.toFixed(2)}`, () => {
+    const set = createClothTexturePair(baseHex, baseHex, sheenHex, 4, 'felt');
+    set.map.userData.sharedAsset = true;
+    set.normalMap.userData.sharedAsset = true;
+    set.roughnessMap.userData.sharedAsset = true;
+    return new THREE.MeshPhysicalMaterial({
+      map: set.map,
+      normalMap: set.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: set.roughnessMap,
+      roughness,
+      metalness: 0.0,
+      sheen: 1.0,
+      sheenRoughness: 0.55,
+      sheenColor: new THREE.Color(sheenHex),
+      envMapIntensity: 1.25,
+    });
   });
 }
 
 /** Highly polished glass with realistic transmission & corneal gloss */
 export function makeEyeMat(colorHex = '#101218'): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
-    color: colorHex,
-    roughness: 0.03,
-    metalness: 0.05,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.02,
-    envMapIntensity: 2.2,
-  });
+  return cachedMat(
+    `eye:${colorKey(colorHex)}`,
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: colorHex,
+        roughness: 0.03,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
+        envMapIntensity: 2.2,
+      })
+  );
 }
 
 /** Sculpted expressive eye with cornea, iris rim, deep pupil, and crisp glints */
@@ -236,28 +301,28 @@ export function addEye(
   eyeGrp.position.set(x, y, z);
 
   // Smooth eyeball sclera
-  const sclera = new THREE.Mesh(getSphereGeo(radius * 1.12, 28, 20), makeMat('#ffffff', 0.08, 0.02));
+  const sclera = new THREE.Mesh(getSphereGeo(radius * 1.12, 14, 10), makeMat('#ffffff', 0.08, 0.02));
   eyeGrp.add(sclera);
 
   // Iris with deep colored ring
-  const iris = new THREE.Mesh(getSphereGeo(radius * 0.82, 24, 18), makeEyeMat(irisHex));
+  const iris = new THREE.Mesh(getSphereGeo(radius * 0.82, 12, 10), makeEyeMat(irisHex));
   iris.position.set(radius * 0.42, radius * 0.04, 0);
   iris.scale.set(0.65, 1.0, 1.0);
   eyeGrp.add(iris);
 
   // Deep black pupil
-  const pupil = new THREE.Mesh(getSphereGeo(radius * 0.46, 20, 16), makeEyeMat('#07090e'));
+  const pupil = new THREE.Mesh(getSphereGeo(radius * 0.46, 10, 8), makeEyeMat('#07090e'));
   pupil.position.set(radius * 0.62, radius * 0.04, 0);
   pupil.scale.set(0.5, 0.9, 0.9);
   eyeGrp.add(pupil);
 
   // Primary corneal glint
-  const glint1 = new THREE.Mesh(getSphereGeo(radius * 0.24, 12, 10), makeMat('#ffffff', 0.02, 0));
+  const glint1 = new THREE.Mesh(getSphereGeo(radius * 0.24, 8, 6), makeMat('#ffffff', 0.02, 0));
   glint1.position.set(radius * 0.88, radius * 0.32, z >= 0 ? radius * 0.24 : -radius * 0.24);
   eyeGrp.add(glint1);
 
   // Secondary sub-glint
-  const glint2 = new THREE.Mesh(getSphereGeo(radius * 0.12, 8, 8), makeMat('#ffffff', 0.02, 0));
+  const glint2 = new THREE.Mesh(getSphereGeo(radius * 0.12, 6, 6), makeMat('#ffffff', 0.02, 0));
   glint2.position.set(radius * 0.82, -radius * 0.18, z >= 0 ? -radius * 0.18 : radius * 0.18);
   eyeGrp.add(glint2);
 
@@ -278,7 +343,7 @@ export function addEyePair(
 
 export function addSmileMouth(parent: THREE.Object3D, x: number, y: number, z = 0, radius = 0.11, color = '#241418'): void {
   const mouth = new THREE.Mesh(
-    getTorusGeo(radius, radius * 0.18, 12, 24, Math.PI * 0.8),
+    getTorusGeo(radius, radius * 0.18, 8, 16, Math.PI * 0.8),
     makeMat(color, 0.45, 0)
   );
   mouth.position.set(x, y, z);
@@ -319,7 +384,7 @@ export function addBibPlate(
 export function addStripeBand(parent: THREE.Object3D, primary: string, secondary: string, rTop: number, rBot: number, h: number, y: number): void {
   const tex = createStripeTexture(primary, secondary, 2, 3);
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
-  const mesh = new THREE.Mesh(getCylGeo(rTop, rBot, h, 24), mat);
+  const mesh = new THREE.Mesh(getCylGeo(rTop, rBot, h, 20), mat);
   mesh.position.y = y;
   parent.add(mesh);
 }
@@ -348,7 +413,7 @@ export function addWheel(
 
   // 1. Contoured Tire with rounded sidewall & tread surface
   const tire = new THREE.Mesh(
-    getCylGeo(radius, radius, width, 32),
+    getCylGeo(radius, radius, width, 20),
     makeTireRubberMat()
   );
   tire.rotation.x = Math.PI * 0.5;
@@ -356,7 +421,7 @@ export function addWheel(
 
   // Outer tire shoulder bead
   const bead = new THREE.Mesh(
-    getTorusGeo(radius * 0.94, width * 0.36, 12, 32),
+    getTorusGeo(radius * 0.94, width * 0.36, 8, 20),
     makeTireRubberMat()
   );
   bead.rotation.y = Math.PI * 0.5;
@@ -364,7 +429,7 @@ export function addWheel(
 
   // 2. Alloy Wheel Rim
   const rimOuter = new THREE.Mesh(
-    getTorusGeo(radius * 0.62, radius * 0.08, 12, 32),
+    getTorusGeo(radius * 0.62, radius * 0.08, 8, 20),
     makeMat(rimHex, 0.22, 0.85)
   );
   rimOuter.rotation.y = Math.PI * 0.5;
@@ -372,7 +437,7 @@ export function addWheel(
   g.add(rimOuter);
 
   const rimBarrel = new THREE.Mesh(
-    getCylGeo(radius * 0.62, radius * 0.62, width * 0.94, 28),
+    getCylGeo(radius * 0.62, radius * 0.62, width * 0.94, 18),
     makeMat('#2d3748', 0.35, 0.8)
   );
   rimBarrel.rotation.x = Math.PI * 0.5;
@@ -380,7 +445,7 @@ export function addWheel(
 
   // 3. Five Sculpted Alloy Wheel Spokes
   const spokeCount = 5;
-  const spokeGeo = getRoundedBoxGeo(radius * 0.54, radius * 0.12, width * 0.18, 0.02, 2);
+  const spokeGeo = getRoundedBoxGeo(radius * 0.54, radius * 0.12, width * 0.18, 0.02, 1);
   const spokeMat = makeMat(rimHex, 0.2, 0.88);
   for (let s = 0; s < spokeCount; s++) {
     const ang = (s / spokeCount) * Math.PI * 2;
@@ -392,7 +457,7 @@ export function addWheel(
 
   // 4. Cross-drilled vented brake rotor disc inside wheel
   const rotor = new THREE.Mesh(
-    getCylGeo(radius * 0.52, radius * 0.52, width * 0.14, 24),
+    getCylGeo(radius * 0.52, radius * 0.52, width * 0.14, 16),
     makeMat('#94a3b8', 0.28, 0.92)
   );
   rotor.rotation.x = Math.PI * 0.5;
@@ -401,7 +466,7 @@ export function addWheel(
 
   // 5. Brembo-style red performance brake caliper
   const caliper = new THREE.Mesh(
-    getRoundedBoxGeo(radius * 0.28, radius * 0.42, width * 0.34, 0.03, 2),
+    getRoundedBoxGeo(radius * 0.28, radius * 0.42, width * 0.34, 0.03, 1),
     makeMat('#dc2626', 0.28, 0.15)
   );
   caliper.position.set(0, radius * 0.36, wheelFacing * (width * 0.12));
@@ -409,7 +474,7 @@ export function addWheel(
 
   // 6. Chrome center hub cap & gold lug nuts
   const hub = new THREE.Mesh(
-    getCylGeo(radius * 0.18, radius * 0.2, width * 0.4, 18),
+    getCylGeo(radius * 0.18, radius * 0.2, width * 0.4, 12),
     makeGoldMat('#fbbf24')
   );
   hub.rotation.x = Math.PI * 0.5;
@@ -487,7 +552,7 @@ export function makeLimbPivot(
   // Upper thigh / arm
   const upperLen = length * 0.54;
   const upper = new THREE.Mesh(
-    getCylGeo(radiusTop, (radiusTop + radiusBot) * 0.5, upperLen, 20),
+    getCylGeo(radiusTop, (radiusTop + radiusBot) * 0.5, upperLen, 12),
     makeMat(colorHex, 0.65, 0.04)
   );
   upper.position.y = -upperLen * 0.5;
@@ -495,7 +560,7 @@ export function makeLimbPivot(
 
   // Knee / elbow joint sphere
   const joint = new THREE.Mesh(
-    getSphereGeo(radiusTop * 0.95, 18, 14),
+    getSphereGeo(radiusTop * 0.95, 10, 8),
     makeMat(colorHex, 0.62, 0.04)
   );
   joint.position.y = -upperLen;
@@ -504,7 +569,7 @@ export function makeLimbPivot(
   // Lower shank / forearm
   const lowerLen = length * 0.52;
   const lower = new THREE.Mesh(
-    getCylGeo((radiusTop + radiusBot) * 0.48, radiusBot, lowerLen, 20),
+    getCylGeo((radiusTop + radiusBot) * 0.48, radiusBot, lowerLen, 12),
     makeMat(colorHex, 0.65, 0.04)
   );
   lower.position.y = -upperLen - lowerLen * 0.5;
@@ -513,7 +578,7 @@ export function makeLimbPivot(
   // Contoured shoe or paw with rounded sole
   if (shoeHex) {
     const foot = new THREE.Mesh(
-      getRoundedBoxGeo(radiusBot * 2.8, radiusBot * 1.25, radiusBot * 1.85, radiusBot * 0.4, 2),
+      getRoundedBoxGeo(radiusBot * 2.8, radiusBot * 1.25, radiusBot * 1.85, radiusBot * 0.4, 1),
       makeMat(shoeHex, 0.38, 0.12)
     );
     foot.position.set(radiusBot * 0.52, -length + radiusBot * 0.45, 0);

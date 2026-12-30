@@ -61,6 +61,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const flashTimerRef = useRef<number>(0);
 
   const effectiveRacers = Math.min(names.length, maxParticipants);
   const duplicateCount = useMemo(() => {
@@ -84,11 +85,21 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
     setShowScrollTop(false);
   }, [tab]);
 
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
+
   if (!open) return null;
 
   const flash = (msg: string) => {
     setStatusMsg(msg);
-    window.setTimeout(() => setStatusMsg(''), 2600);
+    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => {
+      flashTimerRef.current = 0;
+      setStatusMsg('');
+    }, 2600);
   };
 
   const handleScroll = () => {
@@ -150,9 +161,17 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
   const commitEdit = (idx: number) => {
     const cleaned = editingVal.replace(/\s+/g, ' ').trim().slice(0, 28);
     if (cleaned) {
+      if (
+        avoidDuplicates &&
+        names.some((n, i) => i !== idx && n.toLowerCase() === cleaned.toLowerCase())
+      ) {
+        flash(`"${cleaned}" is already in your list.`);
+        setEditingIdx(null);
+        return;
+      }
       const copy = names.slice();
       copy[idx] = cleaned;
-      onChangeNames(avoidDuplicates ? dedupeNames(copy) : copy);
+      onChangeNames(copy);
     }
     setEditingIdx(null);
   };
@@ -332,7 +351,6 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                     type="button"
                     onClick={() => {
                       onChangeNames(secureShuffle(names));
-                      onReshuffleLineup();
                       flash('Shuffled lane order!');
                     }}
                     className="btn-obsidian flex min-h-[42px] items-center gap-2 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
