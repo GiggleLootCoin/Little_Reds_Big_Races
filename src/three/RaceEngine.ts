@@ -12,7 +12,7 @@ import type {
 import { generateDrawCode, secureRandomFloat, secureRandomInt } from '../lib/random';
 import { buildRaceWorld, computeTrackHalfWidth, getTrackProfile, TRACK_FINISH_X, TRACK_LENGTH, TRACK_START_X, type TrackSample, type WorldHandles } from './environments';
 import { animateRacerRig, createRacerRig, type RacerRig } from './racers';
-import { createContactShadowTexture } from './textures';
+import { createContactShadowTexture, createParticleSpriteTexture } from './textures';
 import { assetManager, disposeObjectSafely, getWorldAssetProfile } from './assetManager';
 
 interface RacerSimState {
@@ -392,6 +392,17 @@ export class RaceEngine {
   private confettiGeos: THREE.BufferGeometry[] = [];
   private winnerHalo: THREE.Mesh | null = null;
   private winnerBeam: THREE.Mesh | null = null;
+  private readonly trailCount = 160;
+  private trailPositions = new Float32Array(160 * 3);
+  private trailVelocities = new Float32Array(160 * 3);
+  private trailAges = new Float32Array(160);
+  private trailCursor = 0;
+  private trailEmitAccum = 0;
+  private trailGeo: THREE.BufferGeometry | null = null;
+  private trailMat: THREE.PointsMaterial | null = null;
+  private trailSprite: THREE.CanvasTexture | null = null;
+  private trailPoints: THREE.Points | null = null;
+  private activeBoostCam = 0;
 
   private currentEvent: RaceEventDef;
   private phase: RacePhase = 'title';
@@ -497,7 +508,7 @@ export class RaceEngine {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.setPixelRatio(this.dynamicDpr);
     this.renderer.shadowMap.enabled = this.resolvedTier !== 'performance' && !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = true;
     this.renderer.sortObjects = true;
     // Preserve crisp textures even on balanced/mobile GPUs instead of dropping to blurry 2x filtering
@@ -532,6 +543,27 @@ export class RaceEngine {
     this.scene.add(this.racersGroup);
     this.scene.add(this.confettiGroup);
 
+    // Zero-GC pooled terrain trail particles (sand dust, water wake spray, embers, sparkles)
+    this.trailGeo = new THREE.BufferGeometry();
+    for (let i = 0; i < this.trailCount; i++) {
+      this.trailPositions[i * 3 + 1] = -999;
+      this.trailAges[i] = 99;
+    }
+    this.trailGeo.setAttribute('position', new THREE.BufferAttribute(this.trailPositions, 3));
+    this.trailSprite = createParticleSpriteTexture('soft');
+    this.trailMat = new THREE.PointsMaterial({
+      map: this.trailSprite,
+      color: '#f7dba7',
+      size: 1.05,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+    });
+    this.trailPoints = new THREE.Points(this.trailGeo, this.trailMat);
+    this.trailPoints.frustumCulled = false;
+    this.scene.add(this.trailPoints);
+
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost, false);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored, false);
 
@@ -545,13 +577,18 @@ export class RaceEngine {
     this.rebuildScene(initialEvent, initialSlots);
     this.callbacks.onProgress?.(78, 'Preparing racers & stadium lighting…');
 
+    this.handleResize();
+    this.updateCamera(0.016, TRACK_START_X, TRACK_START_X, this.racers[0] ?? null, this.racers[0] ?? null);
+    this.renderer.render(this.scene, this.camera);
+    this.updateLabelProjections();
+
     // Do not synchronously drain WebGL errors here: a persistent driver error can trap startup in an unbounded loop.
 
     this.callbacks.onProgress?.(94, 'Opening the starting gate…');
     this.bootMs = Math.round((performance.now() - bootStartMs) * 10) / 10;
     this.exposePerfHook();
     requestAnimationFrame(() => this.handleResize());
-    this.lastFrameMs = performance.now();
+    this.lastFrameMs = performance.now() - 16;
     this.scheduleNextFrame();
     this.callbacks.onProgress?.(100, 'Ready!');
   }
@@ -626,6 +663,7 @@ export class RaceEngine {
   public attachLabelsLayer(el: HTMLElement | null): void {
     this.labelsLayer = el;
     this.rebuildLabelNodes();
+    this.requestSoftwareRedraw();
   }
 
   public getResolvedQualityTier(): ResolvedQualityTier {
@@ -672,12 +710,14 @@ export class RaceEngine {
         this.isSoftwareGl,
         this.lightingMode,
         this.resolvedTier,
-        this.isSmallScreen
+        this.isSmallScreen,
+        () => this.requestSoftwareRedraw()
       );
       this.applyWorldEnvironment(isStale);
     }
 
     this.handleResize();
+    this.requestSoftwareRedraw();
     return this.resolvedTier;
   }
 
@@ -710,6 +750,7 @@ export class RaceEngine {
     }
     this.renderer.shadowMap.needsUpdate = true;
     this.handleResize();
+    this.requestSoftwareRedraw();
   };
 
   private handleOrientationChange = (): void => {
@@ -724,6 +765,7 @@ export class RaceEngine {
     this.pageHidden = document.hidden;
     if (!this.pageHidden) {
       this.lastFrameMs = performance.now();
+      this.requestSoftwareRedraw();
     }
   };
 
@@ -737,14 +779,23 @@ export class RaceEngine {
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(width, height);
+    this.requestSoftwareRedraw();
   }
 
   public setPhase(phase: RacePhase): void {
     this.phase = phase;
+    if (this.isSoftwareGl) {
+      this.renderImmediateSync();
+    }
+    this.requestSoftwareRedraw();
   }
 
   public setCameraMode(mode: CameraMode): void {
     this.cameraMode = mode;
+    if (this.isSoftwareGl) {
+      this.renderImmediateSync();
+    }
+    this.requestSoftwareRedraw();
   }
 
   public setDuration(sec: number): void {
@@ -758,31 +809,67 @@ export class RaceEngine {
     this.scene.environmentIntensity = this.world.isNight ? 0.78 : 0.92;
     this.renderer.toneMappingExposure = this.world.isNight ? 1.2 : 1.09;
 
+    // Retune pooled terrain trail particles to match the active world's artwork atmosphere
+    if (this.trailMat) {
+      const id = this.currentEvent.id;
+      if (this.currentEvent.isWaterTrack) {
+        this.trailMat.color.set('#e8fbff');
+        this.trailMat.size = 1.18;
+        this.trailMat.opacity = 0.68;
+        this.trailMat.blending = THREE.NormalBlending;
+      } else if (id === 'dragonpeak') {
+        this.trailMat.color.set('#ff9b42');
+        this.trailMat.size = 0.92;
+        this.trailMat.opacity = 0.78;
+        this.trailMat.blending = THREE.AdditiveBlending;
+      } else if (id === 'safari' || id === 'dirtarena') {
+        this.trailMat.color.set('#ebd09b');
+        this.trailMat.size = 1.38;
+        this.trailMat.opacity = 0.54;
+        this.trailMat.blending = THREE.NormalBlending;
+      } else if (id === 'unicorn_kingdom' || id === 'skyway' || id === 'uber_city' || id === 'speedway') {
+        this.trailMat.color.set(id === 'unicorn_kingdom' ? '#ffbdf0' : id === 'uber_city' ? '#6dffb5' : '#80f0ff');
+        this.trailMat.size = 0.86;
+        this.trailMat.opacity = 0.72;
+        this.trailMat.blending = THREE.AdditiveBlending;
+      } else {
+        this.trailMat.color.set('#f4ead6');
+        this.trailMat.size = 1.02;
+        this.trailMat.opacity = 0.4;
+        this.trailMat.blending = THREE.NormalBlending;
+      }
+      this.trailMat.needsUpdate = true;
+    }
+
     const profile = getWorldAssetProfile(this.currentEvent.id);
     const activeWorld = this.world;
-    // PMREM conversion is synchronous and expensive. Let the new world render first,
-    // then generate the environment map off the critical transition path.
+    // PMREM conversion + scene.environment assignment triggers a full PBR shader recompile across
+    // every material. Keep Hemisphere/Directional lighting on software GL and performance tier
+    // so race start & world switches never freeze on a mid-session shader recompile.
     window.setTimeout(() => {
       if (isStale() || !this.world || this.world !== activeWorld) return;
-      const gl = this.renderer.getContext();
-      if (gl && !gl.isContextLost()) {
-        const prev = this.envRenderTarget;
-        try {
-          const nextEnv = this.pmremGenerator.fromEquirectangular(activeWorld.skyTexture);
-          if (isStale() || this.world !== activeWorld) nextEnv.dispose();
-          else {
-            this.envRenderTarget = nextEnv;
-            this.scene.environment = nextEnv.texture;
-            if (prev) prev.dispose();
+      if (!this.isSoftwareGl && this.resolvedTier !== 'performance') {
+        const gl = this.renderer.getContext();
+        if (gl && !gl.isContextLost()) {
+          const prev = this.envRenderTarget;
+          try {
+            const nextEnv = this.pmremGenerator.fromEquirectangular(activeWorld.skyTexture);
+            if (isStale() || this.world !== activeWorld) nextEnv.dispose();
+            else {
+              this.envRenderTarget = nextEnv;
+              this.scene.environment = nextEnv.texture;
+              if (prev) prev.dispose();
+            }
+          } catch {
+            // Keep rendering cleanly without IBL if PMREM generation fails on this driver.
+          } finally {
+            this.renderer.setRenderTarget(null);
           }
-        } catch {
-          // Keep rendering cleanly without IBL if PMREM generation fails on this driver.
-        } finally {
-          this.renderer.setRenderTarget(null);
         }
       }
       if (isStale() || !this.world || this.world !== activeWorld) return;
       void activeWorld.hydrateAssets(isStale).catch(() => {});
+      this.requestSoftwareRedraw();
 
       // Avoid optional HDRI network/decode/PMREM work on small-screen devices.
       if (!this.isSoftwareGl && !this.isSmallScreen && this.resolvedTier !== 'performance') {
@@ -824,10 +911,13 @@ export class RaceEngine {
       this.isSoftwareGl,
       this.lightingMode,
       this.resolvedTier,
-      this.isSmallScreen
+      this.isSmallScreen,
+      () => this.requestSoftwareRedraw()
     );
     this.applyWorldEnvironment(isStale);
+    this.renderImmediateSync();
     this.lastTransitionMs = Math.round((performance.now() - t0) * 10) / 10;
+    this.requestSoftwareRedraw();
   }
 
   public rebuildScene(event: RaceEventDef, slots: RacerSlot[]): void {
@@ -850,12 +940,31 @@ export class RaceEngine {
       this.isSoftwareGl,
       this.lightingMode,
       this.resolvedTier,
-      this.isSmallScreen
+      this.isSmallScreen,
+      () => this.requestSoftwareRedraw()
     );
     this.applyWorldEnvironment(isStale);
     this.rebuildRacers(slots);
     this.resetCameraImmediate();
+    this.renderImmediateSync();
     this.lastTransitionMs = Math.round((performance.now() - t0) * 10) / 10;
+    this.requestSoftwareRedraw();
+  }
+
+  private renderImmediateSync(): void {
+    if (this.disposed || this.pageHidden) return;
+    const gl = this.renderer.getContext();
+    if (!gl || gl.isContextLost()) return;
+    if (this.world) {
+      this.lastFocusX = TRACK_START_X;
+      this.lastShadowFocusX = TRACK_START_X;
+      getTrackProfile(this.currentEvent.id, TRACK_START_X, _trackSample);
+      this.world.keyLight.position.x = TRACK_START_X + 12;
+      this.world.keyLight.target.position.set(TRACK_START_X, _trackSample.y, _trackSample.z);
+      this.world.keyLight.target.updateMatrixWorld();
+    }
+    this.renderer.render(this.scene, this.camera);
+    this.updateLabelProjections();
   }
 
   private placeRacerAtTrack(r: RacerSimState): void {
@@ -967,7 +1076,7 @@ export class RaceEngine {
       el.style.background = 'rgba(9, 13, 22, 0.92)';
       el.style.border = `1.5px solid ${r.slot.colorHex}`;
       el.style.color = '#fffaf0';
-      el.style.fontFamily = '"Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+      el.style.fontFamily = '"Chakra Petch", "Manrope", system-ui, sans-serif';
       el.style.fontSize = dense ? '10px' : '11.5px';
       el.style.fontWeight = '700';
       el.style.letterSpacing = '0.015em';
@@ -981,7 +1090,7 @@ export class RaceEngine {
       num.style.display = 'inline-block';
       num.style.minWidth = '15px';
       num.style.textAlign = 'center';
-      num.style.fontFamily = '"JetBrains Mono", monospace';
+      num.style.fontFamily = '"IBM Plex Mono", monospace';
       num.style.fontVariantNumeric = 'tabular-nums';
       num.style.fontSize = dense ? '9px' : '10px';
       num.style.fontWeight = '700';
@@ -1112,6 +1221,7 @@ export class RaceEngine {
       this.phase = 'countdown';
     }
     this.lastRaceStartMs = Math.round((performance.now() - startT0) * 10) / 10;
+    this.requestSoftwareRedraw();
   }
 
   public pause(): void {
@@ -1124,6 +1234,7 @@ export class RaceEngine {
     if (this.phase === 'paused') {
       this.phase = 'racing';
       this.lastFrameMs = performance.now();
+      this.requestSoftwareRedraw();
     }
   }
 
@@ -1149,6 +1260,10 @@ export class RaceEngine {
       }
     }
     this.resetCameraImmediate();
+    if (this.isSoftwareGl) {
+      this.renderImmediateSync();
+    }
+    this.requestSoftwareRedraw();
   }
 
   private resetCameraImmediate(): void {
@@ -1265,17 +1380,65 @@ export class RaceEngine {
     this.confetti = [];
   }
 
+  private afterDraw(cb: () => void): void {
+    const idleWaitMs =
+      this.phase === 'countdown' ? 60
+      : this.phase === 'racing' ? 95
+      : 280;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext | null;
+    if (!gl || typeof gl.fenceSync !== 'function') {
+      this.frameId = window.setTimeout(cb, idleWaitMs);
+      return;
+    }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!sync) {
+      this.frameId = window.setTimeout(cb, idleWaitMs);
+      return;
+    }
+    gl.flush();
+    const poll = () => {
+      if (this.disposed) {
+        try {
+          gl.deleteSync(sync);
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      const state = gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (state === gl.UNSIGNALED) {
+        this.frameId = window.setTimeout(poll, 12);
+      } else {
+        gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, idleWaitMs);
+      }
+    };
+    this.frameId = window.setTimeout(poll, 12);
+  }
+
+  private requestSoftwareRedraw(): void {
+    if (this.disposed || !this.isSoftwareGl) return;
+    if (this.frameId !== 0) return;
+    this.lastFrameMs = performance.now() - 16;
+    this.frameId = window.setTimeout(() => this.tick(), 16);
+  }
+
   private scheduleNextFrame(): void {
     if (this.disposed) return;
     if (this.isSoftwareGl) {
-      // Software renderers are deliberately throttled; avoid GPU fence polling and repeated sync calls.
-      this.frameId = window.setTimeout(() => this.tick(), 80);
+      if ((this.phase === 'ready' || this.phase === 'paused') && this.frameTimeSamples >= 1) {
+        this.frameId = 0;
+        return;
+      }
+      // Wait for CPU SwiftShader rasterization to finish before queuing the next frame.
+      this.afterDraw(() => this.tick());
     } else {
       this.frameId = requestAnimationFrame(() => this.tick());
     }
   }
 
   private tick(): void {
+    this.frameId = 0;
     if (this.disposed) return;
 
     const gl = this.renderer.getContext();
@@ -1304,7 +1467,8 @@ export class RaceEngine {
       if (rawFrameMs > 50.0) this.longFrames50++;
     }
     const dt = Math.min(Math.max(rawFrameMs / 1000, 0.001), 0.05);
-    this.globalClock += dt;
+    const simDt = this.isSoftwareGl ? Math.min(Math.max(rawFrameMs / 1000, 0.001), 0.65) : dt;
+    this.globalClock += simDt;
 
     // Adaptive real-time frame-time governor (Auto mode on real GPUs only)
     if (this.adaptiveWarmupSec > 0) {
@@ -1398,7 +1562,7 @@ export class RaceEngine {
 
     // 3. Countdown phase
     if (this.phase === 'countdown') {
-      this.countdownElapsed += dt;
+      this.countdownElapsed += simDt;
       // Faster, punchier 1.8-second countdown: 0.6 seconds per number.
       const remain = 1.8 - this.countdownElapsed;
       const shown = remain > 1.2 ? 3 : remain > 0.6 ? 2 : remain > 0.05 ? 1 : 0;
@@ -1418,7 +1582,7 @@ export class RaceEngine {
     let winnerRacer: RacerSimState | null = null;
 
     if (this.phase === 'racing') {
-      this.elapsedRaceSec += dt;
+      this.elapsedRaceSec += simDt;
       const progress = Math.min(1, this.elapsedRaceSec / this.durationSec);
       const remaining = Math.max(0, this.durationSec - this.elapsedRaceSec);
 
@@ -1507,7 +1671,7 @@ export class RaceEngine {
         const finishEase = isFinalLap ? 1 - smoothstep(0.94, 1.0, lapProgress) * 0.72 : 1.0;
         const instSpeed = (crossedNewLap
           ? naturalLapSpeed
-          : Math.max(0.85 * finishEase, Math.min(1.75, Math.max(naturalLapSpeed * 0.9, ((r.currentX - r.prevX) / Math.max(dt, 0.001)) / 5.4)))) * boostMult;
+          : Math.max(0.85 * finishEase, Math.min(1.75, Math.max(naturalLapSpeed * 0.9, ((r.currentX - r.prevX) / Math.max(simDt, 0.001)) / 5.4)))) * boostMult;
         animateRacerRig(r.rig, r.slot.archetypeId || this.currentEvent.id, this.globalClock, instSpeed, false);
 
         if (r.currentX > leadX) {
@@ -1605,6 +1769,59 @@ export class RaceEngine {
     if (this.winnerHalo) {
       const s = 1 + Math.sin(this.globalClock * 4.5) * 0.08;
       this.winnerHalo.scale.setScalar(s);
+    }
+
+    // 4b. Update zero-GC pooled racer dust/wake/ember/sparkle trails
+    if (this.trailGeo && this.trailPoints && this.racers.length > 0) {
+      const emitActive = this.phase === 'racing' || this.phase === 'title';
+      let leaderBoosted = false;
+      if (emitActive) {
+        this.trailEmitAccum += dt;
+        const interval = this.isSmallScreen ? 0.042 : 0.026;
+        while (this.trailEmitAccum >= interval) {
+          this.trailEmitAccum -= interval;
+          // Emit from 1-2 racers per burst around the front pack for lush trailer energy
+          const bursts = this.isSmallScreen ? 1 : 2;
+          for (let b = 0; b < bursts; b++) {
+            const pick = this.racers[Math.floor(Math.random() * this.racers.length)];
+            const idx = this.trailCursor;
+            this.trailCursor = (this.trailCursor + 1) % this.trailCount;
+            getTrackProfile(this.currentEvent.id, pick.currentX - 0.85, _trackSample);
+            const ry = _trackSample.y + pick.laneZ * Math.sin(_trackSample.bank) + (this.currentEvent.isWaterTrack ? 0.22 : 0.28);
+            const rz = _trackSample.z + pick.laneZ * Math.cos(_trackSample.bank) + (Math.random() - 0.5) * 0.9;
+            this.trailPositions[idx * 3] = pick.currentX - 0.8 - Math.random() * 0.5;
+            this.trailPositions[idx * 3 + 1] = ry;
+            this.trailPositions[idx * 3 + 2] = rz;
+            this.trailVelocities[idx * 3] = -2.6 - Math.random() * 1.8;
+            this.trailVelocities[idx * 3 + 1] = (this.currentEvent.id === 'dragonpeak' ? 1.8 : 0.75) + Math.random() * 1.1;
+            this.trailVelocities[idx * 3 + 2] = (Math.random() - 0.5) * 1.4;
+            this.trailAges[idx] = 0;
+          }
+        }
+        if (leaderRacer && this.world?.boostPads) {
+          for (const pad of this.world.boostPads) {
+            if (Math.abs(leaderRacer.currentX - pad.x) <= pad.halfLen + 0.8) {
+              leaderBoosted = true;
+              break;
+            }
+          }
+        }
+      }
+      this.activeBoostCam = THREE.MathUtils.damp(this.activeBoostCam, leaderBoosted ? 1 : 0, 5.2, dt);
+
+      const posAttr = this.trailGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < this.trailCount; i++) {
+        if (this.trailAges[i] < 0.85) {
+          this.trailAges[i] += dt;
+          this.trailPositions[i * 3] += this.trailVelocities[i * 3] * dt;
+          this.trailPositions[i * 3 + 1] += this.trailVelocities[i * 3 + 1] * dt;
+          this.trailPositions[i * 3 + 2] += this.trailVelocities[i * 3 + 2] * dt;
+          this.trailVelocities[i * 3 + 1] *= 0.96;
+        } else if (this.trailPositions[i * 3 + 1] > -900) {
+          this.trailPositions[i * 3 + 1] = -999;
+        }
+      }
+      posAttr.needsUpdate = true;
     }
 
     // 5. Update dynamic camera with silky exponential damping
@@ -1727,7 +1944,7 @@ export class RaceEngine {
         );
       _camPos.set(camX, camY, camZ);
       _camTarget.set(focusX + 5.2 - finishPull * 2.4, _trackSample.y + 1.38, _trackSample.z);
-      targetFov = 46 + Math.sin(Math.PI * prog) * 2.2;
+      targetFov = 46 + Math.sin(Math.PI * prog) * 2.2 + this.activeBoostCam * 4.2;
     }
 
     const dampLambda = this.phase === 'title' ? 2.4 : 4.5;
@@ -1943,6 +2160,10 @@ export class RaceEngine {
     }
     this.clearConfetti();
     this.clearWinnerHalo();
+    if (this.trailPoints) this.scene.remove(this.trailPoints);
+    this.trailGeo?.dispose();
+    this.trailMat?.dispose();
+    this.trailSprite?.dispose();
     this.shadowTex.dispose();
     if (this.envRenderTarget) {
       this.envRenderTarget.dispose();

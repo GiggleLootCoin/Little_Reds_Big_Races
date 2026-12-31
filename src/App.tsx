@@ -576,18 +576,18 @@ export default function App() {
             slotsRef.current = nextSlots;
 
             if (engineRef.current) {
-              engineRef.current.rebuildScene(ev, nextSlots);
               engineRef.current.setPhase(nextPhase);
+              engineRef.current.rebuildScene(ev, nextSlots);
               if (openArena) {
-                engineRef.current.resetToLine(nextSlots);
+                engineRef.current.resetToLine();
               }
             }
           } catch (err) {
             console.error('Failed to switch race world:', err);
           } finally {
-            window.setTimeout(() => setWorldTransitioning(false), 120);
+            window.requestAnimationFrame(() => setWorldTransitioning(false));
           }
-        }, 45);
+        }, 16);
       });
     },
     []
@@ -1012,7 +1012,7 @@ export default function App() {
 
       {/* Quick smooth crossfade veil when switching race worlds */}
       <div
-        className={`pointer-events-none fixed inset-0 z-[25] flex items-center justify-center bg-[#0a0e16]/85 transition-opacity duration-200 ease-out ${
+        className={`pointer-events-none fixed inset-0 z-[15] flex items-center justify-center bg-[#0a0e16]/75 transition-opacity duration-100 ease-out ${
           worldTransitioning ? 'opacity-100' : 'opacity-0'
         }`}
       >

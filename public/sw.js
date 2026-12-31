@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lrbr-app-v3';
+const CACHE_NAME = 'lrbr-app-v5';
 const PRECACHE_URLS = [
   './',
   './index.html',

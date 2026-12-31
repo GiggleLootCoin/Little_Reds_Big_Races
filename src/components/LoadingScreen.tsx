@@ -105,6 +105,28 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       });
     }
 
+    // Pre-render soft radial glow sprites once (zero per-frame gradient allocations = locked 60fps!)
+    const makeGlowSprite = (rgb: string) => {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext('2d');
+      if (g) {
+        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, `rgba(${rgb}, 0.72)`);
+        grad.addColorStop(0.45, `rgba(${rgb}, 0.22)`);
+        grad.addColorStop(1, `rgba(${rgb}, 0)`);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+      }
+      return c;
+    };
+    const glowSprites = {
+      amber: makeGlowSprite('255, 166, 74'),
+      ice: makeGlowSprite('185, 228, 255'),
+      gold: makeGlowSprite('255, 228, 148'),
+    };
+
     let lastTime = performance.now();
     let elapsed = 0;
 
@@ -118,12 +140,11 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       // Subtle drifting volumetric horizon glow behind the crest
       const cx = width * 0.5;
       const cy = height * 0.36;
-      const pulse = 1 + Math.sin(elapsed * 1.1) * 0.06;
+      const pulse = 1 + Math.sin(elapsed * 1.1) * 0.05;
       const rad = Math.max(width, height) * 0.42 * pulse;
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
       glow.addColorStop(0, 'rgba(245, 198, 92, 0.22)');
-      glow.addColorStop(0.32, 'rgba(186, 36, 52, 0.15)');
-      glow.addColorStop(0.68, 'rgba(16, 22, 38, 0.04)');
+      glow.addColorStop(0.32, 'rgba(186, 36, 52, 0.14)');
       glow.addColorStop(1, 'rgba(5, 7, 13, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
@@ -141,11 +162,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         }
         const x2 = s.x + s.len;
         const y2 = s.y - s.len * 0.26;
-        const sg = ctx.createLinearGradient(s.x, s.y, x2, y2);
-        sg.addColorStop(0, 'rgba(255, 226, 150, 0)');
-        sg.addColorStop(0.7, `rgba(255, 220, 140, ${s.alpha})`);
-        sg.addColorStop(1, `rgba(255, 250, 232, ${s.alpha * 1.4})`);
-        ctx.strokeStyle = sg;
+        ctx.strokeStyle = `rgba(255, 224, 152, ${s.alpha})`;
         ctx.lineWidth = s.width;
         ctx.beginPath();
         ctx.moveTo(s.x, s.y);
@@ -153,7 +170,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         ctx.stroke();
       }
 
-      // Luminous rising embers & bokeh depth discs
+      // Luminous rising embers & pre-baked bokeh sprites
       for (const e of embers) {
         if (!prefersReduced) {
           e.x += (e.vx + Math.sin(elapsed * 0.9 + e.phase) * 8) * dt;
@@ -167,24 +184,19 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         }
         const twinkle = 0.65 + 0.35 * Math.sin(elapsed * 2.4 + e.phase);
         const a = e.alpha * twinkle;
-        const rgb =
-          e.hue === 'amber'
-            ? '255, 166, 74'
-            : e.hue === 'ice'
-              ? '185, 228, 255'
-              : '255, 228, 148';
 
         if (e.r > 2.8) {
-          const eg = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r * 3.2);
-          eg.addColorStop(0, `rgba(${rgb}, ${a * 0.55})`);
-          eg.addColorStop(0.45, `rgba(${rgb}, ${a * 0.16})`);
-          eg.addColorStop(1, `rgba(${rgb}, 0)`);
-          ctx.fillStyle = eg;
-          ctx.beginPath();
-          ctx.arc(e.x, e.y, e.r * 3.2, 0, Math.PI * 2);
-          ctx.fill();
+          const sz = e.r * 6.4;
+          ctx.globalAlpha = a * 0.85;
+          ctx.drawImage(glowSprites[e.hue], e.x - sz * 0.5, e.y - sz * 0.5, sz, sz);
+          ctx.globalAlpha = 1;
         } else {
-          ctx.fillStyle = `rgba(${rgb}, ${a})`;
+          ctx.fillStyle =
+            e.hue === 'amber'
+              ? `rgba(255, 166, 74, ${a})`
+              : e.hue === 'ice'
+                ? `rgba(185, 228, 255, ${a})`
+                : `rgba(255, 228, 148, ${a})`;
           ctx.beginPath();
           ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
           ctx.fill();

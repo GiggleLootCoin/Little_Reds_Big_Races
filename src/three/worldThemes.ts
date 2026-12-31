@@ -504,7 +504,7 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
       const barkTex = createBarkTexture(maxAnisotropy, '#3d2817', '#6b492e');
       const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92 });
       const colGeo = new THREE.CylinderGeometry(0.55, 0.68, 5.8, 10);
-      const wfWaterMat = new THREE.MeshPhysicalMaterial({ color: '#9cf0ff', emissive: new THREE.Color('#1a98b8'), emissiveIntensity: 0.32, roughness: 0.14, transparent: true, opacity: 0.85 });
+      const wfWaterMat = new THREE.MeshStandardMaterial({ color: '#9cf0ff', emissive: new THREE.Color('#1a98b8'), emissiveIntensity: 0.42, roughness: 0.12, metalness: 0.18, envMapIntensity: 1.5, transparent: true, opacity: 0.86 });
       const wfFallGeo = new THREE.CylinderGeometry(2.1, 2.7, 11.5, 14, 1, false, -Math.PI * 0.35, Math.PI * 0.7);
       disposables.push(stoneTex, stoneMat, mossMat, palmMat, orchidMat, barkTex, trunkMat, colGeo, wfWaterMat, wfFallGeo);
 
@@ -575,30 +575,107 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
     }
 
     case 'turtle_park': {
-      const concreteMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55, metalness: 0.1 });
-      const tealMat = new THREE.MeshStandardMaterial({ color: '#0f766e', roughness: 0.35, metalness: 0.3 });
-      const railMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.25, metalness: 0.72 });
-      const pondMat = new THREE.MeshPhysicalMaterial({ color: '#14b8a6', roughness: 0.15, clearcoat: 0.9 });
+      const concreteTex = createStoneWallTexture(maxAnisotropy, '#9aa5b4');
+      const concreteNorm = createSandstoneNormalTexture(maxAnisotropy);
+      const concreteMat = new THREE.MeshStandardMaterial({
+        map: concreteTex,
+        normalMap: concreteNorm,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        color: '#b4c0ce',
+        roughness: 0.72,
+        metalness: 0.06,
+      });
+      const tealMat = new THREE.MeshStandardMaterial({ color: '#0f766e', roughness: 0.42, metalness: 0.24 });
+      const railMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.24, metalness: 0.78 });
+      const darkSteelMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.65 });
+      const pondMat = new THREE.MeshStandardMaterial({ color: '#14b8a6', roughness: 0.14, metalness: 0.22, envMapIntensity: 1.4 });
       const barkTex = createBarkTexture(maxAnisotropy);
       const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.9 });
       const leafMat = new THREE.MeshStandardMaterial({ color: '#2e8b57', roughness: 0.74 });
-      const railGeo = new THREE.CylinderGeometry(0.1, 0.1, 4.8, 8);
+
+      // Sculpted skatepark quarter-pipe profile extruded along X (open concave transition facing +Z toward the track)
+      const qShape = new THREE.Shape();
+      qShape.moveTo(-2.1, 0);
+      qShape.lineTo(1.85, 0);
+      qShape.quadraticCurveTo(0.2, 0.18, -0.35, 1.95);
+      qShape.lineTo(-2.1, 1.95);
+      qShape.closePath();
+      const quarterPipeGeo = new THREE.ExtrudeGeometry(qShape, {
+        depth: 5.0,
+        bevelEnabled: true,
+        bevelThickness: 0.05,
+        bevelSize: 0.05,
+        bevelSegments: 2,
+        curveSegments: 10,
+      });
+      quarterPipeGeo.translate(0, 0, -2.5);
+      quarterPipeGeo.rotateY(-Math.PI / 2);
+
+      const copingGeo = new THREE.CylinderGeometry(0.085, 0.085, 5.1, 8);
+      copingGeo.rotateZ(Math.PI / 2);
+      const trimStripeGeo = new THREE.BoxGeometry(5.12, 0.22, 1.85);
+      const railGeo = new THREE.CylinderGeometry(0.085, 0.085, 4.8, 8);
       railGeo.rotateZ(Math.PI / 2);
-      const rampGeo = makeRoundedBoxGeo(5.2, 2.2, 3.6, 0.45, 3);
+      const railPostGeo = new THREE.CylinderGeometry(0.065, 0.08, 0.78, 6);
+      const railFootGeo = new THREE.CylinderGeometry(0.2, 0.22, 0.06, 8);
       const pondGeo = new THREE.CircleGeometry(5.5, 24);
       pondGeo.rotateX(-Math.PI / 2);
-      disposables.push(concreteMat, tealMat, railMat, pondMat, barkTex, trunkMat, leafMat, railGeo, rampGeo, pondGeo);
+      disposables.push(
+        concreteTex,
+        concreteNorm,
+        concreteMat,
+        tealMat,
+        railMat,
+        darkSteelMat,
+        pondMat,
+        barkTex,
+        trunkMat,
+        leafMat,
+        quarterPipeGeo,
+        copingGeo,
+        trimStripeGeo,
+        railGeo,
+        railPostGeo,
+        railFootGeo,
+        pondGeo
+      );
 
       for (let i = 0; i < 8; i++) {
         const x = 8 + i * 10.6;
         const tp = sampleAt(x);
-        const ramp = new THREE.Mesh(rampGeo, i % 2 === 0 ? concreteMat : tealMat);
-        ramp.position.set(x, tp.y + 1.0, tp.z - (halfWidth + 6.4));
-        ramp.rotation.y = tp.yaw;
-        parent.add(ramp);
+
+        const rampGroup = new THREE.Group();
+        rampGroup.position.set(x, tp.y - 0.04, tp.z - (halfWidth + 6.4));
+        rampGroup.rotation.y = tp.yaw;
+
+        const body = new THREE.Mesh(quarterPipeGeo, concreteMat);
+        rampGroup.add(body);
+
+        const deckTrim = new THREE.Mesh(trimStripeGeo, tealMat);
+        deckTrim.position.set(0, 1.88, -1.22);
+        rampGroup.add(deckTrim);
+
+        const coping = new THREE.Mesh(copingGeo, railMat);
+        coping.position.set(0, 1.98, -0.35);
+        rampGroup.add(coping);
+        parent.add(rampGroup);
+
+        // Grounded street grind rail on front side of track
+        const railGroup = new THREE.Group();
+        railGroup.position.set(x, tp.y, tp.z + (halfWidth + 2.8));
+        railGroup.rotation.y = tp.yaw;
         const rail = new THREE.Mesh(railGeo, railMat);
-        rail.position.set(x, tp.y + 0.75, tp.z + (halfWidth + 2.8));
-        parent.add(rail);
+        rail.position.y = 0.78;
+        railGroup.add(rail);
+        for (const px of [-1.85, 1.85]) {
+          const post = new THREE.Mesh(railPostGeo, darkSteelMat);
+          post.position.set(px, 0.39, 0);
+          const foot = new THREE.Mesh(railFootGeo, darkSteelMat);
+          foot.position.set(px, 0.03, 0);
+          railGroup.add(post, foot);
+        }
+        parent.add(railGroup);
+
         if (i % 2 === 1) {
           addOrganicDeciduousTree(parent, x + 3, tp.y, tp.z - (halfWidth + 11.5), 0.95, trunkMat, leafMat);
         }
@@ -915,7 +992,7 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
       const bambooMat = new THREE.MeshStandardMaterial({ color: '#65a30d', roughness: 0.48 });
       const bambooLeafMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.7 });
       const rockMat = new THREE.MeshStandardMaterial({ color: '#57534e', roughness: 0.92 });
-      const wfWaterMat = new THREE.MeshPhysicalMaterial({ color: '#9cf0ff', emissive: new THREE.Color('#0ea5e9'), emissiveIntensity: 0.28, roughness: 0.14, transparent: true, opacity: 0.85 });
+      const wfWaterMat = new THREE.MeshStandardMaterial({ color: '#9cf0ff', emissive: new THREE.Color('#0ea5e9'), emissiveIntensity: 0.38, roughness: 0.12, metalness: 0.18, envMapIntensity: 1.5, transparent: true, opacity: 0.86 });
       const stalkGeo = new THREE.CylinderGeometry(0.16, 0.22, 8.6, 8);
       const wfFallGeo = new THREE.CylinderGeometry(2.2, 2.8, 11.5, 14, 1, false, -Math.PI * 0.35, Math.PI * 0.7);
       const boulderGeo = getSculptedBoulderGeo(0);
@@ -979,7 +1056,7 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
 
     case 'mug_cafe': {
       // Cozy oversized espresso cafe — coffee cups, saucers, bean mounds (ZERO Christmas decorations!)
-      const porcelain = new THREE.MeshPhysicalMaterial({ color: '#fffaf2', roughness: 0.14, clearcoat: 0.92 });
+      const porcelain = new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.14, metalness: 0.08, envMapIntensity: 1.45 });
       const espresso = new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.4 });
       const cupCols = ['#b45309', '#0f766e', '#7c2d12', '#1d4ed8', '#be123c'];
       const mugGeo = new THREE.CylinderGeometry(1.5, 1.35, 3.6, 18);
@@ -990,7 +1067,7 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
       for (let i = 0; i < 12; i++) {
         const x = 6 + i * 7.6;
         const tp = sampleAt(x);
-        const cMat = new THREE.MeshPhysicalMaterial({ color: cupCols[i % cupCols.length], roughness: 0.18, clearcoat: 0.9 });
+        const cMat = new THREE.MeshStandardMaterial({ color: cupCols[i % cupCols.length], roughness: 0.16, metalness: 0.1, envMapIntensity: 1.4 });
         disposables.push(cMat);
         const zBack = tp.z - (halfWidth + 4.4);
         const saucer = new THREE.Mesh(saucerGeo, porcelain);
@@ -1212,7 +1289,7 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
     }
 
     case 'kitchen': {
-      const ceramicMat = new THREE.MeshPhysicalMaterial({ color: '#fff8ee', roughness: 0.16, clearcoat: 0.92 });
+      const ceramicMat = new THREE.MeshStandardMaterial({ color: '#fff8ee', roughness: 0.15, metalness: 0.08, envMapIntensity: 1.45 });
       const copperMat = new THREE.MeshStandardMaterial({ color: '#d97a38', roughness: 0.22, metalness: 0.85 });
       const glazeCols = ['#e63946', '#2ec4b6', '#ffbe0b', '#3a86ff'];
       const woodTex = createWeatheredWoodTexture(maxAnisotropy);
@@ -1226,7 +1303,7 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
       for (let i = 0; i < 12; i++) {
         const x = 6 + i * 7.6;
         const tp = sampleAt(x);
-        const cMat = new THREE.MeshPhysicalMaterial({ color: glazeCols[i % glazeCols.length], roughness: 0.18, clearcoat: 0.9 });
+        const cMat = new THREE.MeshStandardMaterial({ color: glazeCols[i % glazeCols.length], roughness: 0.16, metalness: 0.1, envMapIntensity: 1.4 });
         disposables.push(cMat);
         if (i % 2 === 0) {
           const zBack = tp.z - (halfWidth + 4.2);
@@ -1255,14 +1332,15 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
     case 'laundry': {
       const jugColors = ['#38bdf8', '#f472b6', '#a78bfa', '#34d399'];
       const basketMat = new THREE.MeshStandardMaterial({ color: '#e5d4b7', roughness: 0.78 });
-      const bubbleMat = new THREE.MeshPhysicalMaterial({
+      const bubbleMat = new THREE.MeshStandardMaterial({
         color: '#e0f7ff',
+        emissive: new THREE.Color('#7dd3fc'),
+        emissiveIntensity: 0.25,
         roughness: 0.08,
-        metalness: 0.1,
-        iridescence: 1.0,
+        metalness: 0.22,
+        envMapIntensity: 1.85,
         transparent: true,
-        opacity: 0.7,
-        clearcoat: 1.0,
+        opacity: 0.68,
       });
       const jugGeo = makeRoundedBoxGeo(1.9, 3.8, 1.2, 0.35, 3);
       const bubbleGeo = new THREE.SphereGeometry(0.85, 14, 12);
@@ -1274,7 +1352,7 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
         const x = 6 + i * 7.6;
         const tp = sampleAt(x);
         const z = tp.z + side * (halfWidth + 4.0);
-        const jMat = new THREE.MeshPhysicalMaterial({ color: jugColors[i % jugColors.length], roughness: 0.25, clearcoat: 0.75 });
+        const jMat = new THREE.MeshStandardMaterial({ color: jugColors[i % jugColors.length], roughness: 0.22, metalness: 0.12, envMapIntensity: 1.35 });
         disposables.push(jMat);
         if (side < 0) {
           const jug = new THREE.Mesh(jugGeo, jMat);

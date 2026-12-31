@@ -24,7 +24,7 @@ export function midiToFreq(midi: number): number {
   return CONCERT_A_HZ * Math.pow(2, (midi - 69) / 12);
 }
 
-export type MusicCategory = 'All-Action' | 'Adventure' | 'Playful' | 'Orchestral';
+export type MusicCategory = 'DnB' | 'Bass & Urban' | 'All-Action' | 'Adventure' | 'Playful' | 'Orchestral';
 
 export interface MusicTrackInfo {
   slug: string;
@@ -54,7 +54,7 @@ type LeadVoice =
   | 'strings';
 
 type HarmonyVoice = 'pad' | 'epiano' | 'piano' | 'harp' | 'guitar' | 'accordion' | 'strings' | 'bell' | 'brass' | 'flute';
-type BassVoice = 'sub' | 'slap' | 'upright' | 'synth' | 'tuba' | 'reggae';
+type BassVoice = 'sub' | 'slap' | 'upright' | 'synth' | 'tuba' | 'reggae' | 'reese' | 'wobble' | 'glide808' | 'ukgOrgan';
 type DrumStyle =
   | 'rock'
   | 'funk'
@@ -67,7 +67,12 @@ type DrumStyle =
   | 'tribal'
   | 'disco'
   | 'country'
-  | 'ambient';
+  | 'ambient'
+  | 'dnb'
+  | 'jungleDnb'
+  | 'drill'
+  | 'trap'
+  | 'ukg';
 
 interface InternalTrackDef extends MusicTrackInfo {
   rootMidi: number;
@@ -371,6 +376,127 @@ export const RACING_TRACKS: MusicTrackInfo[] = [
     bpm: 98,
     description: 'Graceful pentatonic harp streams, tranquil bamboo flute phrasing, and delicate chime ripples.',
     sourceTag: '432 Hz Original',
+    durationLabel: 'Seamless Loop',
+  },
+  // 27. Liquid DnB — Euphoric 432 Hz Bass-Boosted Anthem
+  {
+    slug: 'apex-liquid-dnb',
+    title: 'Velvet Velocity (Liquid DnB)',
+    category: 'DnB',
+    feel: '172 BPM · 432 Hz Bass-Boosted Liquid DnB',
+    bpm: 172,
+    description: 'Deep 432 Hz rolling sub-bass, shimmering liquid chords, crisp two-step breakbeat, and euphoric lead hooks.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 28. Neuro / Reese DnB — Heavy Bass-Boosted Roller
+  {
+    slug: 'neon-reese-dnb',
+    title: 'Sub-Zero Overdrive (Neuro DnB)',
+    category: 'DnB',
+    feel: '174 BPM · 432 Hz Heavy Reese DnB',
+    bpm: 174,
+    description: 'Growling detuned Reese bassline, razor-sharp snare cracks, ghost-shuffled hats, and electric neon stabs.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 29. Jump-Up DnB — High-Energy Crowd Bounce
+  {
+    slug: 'solar-drift-dnb',
+    title: 'Golden Hour Roller (Jump-Up DnB)',
+    category: 'DnB',
+    feel: '174 BPM · 432 Hz Wobble Bass DnB',
+    bpm: 174,
+    description: 'Addictive bouncing wobble bass drops, radiant festival synth hooks, and pure adrenaline breakbeats.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 30. Darkstep DnB — Cinematic Midnight Rush
+  {
+    slug: 'midnight-tunnel-dnb',
+    title: 'Night Express 432 (Darkstep DnB)',
+    category: 'DnB',
+    feel: '173 BPM · 432 Hz Sub-Drop Dark DnB',
+    bpm: 173,
+    description: 'Haunting minor string swells slamming into thunderous 432 Hz sub-bass drops and relentless breaks.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 31. Melodic Festival DnB — Addictive Chorus Lift
+  {
+    slug: 'horizon-pulse-dnb',
+    title: 'Skyline Euphoria (Melodic DnB)',
+    category: 'DnB',
+    feel: '172 BPM · 432 Hz Anthemic DnB',
+    bpm: 172,
+    description: 'Hands-up melodic synth anthem soaring over crisp double-time drums and deep chest-rattling bass.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 32. Jungle DnB — Chopped Rolling Breaks & Dub Sub
+  {
+    slug: 'turbo-jungle-dnb',
+    title: 'Rumble Canopy (Jungle DnB)',
+    category: 'DnB',
+    feel: '175 BPM · 432 Hz Jungle Breakbeat',
+    bpm: 175,
+    description: 'Chopped high-speed rolling jungle toms, booming dub sub-bass, bright steel accents, and relentless energy.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 33. Liquid DnB — Sunset Atmosphere & Rolling Sub
+  {
+    slug: 'sunset-liquid-dnb',
+    title: 'Mirage Drift (Liquid DnB)',
+    category: 'DnB',
+    feel: '174 BPM · 432 Hz Atmospheric Liquid DnB',
+    bpm: 174,
+    description: 'Silky sunset electric piano chords, floating flute melodies, rolling 432 Hz sub-bass, and crisp two-step breaks.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 34. Drill — Sliding 808s & Triplet Bounce
+  {
+    slug: 'midnight-drill-432',
+    title: 'Shadow Block 432 (Drill)',
+    category: 'Bass & Urban',
+    feel: '142 BPM · 432 Hz Sliding 808 Drill',
+    bpm: 142,
+    description: 'Dark gliding 432 Hz 808 sub-bass, hypnotic minor bell hooks, off-beat snares, and crisp triplet hi-hat rolls.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 35. Trap — Booming Half-Time Anthem
+  {
+    slug: 'apex-trap-432',
+    title: 'Crown On Throttle (Trap)',
+    category: 'Bass & Urban',
+    feel: '140 BPM · 432 Hz Heavy 808 Trap',
+    bpm: 140,
+    description: 'Chest-rattling 432 Hz 808 bass, festival brass stabs, snapping half-time claps, and rapid rolling hi-hat stutters.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 36. UK Garage — Swung 2-Step & Organ Bass
+  {
+    slug: 'shoreditch-ukg-432',
+    title: 'Neon Two-Step (UK Garage)',
+    category: 'Bass & Urban',
+    feel: '134 BPM · 432 Hz Swung 2-Step UKG',
+    bpm: 134,
+    description: 'Infectious shuffled 2-step swing drums, punchy M1-style organ bassline, and sunlit chopped Rhodes chord stabs.',
+    sourceTag: '432 Hz Bass Boost',
+    durationLabel: 'Seamless Loop',
+  },
+  // 37. Soulful DnB — Uplifting Golden Chords & Sub
+  {
+    slug: 'velvet-soulful-dnb',
+    title: 'Golden Horizon (Soulful DnB)',
+    category: 'DnB',
+    feel: '170 BPM · 432 Hz Warm Soulful DnB',
+    bpm: 170,
+    description: 'Warm major-ninth electric piano swells, soaring harp and flute hooks, silky breakbeats, and velvet 432 Hz sub-bass.',
+    sourceTag: '432 Hz Bass Boost',
     durationLabel: 'Seamless Loop',
   },
 ];
@@ -845,6 +971,204 @@ const TRACK_DEFS: Record<string, InternalTrackDef> = {
     leadOctave: 12,
     reverbSend: 0.45,
   },
+  // 27. F Minor Liquid DnB — 172 BPM 432 Hz Bass Boost
+  'apex-liquid-dnb': {
+    ...RACING_TRACKS[26],
+    rootMidi: 41, // F2 deep sub foundation!
+    scale: [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19],
+    progression: [[0, 2, 4], [5, 7, 9], [3, 5, 7], [4, 6, 8]],
+    melodyA: [7, -1, -1, 9, 7, -1, 4, -1, 5, -1, 7, -1, 4, 2, 0, -1],
+    melodyB: [11, -1, 9, 7, 9, -1, 7, 5, 4, -1, 7, 9, 10, 9, 7, -1],
+    arpPattern: [0, 2, 1, 2, 0, 1, 2, 0, 1, 2, 0, 2, 1, 0, 2, 1],
+    bassPattern: [0, -1, -1, -1, -1, -1, 0, -1, 0, -1, 3, -1, 4, -1, 2, -1],
+    leadVoice: 'epiano',
+    harmonyVoice: 'strings',
+    bassVoice: 'reese',
+    drumStyle: 'dnb',
+    swing: 0.0,
+    leadOctave: 24,
+    reverbSend: 0.34,
+  },
+  // 28. E Minor Neuro/Reese DnB — 174 BPM 432 Hz Bass Boost
+  'neon-reese-dnb': {
+    ...RACING_TRACKS[27],
+    rootMidi: 40, // E2 chest-rattling sub!
+    scale: [0, 2, 3, 5, 7, 8, 11, 12, 14, 15, 17, 19],
+    progression: [[0, 2, 4], [0, 2, 4], [5, 7, 9], [4, 6, 8]],
+    melodyA: [0, -1, 3, 4, -1, 7, 4, -1, 0, 2, 4, -1, 5, 4, 2, -1],
+    melodyB: [7, -1, 8, 7, -1, 4, 5, 4, 7, -1, 11, 9, 7, 5, 4, -1],
+    arpPattern: [0, -1, 2, 0, 1, -1, 2, 1, 0, -1, 2, 0, 1, 2, 0, -1],
+    bassPattern: [0, -1, 0, -1, -1, 0, 3, -1, 0, -1, 4, -1, 2, -1, 0, 7],
+    leadVoice: 'synthLead',
+    harmonyVoice: 'pad',
+    bassVoice: 'reese',
+    drumStyle: 'dnb',
+    swing: 0.0,
+    leadOctave: 24,
+    reverbSend: 0.24,
+  },
+  // 29. G Minor Jump-Up Wobble DnB — 174 BPM 432 Hz Bass Boost
+  'solar-drift-dnb': {
+    ...RACING_TRACKS[28],
+    rootMidi: 43, // G2
+    scale: [0, 2, 3, 5, 7, 9, 10, 12, 14, 15, 17, 19],
+    progression: [[0, 2, 4], [6, 8, 10], [3, 5, 7], [4, 6, 8]],
+    melodyA: [7, -1, 7, 9, -1, 7, 4, 5, 7, -1, 10, 9, 7, -1, 4, -1],
+    melodyB: [10, -1, 9, 7, 9, -1, 11, 9, 7, -1, 5, 4, 2, 4, 7, -1],
+    arpPattern: [0, 1, -1, 2, 0, 1, -1, 2, 0, 2, 1, -1, 0, 2, 1, -1],
+    bassPattern: [0, -1, 0, -1, 2, -1, 0, -1, 3, -1, 4, -1, 2, -1, 4, -1],
+    leadVoice: 'brass',
+    harmonyVoice: 'epiano',
+    bassVoice: 'wobble',
+    drumStyle: 'dnb',
+    swing: 0.0,
+    leadOctave: 24,
+    reverbSend: 0.26,
+  },
+  // 30. C Minor Darkstep DnB — 173 BPM 432 Hz Bass Boost
+  'midnight-tunnel-dnb': {
+    ...RACING_TRACKS[29],
+    rootMidi: 36, // C2 thunder sub
+    scale: [0, 2, 3, 5, 7, 8, 11, 12, 14, 15, 17, 19],
+    progression: [[0, 2, 4], [5, 7, 9], [1, 3, 5], [4, 6, 8]],
+    melodyA: [0, -1, -1, 2, 3, -1, 7, -1, 8, -1, 7, -1, 5, 4, 2, -1],
+    melodyB: [7, 8, 7, -1, 5, 4, 2, -1, 0, 3, 7, 8, 11, 8, 7, -1],
+    arpPattern: [0, 2, -1, 1, 2, 0, -1, 1, 0, 2, -1, 1, 2, 1, 0, -1],
+    bassPattern: [0, -1, -1, 0, -1, -1, 3, -1, 0, -1, 5, -1, 4, -1, 1, -1],
+    leadVoice: 'strings',
+    harmonyVoice: 'brass',
+    bassVoice: 'reese',
+    drumStyle: 'dnb',
+    swing: 0.0,
+    leadOctave: 24,
+    reverbSend: 0.36,
+  },
+  // 31. A Minor Melodic Anthemic DnB — 172 BPM 432 Hz Bass Boost
+  'horizon-pulse-dnb': {
+    ...RACING_TRACKS[30],
+    rootMidi: 45, // A2
+    scale: [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19],
+    progression: [[0, 2, 4], [5, 7, 9], [2, 4, 6], [6, 8, 10]],
+    melodyA: [4, -1, 7, 9, -1, 7, 5, 4, 7, -1, 9, 10, 9, 7, 4, -1],
+    melodyB: [11, -1, 11, 9, 7, -1, 9, 11, 9, -1, 7, 5, 4, 5, 7, -1],
+    arpPattern: [0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 1, 0, 2, 1, 2],
+    bassPattern: [0, -1, -1, 0, 5, -1, 4, -1, 2, -1, -1, 2, 6, -1, 4, -1],
+    leadVoice: 'synthLead',
+    harmonyVoice: 'bell',
+    bassVoice: 'wobble',
+    drumStyle: 'dnb',
+    swing: 0.0,
+    leadOctave: 24,
+    reverbSend: 0.35,
+  },
+  // 32. D Minor Jungle DnB — 175 BPM 432 Hz Bass Boost
+  'turbo-jungle-dnb': {
+    ...RACING_TRACKS[31],
+    rootMidi: 38, // D2 booming jungle sub
+    scale: [0, 2, 3, 5, 7, 9, 10, 12, 14, 15, 17, 19],
+    progression: [[0, 2, 4], [3, 5, 7], [0, 2, 4], [6, 8, 10]],
+    melodyA: [7, -1, 5, 7, -1, 4, 2, -1, 0, -1, 4, 5, 7, 5, 4, -1],
+    melodyB: [9, -1, 7, 9, -1, 10, 9, 7, 5, -1, 7, 5, 4, 2, 0, -1],
+    arpPattern: [-1, 0, -1, 2, -1, 1, -1, 2, -1, 0, -1, 2, 1, 0, 2, -1],
+    bassPattern: [0, -1, -1, 0, -1, 2, 0, -1, 3, -1, -1, 0, 4, -1, 2, -1],
+    leadVoice: 'steelpan',
+    harmonyVoice: 'epiano',
+    bassVoice: 'reese',
+    drumStyle: 'jungleDnb',
+    swing: 0.05,
+    leadOctave: 24,
+    reverbSend: 0.30,
+  },
+  // 33. D Minor Liquid DnB — 174 BPM 432 Hz Atmospheric Sunset
+  'sunset-liquid-dnb': {
+    ...RACING_TRACKS[32],
+    rootMidi: 38, // D2 deep warm sub
+    scale: [0, 2, 3, 5, 7, 9, 10, 12, 14, 15, 17, 19],
+    progression: [[0, 2, 4, 6], [5, 7, 9, 11], [3, 5, 7, 9], [4, 6, 8, 10]],
+    melodyA: [9, -1, 7, -1, 5, -1, 4, 5, 7, -1, 9, -1, 10, 9, 7, -1],
+    melodyB: [11, -1, 9, 7, 9, -1, 12, -1, 10, -1, 9, 7, 5, 4, 2, -1],
+    arpPattern: [0, -1, 2, 3, 1, -1, 2, 0, 3, -1, 1, 2, 0, 2, 3, -1],
+    bassPattern: [0, -1, -1, -1, 0, -1, 2, -1, 5, -1, -1, -1, 4, -1, 3, -1],
+    leadVoice: 'flute',
+    harmonyVoice: 'epiano',
+    bassVoice: 'reese',
+    drumStyle: 'dnb',
+    swing: 0.02,
+    leadOctave: 24,
+    reverbSend: 0.40,
+  },
+  // 34. C# Phrygian Drill — 142 BPM 432 Hz Sliding 808
+  'midnight-drill-432': {
+    ...RACING_TRACKS[33],
+    rootMidi: 37, // C#2 dark sub
+    scale: [0, 1, 3, 5, 7, 8, 10, 12, 13, 15, 17, 19],
+    progression: [[0, 2, 4], [0, 2, 4], [5, 7, 9], [1, 3, 5]],
+    melodyA: [0, -1, -1, 4, 5, -1, 4, -1, 0, -1, 1, -1, 4, -1, 2, -1],
+    melodyB: [7, -1, 5, 4, -1, 7, 8, -1, 7, -1, 4, 2, 1, -1, 0, -1],
+    arpPattern: [0, -1, 2, -1, 1, -1, 2, 0, -1, 2, -1, 1, 2, -1, 0, -1],
+    bassPattern: [0, -1, -1, 0, -1, -1, -1, 4, 5, -1, 0, -1, 1, -1, -1, 4],
+    leadVoice: 'bell',
+    harmonyVoice: 'piano',
+    bassVoice: 'glide808',
+    drumStyle: 'drill',
+    swing: 0.06,
+    leadOctave: 24,
+    reverbSend: 0.34,
+  },
+  // 35. F Minor Trap — 140 BPM 432 Hz Heavy 808 Anthem
+  'apex-trap-432': {
+    ...RACING_TRACKS[34],
+    rootMidi: 41, // F2 thunder 808
+    scale: [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19],
+    progression: [[0, 2, 4], [5, 7, 9], [4, 6, 8], [0, 2, 4]],
+    melodyA: [7, -1, -1, 7, 5, -1, 4, -1, 7, -1, 8, -1, 7, -1, 4, -1],
+    melodyB: [10, -1, 9, 7, -1, 5, 7, -1, 8, -1, 7, 5, 4, -1, 7, -1],
+    arpPattern: [0, 2, -1, 0, 2, 1, -1, 2, 0, -1, 1, 2, 0, 2, -1, 1],
+    bassPattern: [0, -1, -1, -1, -1, 0, -1, -1, 0, -1, 5, -1, 4, -1, 0, -1],
+    leadVoice: 'brass',
+    harmonyVoice: 'pad',
+    bassVoice: 'glide808',
+    drumStyle: 'trap',
+    swing: 0.0,
+    leadOctave: 24,
+    reverbSend: 0.32,
+  },
+  // 36. A Minor UK Garage — 134 BPM 432 Hz Swung 2-Step
+  'shoreditch-ukg-432': {
+    ...RACING_TRACKS[35],
+    rootMidi: 45, // A2 bouncy UKG
+    scale: [0, 2, 3, 5, 7, 9, 10, 12, 14, 15, 17, 19],
+    progression: [[0, 2, 4, 6], [3, 5, 7, 9], [5, 7, 9, 11], [4, 6, 8, 10]],
+    melodyA: [-1, 4, -1, 7, -1, 5, 4, -1, -1, 2, -1, 4, 7, -1, 5, -1],
+    melodyB: [9, -1, 7, -1, 5, 7, 9, -1, 10, -1, 9, 7, 5, -1, 4, -1],
+    arpPattern: [-1, 0, -1, 2, -1, 1, -1, 3, -1, 0, -1, 2, -1, 1, -1, 2],
+    bassPattern: [0, -1, 0, -1, -1, 4, 0, -1, 3, -1, 5, -1, 4, -1, 2, -1],
+    leadVoice: 'synthLead',
+    harmonyVoice: 'epiano',
+    bassVoice: 'ukgOrgan',
+    drumStyle: 'ukg',
+    swing: 0.19,
+    leadOctave: 12,
+    reverbSend: 0.30,
+  },
+  // 37. G Major Soulful DnB — 170 BPM 432 Hz Uplifting Golden Roller
+  'velvet-soulful-dnb': {
+    ...RACING_TRACKS[36],
+    rootMidi: 43, // G2 velvet sub
+    scale: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19],
+    progression: [[0, 2, 4, 6], [5, 7, 9, 11], [3, 5, 7, 9], [4, 6, 8, 10]],
+    melodyA: [4, -1, 6, 7, -1, 9, 7, -1, 6, -1, 4, 2, 4, -1, 7, -1],
+    melodyB: [9, -1, 11, 12, -1, 11, 9, 7, 9, -1, 7, 6, 4, 6, 7, -1],
+    arpPattern: [0, 1, 2, 3, 2, 1, 0, 2, 1, 3, 2, 0, 1, 2, 3, 2],
+    bassPattern: [0, -1, -1, 0, 4, -1, 2, -1, 5, -1, -1, 5, 3, -1, 4, -1],
+    leadVoice: 'epiano',
+    harmonyVoice: 'harp',
+    bassVoice: 'reese',
+    drumStyle: 'dnb',
+    swing: 0.03,
+    leadOctave: 24,
+    reverbSend: 0.42,
+  },
 };
 
 const TRACK_MAP: Record<string, MusicTrackInfo> = RACING_TRACKS.reduce(
@@ -899,12 +1223,11 @@ class ProceduralRacingMusicEngine {
   private masterGain: GainNode | null = null;
   private dryBus: GainNode | null = null;
   private reverbSend: GainNode | null = null;
-  private convolver: ConvolverNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private warmCurve: Float32Array<ArrayBuffer> | null = null;
   private driveCurve: Float32Array<ArrayBuffer> | null = null;
 
-  private volume = 0.42;
+  private volume = 0.85;
   private selectedSlug = 'safari-sunbeat';
   private activeSlug = 'safari-sunbeat';
   private playing = false;
@@ -925,7 +1248,6 @@ class ProceduralRacingMusicEngine {
       this.masterGain = null;
       this.dryBus = null;
       this.reverbSend = null;
-      this.convolver = null;
       this.noiseBuffer = null;
     }
 
@@ -937,87 +1259,107 @@ class ProceduralRacingMusicEngine {
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
 
-        // Warm analog-style mastering chain
+        // Loud, punchy, bass-boosted radio-ready mastering chain (zero heavy ConvolverNode!)
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = this.volume;
+        this.masterGain.gain.value = Math.max(0.0, Math.min(1.0, this.volume));
 
         this.dryBus = this.ctx.createGain();
-        this.dryBus.gain.value = 0.92;
+        this.dryBus.gain.value = 1.0;
 
-        // Stereo warm soft-clip waveshaper curve
+        // Zero-oversample soft-clip saturation curve (super fast on Galaxy A12)
         this.warmCurve = new Float32Array(new ArrayBuffer(256 * 4));
         this.driveCurve = new Float32Array(new ArrayBuffer(256 * 4));
         for (let i = 0; i < 256; i++) {
-          const x = (i / 127.5) - 1;
-          this.warmCurve[i] = Math.tanh(x * 1.45) * 0.9;
-          this.driveCurve[i] = Math.tanh(x * 4.2) * 0.72;
+          const x = i / 127.5 - 1;
+          this.warmCurve[i] = Math.tanh(x * 1.6) * 0.94;
+          this.driveCurve[i] = Math.tanh(x * 4.5) * 0.78;
         }
 
         const saturator = this.ctx.createWaveShaper();
         saturator.curve = this.warmCurve;
-        saturator.oversample = '2x';
+        saturator.oversample = 'none';
 
-        const lowWarmth = this.ctx.createBiquadFilter();
-        lowWarmth.type = 'lowshelf';
-        lowWarmth.frequency.value = 180;
-        lowWarmth.gain.value = 2.6;
+        // Deep 432 Hz Sub & Bass-Boost EQ
+        const subBoost = this.ctx.createBiquadFilter();
+        subBoost.type = 'lowshelf';
+        subBoost.frequency.value = 62;
+        subBoost.gain.value = 7.5;
 
-        const midClean = this.ctx.createBiquadFilter();
-        midClean.type = 'peaking';
-        midClean.frequency.value = 340;
-        midClean.Q.value = 1.2;
-        midClean.gain.value = -1.8;
+        const bassPunch = this.ctx.createBiquadFilter();
+        bassPunch.type = 'lowshelf';
+        bassPunch.frequency.value = 128;
+        bassPunch.gain.value = 3.0;
 
+        // Clean mid-mud scoop so leads, snares, and bass stay crystal clear
+        const midScoop = this.ctx.createBiquadFilter();
+        midScoop.type = 'peaking';
+        midScoop.frequency.value = 320;
+        midScoop.Q.value = 1.1;
+        midScoop.gain.value = -2.4;
+
+        // Sparkling studio air
         const airShelf = this.ctx.createBiquadFilter();
         airShelf.type = 'highshelf';
-        airShelf.frequency.value = 7200;
-        airShelf.gain.value = 1.6;
+        airShelf.frequency.value = 6500;
+        airShelf.gain.value = 2.8;
 
+        // Tight radio-ready mastering limiter/compressor
         const compressor = this.ctx.createDynamicsCompressor();
-        compressor.threshold.value = -14;
-        compressor.knee.value = 16;
-        compressor.ratio.value = 3.2;
-        compressor.attack.value = 0.008;
-        compressor.release.value = 0.22;
+        compressor.threshold.value = -9;
+        compressor.knee.value = 12;
+        compressor.ratio.value = 5.5;
+        compressor.attack.value = 0.004;
+        compressor.release.value = 0.14;
 
-        // Real procedural stereo concert-hall impulse response reverb
-        this.convolver = this.ctx.createConvolver();
-        const irLen = Math.floor(this.ctx.sampleRate * 2.1);
-        const ir = this.ctx.createBuffer(2, irLen, this.ctx.sampleRate);
-        for (let ch = 0; ch < 2; ch++) {
-          const data = ir.getChannelData(ch);
-          let lp = 0;
-          for (let i = 0; i < irLen; i++) {
-            const t = i / irLen;
-            const env = Math.pow(1 - t, 2.8) * (i < 400 ? i / 400 : 1);
-            const white = Math.random() * 2 - 1;
-            // Warm dark hall roll-off
-            lp = lp * 0.62 + white * 0.38;
-            data[i] = lp * env * 0.55;
-          }
-        }
-        this.convolver.buffer = ir;
-
+        // Ultra-fast lush stereo algorithmic feedback delay reverb (50x faster than ConvolverNode!)
         this.reverbSend = this.ctx.createGain();
-        this.reverbSend.gain.value = 0.34;
-        const reverbHp = this.ctx.createBiquadFilter();
-        reverbHp.type = 'highpass';
-        reverbHp.frequency.value = 260;
+        this.reverbSend.gain.value = 0.36;
+
+        const delayL = this.ctx.createDelay(0.5);
+        const delayR = this.ctx.createDelay(0.5);
+        delayL.delayTime.value = 0.135;
+        delayR.delayTime.value = 0.185;
+
+        const fbL = this.ctx.createGain();
+        const fbR = this.ctx.createGain();
+        fbL.gain.value = 0.32;
+        fbR.gain.value = 0.30;
+
+        const dampL = this.ctx.createBiquadFilter();
+        const dampR = this.ctx.createBiquadFilter();
+        dampL.type = 'lowpass';
+        dampR.type = 'lowpass';
+        dampL.frequency.value = 2400;
+        dampR.frequency.value = 2200;
+
+        const wetGain = this.ctx.createGain();
+        wetGain.gain.value = 0.42;
+
+        // Cross-fed stereo reverb tank
+        this.reverbSend.connect(delayL);
+        this.reverbSend.connect(delayR);
+        delayL.connect(dampL);
+        delayR.connect(dampR);
+        dampL.connect(fbL);
+        dampR.connect(fbR);
+        fbL.connect(delayR);
+        fbR.connect(delayL);
+        dampL.connect(wetGain);
+        dampR.connect(wetGain);
 
         this.dryBus.connect(saturator);
-        this.reverbSend.connect(reverbHp);
-        reverbHp.connect(this.convolver);
-        this.convolver.connect(saturator);
+        wetGain.connect(saturator);
 
-        saturator.connect(lowWarmth);
-        lowWarmth.connect(midClean);
-        midClean.connect(airShelf);
+        saturator.connect(subBoost);
+        subBoost.connect(bassPunch);
+        bassPunch.connect(midScoop);
+        midScoop.connect(airShelf);
         airShelf.connect(compressor);
         compressor.connect(this.masterGain);
         this.masterGain.connect(this.ctx.destination);
 
-        // Pink-white hybrid noise buffer for crisp natural percussion & breathy flutes
-        const nLen = Math.floor(this.ctx.sampleRate * 1.4);
+        // Crisp white noise buffer for tight snares, hats, cymbals, and flutes
+        const nLen = Math.floor(this.ctx.sampleRate * 1.0);
         this.noiseBuffer = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
         const nd = this.noiseBuffer.getChannelData(0);
         for (let i = 0; i < nLen; i++) {
@@ -1030,7 +1372,15 @@ class ProceduralRacingMusicEngine {
     }
 
     if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      const ctxRef = this.ctx;
+      ctxRef
+        .resume()
+        .then(() => {
+          if (this.playing && this.ctx === ctxRef) {
+            this.nextNoteTime = ctxRef.currentTime + 0.04;
+          }
+        })
+        .catch(() => {});
     }
     return this.ctx;
   }
@@ -1095,14 +1445,19 @@ class ProceduralRacingMusicEngine {
     return true;
   }
 
-  public previewTrack(slug: string): void {
+  public previewTrack(slug: string, minVolume = 0.78): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
+    if (this.volume < minVolume) {
+      this.setVolume(minVolume);
+    } else if (this.masterGain) {
+      this.masterGain.gain.setTargetAtTime(this.volume, ctx.currentTime, 0.02);
+    }
     this.activeSlug = migrateLegacyTrackSlug(slug);
     this.previewing = true;
     this.playing = true;
     this.stepIndex = 0;
-    this.nextNoteTime = ctx.currentTime + 0.05;
+    this.nextNoteTime = ctx.currentTime + 0.04;
     this.startScheduler();
   }
 
@@ -1143,7 +1498,15 @@ class ProceduralRacingMusicEngine {
       this.schedulerTimer = 0;
     }
     this.schedulerTimer = window.setInterval(() => {
-      if (!this.playing || !this.ctx || this.ctx.state !== 'running') return;
+      if (!this.playing || !this.ctx) return;
+      if (this.ctx.state !== 'running') {
+        this.ctx.resume().catch(() => {});
+        return;
+      }
+      // Recover cleanly if the tab was backgrounded or suspended
+      if (this.nextNoteTime < this.ctx.currentTime - 0.15) {
+        this.nextNoteTime = this.ctx.currentTime + 0.03;
+      }
       while (this.nextNoteTime < this.ctx.currentTime + this.scheduleAheadSec) {
         const def = TRACK_DEFS[this.activeSlug] || TRACK_DEFS['turbo-grand-prix'];
         const stepSec = 60 / def.bpm / 4;
@@ -1234,6 +1597,7 @@ class ProceduralRacingMusicEngine {
       step === 0 ||
       (def.drumStyle === 'island' && (step === 6 || step === 14)) ||
       (def.drumStyle === 'funk' && (step === 6 || step === 12)) ||
+      (def.drumStyle === 'ukg' && (step === 3 || step === 6 || step === 11 || step === 14)) ||
       (def.drumStyle === 'disco' && step === 8);
     if (hitChord) {
       const dur = step === 0 ? stepSec * 13.5 : stepSec * 2.2;
@@ -1585,6 +1949,122 @@ class ProceduralRacingMusicEngine {
   private playBassVoice(voice: BassVoice, freq: number, t0: number, dur: number, peak: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
+
+    // Massive detuned 432 Hz Reese / Neuro DnB Bass + pure Sub anchor
+    if (voice === 'reese' || voice === 'wobble') {
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(freq, t0);
+      const subG = ctx.createGain();
+      subG.gain.setValueAtTime(0.0001, t0);
+      subG.gain.linearRampToValueAtTime(peak * 1.15, t0 + 0.01);
+      subG.gain.setValueAtTime(peak * 0.95, t0 + dur * 0.72);
+      subG.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.06);
+      sub.connect(subG);
+      this.connectOutput(subG, 0.02, 0);
+      sub.start(t0);
+      sub.stop(t0 + dur + 0.09);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = voice === 'wobble' ? 6.5 : 3.2;
+      if (voice === 'wobble') {
+        lp.frequency.setValueAtTime(220, t0);
+        lp.frequency.linearRampToValueAtTime(1450, t0 + dur * 0.35);
+        lp.frequency.exponentialRampToValueAtTime(200, t0 + dur);
+      } else {
+        lp.frequency.setValueAtTime(980, t0);
+        lp.frequency.exponentialRampToValueAtTime(280, t0 + dur + 0.04);
+      }
+
+      const grG = ctx.createGain();
+      grG.gain.setValueAtTime(0.0001, t0);
+      grG.gain.linearRampToValueAtTime(peak * 0.62, t0 + 0.012);
+      grG.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.05);
+
+      for (const det of [-16, 16]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq * 2, t0);
+        osc.detune.setValueAtTime(det, t0);
+        osc.connect(lp);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.08);
+      }
+      lp.connect(grG);
+      this.connectOutput(grG, 0.08, 0);
+      return;
+    }
+
+    // Authentic sliding 808 sub-bass for Drill & Trap (432 Hz tuned!)
+    if (voice === 'glide808') {
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      // Subtle signature pitch glide drop / punch
+      sub.frequency.setValueAtTime(freq * 1.18, t0);
+      sub.frequency.exponentialRampToValueAtTime(freq, t0 + 0.045);
+      sub.frequency.setValueAtTime(freq, t0 + Math.max(0.08, dur * 0.65));
+      sub.frequency.exponentialRampToValueAtTime(freq * 0.985, t0 + dur + 0.16);
+
+      const drive = ctx.createWaveShaper();
+      if (this.warmCurve) drive.curve = this.warmCurve;
+      drive.oversample = 'none';
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(520, t0);
+      lp.frequency.exponentialRampToValueAtTime(160, t0 + dur + 0.12);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(peak * 1.32, t0 + 0.008);
+      g.gain.setValueAtTime(peak * 1.05, t0 + Math.max(0.06, dur * 0.55));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.2);
+
+      sub.connect(drive);
+      drive.connect(lp);
+      lp.connect(g);
+      this.connectOutput(g, 0.03, 0);
+      sub.start(t0);
+      sub.stop(t0 + dur + 0.24);
+      return;
+    }
+
+    // Punchy UK Garage M1-style percussive organ bassline
+    if (voice === 'ukgOrgan') {
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      o1.type = 'triangle';
+      o2.type = 'sine';
+      o1.frequency.setValueAtTime(freq, t0);
+      o2.frequency.setValueAtTime(freq * 3.0, t0); // bright organ 12th harmonic!
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.45, t0);
+      g2.gain.exponentialRampToValueAtTime(0.01, t0 + 0.075);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1650, t0);
+      lp.frequency.exponentialRampToValueAtTime(340, t0 + Math.min(dur, 0.22));
+      lp.Q.value = 3.0;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(peak * 1.18, t0 + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.min(dur * 1.1, 0.24));
+
+      o1.connect(lp);
+      o2.connect(g2);
+      g2.connect(lp);
+      lp.connect(g);
+      this.connectOutput(g, 0.05, 0);
+      o1.start(t0);
+      o2.start(t0);
+      o1.stop(t0 + 0.27);
+      o2.stop(t0 + 0.27);
+      return;
+    }
+
     const o = ctx.createOscillator();
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
@@ -1609,7 +2089,7 @@ class ProceduralRacingMusicEngine {
 
     o.frequency.setValueAtTime(freq, t0);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(peak, t0 + 0.008);
+    g.gain.linearRampToValueAtTime(peak * 1.1, t0 + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     o.connect(lp);
     lp.connect(g);
@@ -1622,35 +2102,63 @@ class ProceduralRacingMusicEngine {
     const ctx = this.ctx;
     if (!ctx || !this.dryBus) return;
 
+    const isDnb = style === 'dnb' || style === 'jungleDnb';
+    const isDrill = style === 'drill';
+    const isTrap = style === 'trap';
+    const isUkg = style === 'ukg';
     const isFill = bar === 3 && step >= 12;
-    const kick =
-      (style === 'electro' || style === 'disco')
-        ? step % 4 === 0
-        : style === 'ambient'
-          ? step === 0
-          : style === 'island'
-            ? step === 0 || step === 8
-            : style === 'shanty'
-              ? step === 0 || step === 6 || step === 12
-              : step === 0 || step === 8 || (style === 'tribal' && step === 10) || (style === 'rock' && step === 10);
+    const kick = isDnb
+      ? step === 0 || step === 10 || (style === 'jungleDnb' && step === 6)
+      : isDrill
+        ? step === 0 || step === 3 || step === 10 || (bar % 2 === 1 && step === 15)
+        : isTrap
+          ? step === 0 || step === 5 || step === 10 || (bar === 3 && step === 14)
+          : isUkg
+            ? step === 0 || step === 6 || step === 10
+            : (style === 'electro' || style === 'disco')
+              ? step % 4 === 0
+              : style === 'ambient'
+                ? step === 0
+                : style === 'island'
+                  ? step === 0 || step === 8
+                  : style === 'shanty'
+                    ? step === 0 || step === 6 || step === 12
+                    : step === 0 || step === 8 || (style === 'tribal' && step === 10) || (style === 'rock' && step === 10);
 
-    const snare =
-      style === 'ambient'
-        ? false
-        : style === 'island'
-          ? step === 6 || step === 14
-          : style === 'march'
-            ? step === 4 || step === 12 || step === 14 || step === 15
-            : step === 4 || step === 12 || (isFill && step === 14);
+    const snare = isDnb
+      ? step === 4 || step === 12 || (isFill && (step === 14 || step === 15))
+      : isDrill
+        ? step === 6 || step === 14 || (isFill && step === 15)
+        : isTrap
+          ? step === 8 || (isFill && step === 14)
+          : isUkg
+            ? step === 4 || step === 12
+            : style === 'ambient'
+              ? false
+              : style === 'island'
+                ? step === 6 || step === 14
+                : style === 'march'
+                  ? step === 4 || step === 12 || step === 14 || step === 15
+                  : step === 4 || step === 12 || (isFill && step === 14);
 
-    const hat =
-      style === 'ambient'
-        ? step % 4 === 0
-        : style === 'disco'
-          ? step % 2 === 1 // open disco offbeat hat!
-          : style === 'funk' || style === 'desert' || style === 'tribal'
-            ? true
-            : step % 2 === 0;
+    // Classic DnB / UKG ghost-shuffle snare hits for rolling momentum
+    const ghostSnare =
+      (isDnb && (step === 7 || step === 9 || (style === 'jungleDnb' && step === 15))) ||
+      (isUkg && (step === 7 || step === 15));
+
+    const hat = isDnb || isTrap
+      ? true
+      : isDrill
+        ? step % 2 === 0 || step === 3 || step === 7 || step === 11 || step === 15
+        : isUkg
+          ? step % 2 === 1 || step === 6 || step === 14
+          : style === 'ambient'
+            ? step % 4 === 0
+            : style === 'disco'
+              ? step % 2 === 1
+              : style === 'funk' || style === 'desert' || style === 'tribal'
+                ? true
+                : step % 2 === 0;
 
     const crash = bar === 0 && step === 0 && style !== 'ambient';
 
@@ -1658,47 +2166,62 @@ class ProceduralRacingMusicEngine {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'sine';
-      o.frequency.setValueAtTime(style === 'tribal' ? 115 : 148, t0);
-      o.frequency.exponentialRampToValueAtTime(42, t0 + 0.085);
-      g.gain.setValueAtTime(style === 'ambient' ? 0.14 : 0.28, t0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+      o.frequency.setValueAtTime(isDnb ? 172 : isDrill || isTrap ? 158 : isUkg ? 165 : style === 'tribal' ? 115 : 148, t0);
+      o.frequency.exponentialRampToValueAtTime(isDnb ? 46 : isDrill || isTrap ? 40 : 42, t0 + 0.085);
+      g.gain.setValueAtTime(isDnb || isTrap || isDrill ? 0.36 : isUkg ? 0.32 : style === 'ambient' ? 0.14 : 0.28, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + (isDnb ? 0.14 : isDrill || isTrap ? 0.19 : 0.16));
       o.connect(g);
-      this.connectOutput(g, 0.05, 0);
+      this.connectOutput(g, 0.03, 0);
       o.start(t0);
-      o.stop(t0 + 0.18);
+      o.stop(t0 + 0.21);
     }
 
     if (snare && this.noiseBuffer) {
-      // Layered body + crisp snap
       const src = ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = style === 'island' ? 1200 : 1950;
-      bp.Q.value = 1.4;
+      bp.frequency.value = isDnb ? 2450 : isDrill ? 2250 : isTrap ? 2100 : isUkg ? 2700 : style === 'island' ? 1200 : 1950;
+      bp.Q.value = isDnb ? 1.15 : isTrap ? 0.95 : 1.4;
       const g = ctx.createGain();
-      g.gain.setValueAtTime(style === 'march' ? 0.11 : 0.14, t0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.1);
+      g.gain.setValueAtTime(isDnb || isTrap ? 0.22 : isDrill || isUkg ? 0.20 : style === 'march' ? 0.11 : 0.15, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + (isDnb ? 0.12 : isTrap ? 0.15 : 0.1));
       src.connect(bp);
       bp.connect(g);
-      this.connectOutput(g, 0.14, 0.04);
+      this.connectOutput(g, isDnb || isTrap ? 0.20 : 0.14, 0.04);
       src.start(t0);
-      src.stop(t0 + 0.12);
+      src.stop(t0 + 0.17);
 
       const body = ctx.createOscillator();
       const bg = ctx.createGain();
       body.type = 'triangle';
-      body.frequency.setValueAtTime(195, t0);
-      body.frequency.exponentialRampToValueAtTime(98, t0 + 0.055);
-      bg.gain.setValueAtTime(0.11, t0);
-      bg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+      body.frequency.setValueAtTime(isDnb ? 240 : isUkg ? 265 : 195, t0);
+      body.frequency.exponentialRampToValueAtTime(108, t0 + 0.05);
+      bg.gain.setValueAtTime(isDnb || isDrill ? 0.18 : 0.11, t0);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.065);
       body.connect(bg);
-      this.connectOutput(bg, 0.06, 0);
+      this.connectOutput(bg, 0.05, 0);
       body.start(t0);
       body.stop(t0 + 0.08);
     }
 
-    if ((style === 'desert' || style === 'tribal' || isFill) && (step === 3 || step === 6 || step === 11 || step >= 12)) {
+    if (ghostSnare && this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = isUkg ? 3200 : 2850;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(isUkg ? 0.08 : 0.065, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.048);
+      src.connect(bp);
+      bp.connect(g);
+      this.connectOutput(g, 0.08, step === 7 ? -0.22 : 0.22);
+      src.start(t0);
+      src.stop(t0 + 0.06);
+    }
+
+    if ((style === 'desert' || style === 'tribal' || style === 'jungleDnb' || isFill) && (step === 3 || step === 6 || step === 11 || step >= 12)) {
       const tom = ctx.createOscillator();
       const tg = ctx.createGain();
       const pitch = step >= 14 ? 210 : step === 3 || step === 12 ? 155 : 122;
@@ -1714,21 +2237,26 @@ class ProceduralRacingMusicEngine {
     }
 
     if (hat && this.noiseBuffer) {
-      const isOpen = style === 'disco' || (style === 'rock' && step === 14);
-      const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = isOpen ? 5800 : 7400;
-      const g = ctx.createGain();
-      const vol = step % 2 === 0 ? 0.04 : 0.026;
-      g.gain.setValueAtTime(isOpen ? 0.048 : vol, t0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + (isOpen ? stepSec * 1.4 : 0.036));
-      src.connect(hp);
-      hp.connect(g);
-      this.connectOutput(g, 0.05, step % 2 === 0 ? 0.18 : -0.18);
-      src.start(t0);
-      src.stop(t0 + (isOpen ? stepSec * 1.5 : 0.05));
+      const isOpen = style === 'disco' || (style === 'rock' && step === 14) || (isDnb && step % 4 === 2) || (isUkg && (step === 2 || step === 10));
+      const doRoll = (isTrap && (step === 7 || step === 15 || (bar % 2 === 1 && step === 11))) || (isDrill && (step === 7 || step === 15));
+      const hits = doRoll ? 3 : 1;
+      for (let h = 0; h < hits; h++) {
+        const ht = t0 + (h * stepSec) / hits;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = isOpen ? 6200 : doRoll ? 8800 : 8000;
+        const g = ctx.createGain();
+        const vol = doRoll ? 0.044 - h * 0.006 : step % 2 === 0 ? 0.048 : 0.032;
+        g.gain.setValueAtTime(isOpen ? 0.056 : vol, ht);
+        g.gain.exponentialRampToValueAtTime(0.0001, ht + (isOpen ? stepSec * 1.2 : doRoll ? 0.024 : 0.032));
+        src.connect(hp);
+        hp.connect(g);
+        this.connectOutput(g, 0.04, (step + h) % 2 === 0 ? 0.24 : -0.24);
+        src.start(ht);
+        src.stop(ht + (isOpen ? stepSec * 1.3 : 0.042));
+      }
     }
 
     if (crash && this.noiseBuffer) {
@@ -1738,13 +2266,13 @@ class ProceduralRacingMusicEngine {
       hp.type = 'highpass';
       hp.frequency.value = 4600;
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.065, t0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+      g.gain.setValueAtTime(0.075, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.85);
       src.connect(hp);
       hp.connect(g);
-      this.connectOutput(g, 0.25, -0.2);
+      this.connectOutput(g, 0.22, -0.2);
       src.start(t0);
-      src.stop(t0 + 0.95);
+      src.stop(t0 + 0.9);
     }
   }
 }

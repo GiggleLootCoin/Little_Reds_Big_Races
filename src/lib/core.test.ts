@@ -65,8 +65,12 @@ test('Audio rights safety: default track is original racing soundtrack, zero hol
   assert.equal(def.qualityTier, 'auto');
 
   const slugs = new Set(RACING_TRACKS.map((t) => t.slug));
-  assert.equal(RACING_TRACKS.length, 26);
-  assert.equal(slugs.size, 26, 'All 26 soundtracks must have unique slugs');
+  assert.equal(RACING_TRACKS.length, 37);
+  assert.equal(slugs.size, 37, 'All 37 soundtracks must have unique slugs');
+  const dnbTracks = RACING_TRACKS.filter((t) => t.category === 'DnB');
+  assert.equal(dnbTracks.length, 8, 'Expected 8 original 432 Hz DnB tracks (incl. Liquid & Soulful)');
+  const urbanTracks = RACING_TRACKS.filter((t) => t.category === 'Bass & Urban');
+  assert.equal(urbanTracks.length, 3, 'Expected 3 original 432 Hz Drill, Trap, and UK Garage tracks');
   assert.equal(CONCERT_A_HZ, 432, 'Music engine must be strictly tuned to 432 Hz');
   assert.equal(midiToFreq(69), 432, 'A4 (MIDI 69) must resolve to exactly 432 Hz');
 

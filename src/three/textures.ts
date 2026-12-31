@@ -90,11 +90,12 @@ function markSharedTactile(set: TactileTextureSet): TactileTextureSet {
 
 export type ClothStyle = 'felt' | 'linen' | 'velvet' | 'gingham' | 'stripe' | 'chevron';
 
+const clothNormalRoughCache = new Map<string, { normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture }>();
+
 /**
- * Generates and caches a baked 512x512 stitched-cloth figurine texture set:
+ * Generates and caches a baked stitched-cloth figurine texture set:
  * - Albedo map (sRGB): organic wool/felt fibers, woven crosshatch, subtle seam AO shading, and hand-stitched embroidery seams
- * - Normal map (Linear/NoColorSpace): Sobel-derived thread, fiber, and stitch-groove relief
- * - Roughness map (Linear/NoColorSpace): matte felt body with subtly lustrous embroidery stitch highlights
+ * - Normal & Roughness maps: cached and shared per ClothStyle so multi-color animal packs run Sobel relief baking only once.
  */
 export function createClothTexturePair(
   baseHex: string,
@@ -114,26 +115,34 @@ export function createClothTexturePair(
   const ctx = albedo.getContext('2d')!;
   ctx.scale(0.5, 0.5);
 
-  const heightC = document.createElement('canvas');
-  heightC.width = size;
-  heightC.height = size;
-  const hCtx = heightC.getContext('2d')!;
-  hCtx.scale(0.5, 0.5);
+  const sharedNR = clothNormalRoughCache.get(style);
+  const heightC = sharedNR ? null : document.createElement('canvas');
+  if (heightC) {
+    heightC.width = size;
+    heightC.height = size;
+  }
+  const hCtx = heightC ? heightC.getContext('2d')! : null;
+  if (hCtx) hCtx.scale(0.5, 0.5);
 
-  const roughC = document.createElement('canvas');
-  roughC.width = size;
-  roughC.height = size;
-  const rCtx = roughC.getContext('2d')!;
-  rCtx.scale(0.5, 0.5);
+  const roughC = sharedNR ? null : document.createElement('canvas');
+  if (roughC) {
+    roughC.width = size;
+    roughC.height = size;
+  }
+  const rCtx = roughC ? roughC.getContext('2d')! : null;
+  if (rCtx) rCtx.scale(0.5, 0.5);
 
   const drawSize = 512;
-  // Base cloth color & height
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, drawSize, drawSize);
-  hCtx.fillStyle = '#808080';
-  hCtx.fillRect(0, 0, drawSize, drawSize);
-  rCtx.fillStyle = style === 'velvet' ? '#c8c8c8' : '#e4e4e4';
-  rCtx.fillRect(0, 0, drawSize, drawSize);
+  if (hCtx) {
+    hCtx.fillStyle = '#808080';
+    hCtx.fillRect(0, 0, drawSize, drawSize);
+  }
+  if (rCtx) {
+    rCtx.fillStyle = style === 'velvet' ? '#c8c8c8' : '#e4e4e4';
+    rCtx.fillRect(0, 0, drawSize, drawSize);
+  }
 
   // Subtle baked pattern motif
   if (style === 'gingham') {
@@ -168,18 +177,20 @@ export function createClothTexturePair(
   }
 
   // Woven warp/weft crosshatch micro-relief
-  for (let i = 0; i < drawSize; i += 6) {
-    const even = (i / 6) % 2 === 0;
+  for (let i = 0; i < drawSize; i += 8) {
+    const even = (i / 8) % 2 === 0;
     ctx.fillStyle = even ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.05)';
-    ctx.fillRect(i, 0, 3, drawSize);
-    ctx.fillRect(0, i, drawSize, 3);
-    hCtx.fillStyle = even ? '#8d8d8d' : '#737373';
-    hCtx.fillRect(i, 0, 3, drawSize);
-    hCtx.fillRect(0, i, drawSize, 3);
+    ctx.fillRect(i, 0, 4, drawSize);
+    ctx.fillRect(0, i, drawSize, 4);
+    if (hCtx) {
+      hCtx.fillStyle = even ? '#8d8d8d' : '#737373';
+      hCtx.fillRect(i, 0, 4, drawSize);
+      hCtx.fillRect(0, i, drawSize, 4);
+    }
   }
 
   // Tactile felt fiber flecks across albedo & height
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < 900; i++) {
     const fx = seeded(i * 3.7) * drawSize;
     const fy = seeded(i * 7.1) * drawSize;
     const ang = seeded(i * 11.3) * Math.PI;
@@ -193,12 +204,14 @@ export function createClothTexturePair(
     ctx.lineTo(fx + dx, fy + dy);
     ctx.stroke();
 
-    hCtx.strokeStyle = i % 2 === 0 ? '#9c9c9c' : '#686868';
-    hCtx.lineWidth = 1.2;
-    hCtx.beginPath();
-    hCtx.moveTo(fx, fy);
-    hCtx.lineTo(fx + dx, fy + dy);
-    hCtx.stroke();
+    if (hCtx) {
+      hCtx.strokeStyle = i % 2 === 0 ? '#9c9c9c' : '#686868';
+      hCtx.lineWidth = 1.2;
+      hCtx.beginPath();
+      hCtx.moveTo(fx, fy);
+      hCtx.lineTo(fx + dx, fy + dy);
+      hCtx.stroke();
+    }
   }
 
   // Baked seam ambient-occlusion bands along UV panel edges & central join
@@ -213,22 +226,23 @@ export function createClothTexturePair(
     if (horizontal) ctx.fillRect(0, cx - 18, drawSize, 36);
     else ctx.fillRect(cx - 18, 0, 36, drawSize);
 
-    const hg = horizontal
-      ? hCtx.createLinearGradient(0, cx - 12, 0, cx + 12)
-      : hCtx.createLinearGradient(cx - 12, 0, cx + 12, 0);
-    hg.addColorStop(0, 'rgba(128,128,128,0)');
-    hg.addColorStop(0.5, 'rgba(42,42,42,0.85)');
-    hg.addColorStop(1, 'rgba(128,128,128,0)');
-    hCtx.fillStyle = hg;
-    if (horizontal) hCtx.fillRect(0, cx - 12, drawSize, 24);
-    else hCtx.fillRect(cx - 12, 0, 24, drawSize);
+    if (hCtx) {
+      const hg = horizontal
+        ? hCtx.createLinearGradient(0, cx - 12, 0, cx + 12)
+        : hCtx.createLinearGradient(cx - 12, 0, cx + 12, 0);
+      hg.addColorStop(0, 'rgba(128,128,128,0)');
+      hg.addColorStop(0.5, 'rgba(42,42,42,0.85)');
+      hg.addColorStop(1, 'rgba(128,128,128,0)');
+      hCtx.fillStyle = hg;
+      if (horizontal) hCtx.fillRect(0, cx - 12, drawSize, 24);
+      else hCtx.fillRect(cx - 12, 0, 24, drawSize);
+    }
   };
   bakeSeamShadow(drawSize * 0.5, false);
   bakeSeamShadow(drawSize * 0.5, true);
 
-  // Hand-stitched embroidery running seams (visible dashed thread + recessed needle dimples)
+  // Hand-stitched embroidery running seams
   const drawStitchLine = (x1: number, y1: number, x2: number, y2: number, dashes = 18) => {
-    // Needle holes
     for (let s = 0; s <= dashes; s++) {
       const t = s / dashes;
       const px = x1 + (x2 - x1) * t;
@@ -237,12 +251,13 @@ export function createClothTexturePair(
       ctx.beginPath();
       ctx.arc(px, py, 2.2, 0, Math.PI * 2);
       ctx.fill();
-      hCtx.fillStyle = '#303030';
-      hCtx.beginPath();
-      hCtx.arc(px, py, 2.4, 0, Math.PI * 2);
-      hCtx.fill();
+      if (hCtx) {
+        hCtx.fillStyle = '#303030';
+        hCtx.beginPath();
+        hCtx.arc(px, py, 2.4, 0, Math.PI * 2);
+        hCtx.fill();
+      }
     }
-    // Raised embroidery thread dashes
     ctx.strokeStyle = stitchHex;
     ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
@@ -251,28 +266,30 @@ export function createClothTexturePair(
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
-
-    hCtx.strokeStyle = '#efefef';
-    hCtx.lineWidth = 3.8;
-    hCtx.lineCap = 'round';
-    hCtx.setLineDash([12, 11]);
-    hCtx.beginPath();
-    hCtx.moveTo(x1, y1);
-    hCtx.lineTo(x2, y2);
-    hCtx.stroke();
-
-    rCtx.strokeStyle = '#9e9e9e';
-    rCtx.lineWidth = 3.6;
-    rCtx.lineCap = 'round';
-    rCtx.setLineDash([12, 11]);
-    rCtx.beginPath();
-    rCtx.moveTo(x1, y1);
-    rCtx.lineTo(x2, y2);
-    rCtx.stroke();
-
     ctx.setLineDash([]);
-    hCtx.setLineDash([]);
-    rCtx.setLineDash([]);
+
+    if (hCtx) {
+      hCtx.strokeStyle = '#efefef';
+      hCtx.lineWidth = 3.8;
+      hCtx.lineCap = 'round';
+      hCtx.setLineDash([12, 11]);
+      hCtx.beginPath();
+      hCtx.moveTo(x1, y1);
+      hCtx.lineTo(x2, y2);
+      hCtx.stroke();
+      hCtx.setLineDash([]);
+    }
+    if (rCtx) {
+      rCtx.strokeStyle = '#9e9e9e';
+      rCtx.lineWidth = 3.6;
+      rCtx.lineCap = 'round';
+      rCtx.setLineDash([12, 11]);
+      rCtx.beginPath();
+      rCtx.moveTo(x1, y1);
+      rCtx.lineTo(x2, y2);
+      rCtx.stroke();
+      rCtx.setLineDash([]);
+    }
   };
 
   drawStitchLine(drawSize * 0.5 - 7, 10, drawSize * 0.5 - 7, drawSize - 10, 22);
@@ -281,11 +298,21 @@ export function createClothTexturePair(
   drawStitchLine(14, 14, drawSize - 14, 14, 22);
   drawStitchLine(14, drawSize - 14, drawSize - 14, drawSize - 14, 22);
 
-  const normalCanvas = buildNormalCanvasFromHeight(heightC, 3.0);
+  let nr = sharedNR;
+  if (!nr && heightC && roughC) {
+    const normalCanvas = buildNormalCanvasFromHeight(heightC, 3.0);
+    const normalMap = configureTexture(normalCanvas, 1, 1, maxAnisotropy, false);
+    const roughnessMap = configureTexture(roughC, 1, 1, maxAnisotropy, false);
+    normalMap.userData.sharedAsset = true;
+    roughnessMap.userData.sharedAsset = true;
+    nr = { normalMap, roughnessMap };
+    clothNormalRoughCache.set(style, nr);
+  }
+
   const set: TactileTextureSet = {
     map: configureTexture(albedo, 1, 1, maxAnisotropy, true),
-    normalMap: configureTexture(normalCanvas, 1, 1, maxAnisotropy, false),
-    roughnessMap: configureTexture(roughC, 1, 1, maxAnisotropy, false),
+    normalMap: nr!.normalMap,
+    roughnessMap: nr!.roughnessMap,
   };
   tactileTexCache.set(key, markSharedTactile(set));
   return set;
@@ -594,15 +621,15 @@ export function createTrackTexture(
   laneCount: number,
   maxAnisotropy: number
 ): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 1024;
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(2, 2);
-  const w = 1024;
-  const h = 512;
   const lines = Math.min(Math.max(laneCount, 2), 30);
-  const laneStep = h / lines;
+  const tex = getOrCacheWorldTex(`track:${theme}:${lines}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    const w = 1024;
+    const h = 512;
+    const laneStep = h / lines;
 
   if (theme === 'safari' || theme === 'dirtarena') {
     // Rich compacted terracotta & savanna red-earth dirt with tire/hoof ruts, pebbles & sun dust
@@ -976,6 +1003,9 @@ export function createTrackTexture(
   ctx.setLineDash([]);
 
   return configureTexture(canvas, 8, 1, maxAnisotropy, true);
+  });
+  tex.offset.set(0, 0);
+  return tex;
 }
 
 /**
@@ -986,13 +1016,13 @@ export function createTrackBumpTexture(
   _laneCount: number,
   maxAnisotropy: number
 ): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(2, 2);
-  const w = 512;
-  const h = 256;
+  return getOrCacheWorldTex(`trackBump:${theme}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    const w = 512;
+    const h = 256;
 
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, w, h);
@@ -1053,6 +1083,7 @@ export function createTrackBumpTexture(
   }
 
   return configureTexture(canvas, 8, 1, maxAnisotropy, false);
+  });
 }
 
 /**
@@ -1063,13 +1094,13 @@ export function createTrackNormalTexture(
   _laneCount: number,
   maxAnisotropy: number
 ): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(2, 2);
-  const w = 512;
-  const h = 256;
+  return getOrCacheWorldTex(`trackNormal:${theme}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    const w = 512;
+    const h = 256;
 
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, w, h);
@@ -1133,8 +1164,9 @@ export function createTrackNormalTexture(
     theme === 'lilymarsh' || theme === 'pirate_cove' ? 1.8
     : theme === 'jungle' || theme === 'tiger_wilds' || theme === 'cat_garden' ? 3.0
     : 2.2;
-  const normalCanvas = buildNormalCanvasFromHeight(canvas, strength);
-  return configureTexture(normalCanvas, 8, 1, maxAnisotropy, false);
+    const normalCanvas = buildNormalCanvasFromHeight(canvas, strength);
+    return configureTexture(normalCanvas, 8, 1, maxAnisotropy, false);
+  });
 }
 
 /**
@@ -1146,15 +1178,15 @@ export function createTrackRoughnessTexture(
   laneCount: number,
   maxAnisotropy: number
 ): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(2, 2);
-  const w = 512;
-  const h = 256;
   const lines = Math.min(Math.max(laneCount, 2), 30);
-  const laneStep = h / lines;
+  return getOrCacheWorldTex(`trackRough:${theme}:${lines}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    const w = 512;
+    const h = 256;
+    const laneStep = h / lines;
 
   if (theme === 'lilymarsh' || theme === 'pirate_cove') {
     ctx.fillStyle = '#505050';
@@ -1193,7 +1225,8 @@ export function createTrackRoughnessTexture(
     }
   }
 
-  return configureTexture(canvas, 8, 1, maxAnisotropy, false);
+    return configureTexture(canvas, 8, 1, maxAnisotropy, false);
+  });
 }
 
 /**
@@ -1259,30 +1292,31 @@ export function createBarkTexture(maxAnisotropy: number, darkHex = '#462b19', li
  * Rich chiselled stone masonry texture for bridges, canals, walls & alpine plinths.
  */
 export function createStoneWallTexture(maxAnisotropy: number, baseHex = '#6e7682'): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(2, 2);
-  ctx.fillStyle = '#333840';
-  ctx.fillRect(0, 0, 512, 256);
+  return getOrCacheWorldTex(`stoneWall:${baseHex}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#333840';
+    ctx.fillRect(0, 0, 512, 256);
 
-  const rows = 8;
-  const rowH = 256 / rows;
-  for (let r = 0; r < rows; r++) {
-    const colW = 64;
-    const off = (r % 2) * (colW / 2);
-    for (let c = -1; c < 9; c++) {
-      const tint = (seeded(r * 17 + c * 29) - 0.5) * 28;
-      ctx.fillStyle = baseHex;
-      ctx.beginPath();
-      ctx.roundRect(c * colW + off + 2, r * rowH + 2, colW - 4, rowH - 4, 4);
-      ctx.fill();
-      ctx.fillStyle = tint > 0 ? `rgba(255,255,255,${tint / 120})` : `rgba(0,0,0,${-tint / 120})`;
-      ctx.fill();
+    const rows = 8;
+    const rowH = 256 / rows;
+    for (let r = 0; r < rows; r++) {
+      const colW = 64;
+      const off = (r % 2) * (colW / 2);
+      for (let c = -1; c < 9; c++) {
+        const tint = (seeded(r * 17 + c * 29) - 0.5) * 28;
+        ctx.fillStyle = baseHex;
+        ctx.beginPath();
+        ctx.roundRect(c * colW + off + 2, r * rowH + 2, colW - 4, rowH - 4, 4);
+        ctx.fill();
+        ctx.fillStyle = tint > 0 ? `rgba(255,255,255,${tint / 120})` : `rgba(0,0,0,${-tint / 120})`;
+        ctx.fill();
+      }
     }
-  }
-  return configureTexture(canvas, 6, 1, maxAnisotropy, true);
+    return configureTexture(canvas, 6, 1, maxAnisotropy, true);
+  });
 }
 
 
@@ -1321,32 +1355,34 @@ export function createWeatheredWoodTexture(maxAnisotropy: number): THREE.CanvasT
 
 /** Layered desert sandstone with sediment bands, erosion streaks, fissures and mineral colour variation. */
 export function createDesertSandstoneTexture(maxAnisotropy: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
-  const base = ctx.createLinearGradient(0, 0, 0, 512);
-  base.addColorStop(0, '#d18a59'); base.addColorStop(.45, '#a94f30'); base.addColorStop(1, '#713a2b');
-  ctx.fillStyle = base; ctx.fillRect(0, 0, 1024, 512);
-  for (let band = 0; band < 42; band++) {
-    const y = band * 13 + seeded(band * 8.1) * 9;
-    ctx.beginPath(); ctx.moveTo(0, y);
-    for (let x = 0; x <= 1024; x += 32) ctx.lineTo(x, y + Math.sin(x * .012 + band) * (2 + seeded(band * 3) * 5) + (seeded(x + band * 91) - .5) * 4);
-    ctx.strokeStyle = band % 4 === 0 ? 'rgba(238,177,119,0.42)' : band % 3 === 0 ? 'rgba(54,25,20,0.28)' : 'rgba(226,133,81,0.24)';
-    ctx.lineWidth = 2 + seeded(band * 4) * 5; ctx.stroke();
-  }
-  for (let i = 0; i < 190; i++) {
-    const x = seeded(i * 5.1) * 1024, y = seeded(i * 7.7) * 512;
-    const len = 8 + seeded(i * 9.3) * 42;
-    ctx.strokeStyle = i % 2 ? 'rgba(53,28,22,0.32)' : 'rgba(245,190,135,0.26)';
-    ctx.lineWidth = 1 + seeded(i * 2.3) * 2;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (seeded(i * 3.1) - .5) * 12, y + len); ctx.lineTo(x + (seeded(i * 4.1) - .5) * 22, y + len + 8); ctx.stroke();
-  }
-  for (let i = 0; i < 5200; i++) {
-    const x = seeded(i * 3.7) * 1024, y = seeded(i * 8.9) * 512;
-    ctx.fillStyle = i % 2 ? 'rgba(255,207,157,0.16)' : 'rgba(45,24,18,0.13)';
-    ctx.fillRect(x, y, 1 + seeded(i * 2.7) * 2, 1 + seeded(i * 4.7) * 2);
-  }
-  return configureTexture(canvas, 2, 1, maxAnisotropy, true);
+  return getOrCacheWorldTex('desertSandstone:v1', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024; canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    const base = ctx.createLinearGradient(0, 0, 0, 512);
+    base.addColorStop(0, '#d18a59'); base.addColorStop(.45, '#a94f30'); base.addColorStop(1, '#713a2b');
+    ctx.fillStyle = base; ctx.fillRect(0, 0, 1024, 512);
+    for (let band = 0; band < 42; band++) {
+      const y = band * 13 + seeded(band * 8.1) * 9;
+      ctx.beginPath(); ctx.moveTo(0, y);
+      for (let x = 0; x <= 1024; x += 32) ctx.lineTo(x, y + Math.sin(x * .012 + band) * (2 + seeded(band * 3) * 5) + (seeded(x + band * 91) - .5) * 4);
+      ctx.strokeStyle = band % 4 === 0 ? 'rgba(238,177,119,0.42)' : band % 3 === 0 ? 'rgba(54,25,20,0.28)' : 'rgba(226,133,81,0.24)';
+      ctx.lineWidth = 2 + seeded(band * 4) * 5; ctx.stroke();
+    }
+    for (let i = 0; i < 190; i++) {
+      const x = seeded(i * 5.1) * 1024, y = seeded(i * 7.7) * 512;
+      const len = 8 + seeded(i * 9.3) * 42;
+      ctx.strokeStyle = i % 2 ? 'rgba(53,28,22,0.32)' : 'rgba(245,190,135,0.26)';
+      ctx.lineWidth = 1 + seeded(i * 2.3) * 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (seeded(i * 3.1) - .5) * 12, y + len); ctx.lineTo(x + (seeded(i * 4.1) - .5) * 22, y + len + 8); ctx.stroke();
+    }
+    for (let i = 0; i < 2400; i++) {
+      const x = seeded(i * 3.7) * 1024, y = seeded(i * 8.9) * 512;
+      ctx.fillStyle = i % 2 ? 'rgba(255,207,157,0.16)' : 'rgba(45,24,18,0.13)';
+      ctx.fillRect(x, y, 1 + seeded(i * 2.7) * 2, 1 + seeded(i * 4.7) * 2);
+    }
+    return configureTexture(canvas, 2, 1, maxAnisotropy, true);
+  });
 }
 
 export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): THREE.CanvasTexture {
@@ -1412,15 +1448,15 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, size, size);
 
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 160; i++) {
       const cx = seeded(i * 3.3) * size;
       const cy = seeded(i * 7.1) * size;
-      const rx = 38 + seeded(i * 5.7) * 110;
+      const rx = 42 + seeded(i * 5.7) * 110;
       const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
       rg.addColorStop(0, i % 2 === 0 ? light : dark);
       rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg;
-      ctx.globalAlpha = 0.22;
+      ctx.globalAlpha = 0.24;
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, rx * (0.4 + seeded(i * 11.3) * 0.45), seeded(i * 13.7) * Math.PI, 0, Math.PI * 2);
       ctx.fill();
@@ -1428,7 +1464,7 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
 
     ctx.globalAlpha = 1;
     if (isGrass) {
-      for (let i = 0; i < 5200; i++) {
+      for (let i = 0; i < 2200; i++) {
         const x = seeded(i * 11.7) * size;
         const y = seeded(i * 17.3) * size;
         const len = 6 + seeded(i * 5.1) * 12;
@@ -1453,7 +1489,7 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
         ctx.stroke();
       }
     } else if (isIce) {
-      for (let i = 0; i < 320; i++) {
+      for (let i = 0; i < 220; i++) {
         const sx = seeded(i * 9.7) * size;
         const sy = seeded(i * 13.1) * size;
         const len = 50 + seeded(i * 4.3) * 160;
@@ -1471,7 +1507,7 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
       }
     }
 
-    for (let i = 0; i < 4200; i++) {
+    for (let i = 0; i < 1800; i++) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(16,24,38,0.1)';
       ctx.fillRect(seeded(i * 17.1) * size, seeded(i * 23.9) * size, 2.2, 2.2);
     }
@@ -1704,7 +1740,7 @@ export function createBibTexture(number: number, borderColor: string, bgHex = '#
   }
 
   ctx.fillStyle = '#111622';
-  ctx.font = '900 240px "Outfit", "JetBrains Mono", system-ui, sans-serif';
+  ctx.font = '900 240px "Chakra Petch", "IBM Plex Mono", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(number), 256, 268);
@@ -1791,62 +1827,66 @@ export function createSignTexture(
   textHex = '#fff8ee',
   borderHex = '#ffd872'
 ): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 320;
-  const ctx = canvas.getContext('2d')!;
-  const grad = ctx.createLinearGradient(0, 0, 0, 320);
-  grad.addColorStop(0, bgHex);
-  grad.addColorStop(1, '#101522');
-  ctx.fillStyle = bgHex;
-  ctx.beginPath();
-  ctx.roundRect(12, 12, 1000, 296, 44);
-  ctx.fill();
+  return getOrCacheWorldTex(`sign:${label}:${bgHex}:${textHex}:${borderHex}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 320;
+    const ctx = canvas.getContext('2d')!;
+    const grad = ctx.createLinearGradient(0, 0, 0, 320);
+    grad.addColorStop(0, bgHex);
+    grad.addColorStop(1, '#101522');
+    ctx.fillStyle = bgHex;
+    ctx.beginPath();
+    ctx.roundRect(12, 12, 1000, 296, 44);
+    ctx.fill();
 
-  const gloss = ctx.createLinearGradient(0, 12, 0, 180);
-  gloss.addColorStop(0, 'rgba(255,255,255,0.22)');
-  gloss.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = gloss;
-  ctx.fill();
+    const gloss = ctx.createLinearGradient(0, 12, 0, 180);
+    gloss.addColorStop(0, 'rgba(255,255,255,0.22)');
+    gloss.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gloss;
+    ctx.fill();
 
-  ctx.strokeStyle = borderHex;
-  ctx.lineWidth = 18;
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,250,230,0.45)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.roundRect(30, 30, 964, 260, 28);
-  ctx.stroke();
+    ctx.strokeStyle = borderHex;
+    ctx.lineWidth = 18;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,250,230,0.45)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(30, 30, 964, 260, 28);
+    ctx.stroke();
 
-  ctx.fillStyle = textHex;
-  ctx.font = '800 108px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 14;
-  ctx.fillText(label, 512, 166);
-  ctx.shadowBlur = 0;
+    ctx.fillStyle = textHex;
+    ctx.font = '800 108px "Chakra Petch", "Manrope", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 14;
+    ctx.fillText(label, 512, 166);
+    ctx.shadowBlur = 0;
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  });
 }
 
 export function createCheckerTexture(maxAnisotropy: number, colorA = '#1a1d24', colorB = '#faf6ee'): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
-  const size = 32;
-  for (let y = 0; y < canvas.height; y += size) {
-    for (let x = 0; x < canvas.width; x += size) {
-      const even = ((x / size) + (y / size)) % 2 === 0;
-      ctx.fillStyle = even ? colorA : colorB;
-      ctx.fillRect(x, y, size, size);
+  return getOrCacheWorldTex(`checker:${colorA}:${colorB}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d')!;
+    const size = 32;
+    for (let y = 0; y < canvas.height; y += size) {
+      for (let x = 0; x < canvas.width; x += size) {
+        const even = ((x / size) + (y / size)) % 2 === 0;
+        ctx.fillStyle = even ? colorA : colorB;
+        ctx.fillRect(x, y, size, size);
+      }
     }
-  }
-  return configureTexture(canvas, 2, 1, maxAnisotropy, true);
+    return configureTexture(canvas, 2, 1, maxAnisotropy, true);
+  });
 }
 
 export function createStripeTexture(
@@ -1855,23 +1895,25 @@ export function createStripeTexture(
   maxAnisotropy: number,
   repeatX = 4
 ): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = colorB;
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = colorA;
-  for (let x = -256; x < 512; x += 64) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x + 32, 0);
-    ctx.lineTo(x + 288, 256);
-    ctx.lineTo(x + 256, 256);
-    ctx.closePath();
-    ctx.fill();
-  }
-  return configureTexture(canvas, repeatX, 1, maxAnisotropy, true);
+  return getOrCacheWorldTex(`stripe:${colorA}:${colorB}:${repeatX}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = colorB;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = colorA;
+    for (let x = -256; x < 512; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 32, 0);
+      ctx.lineTo(x + 288, 256);
+      ctx.lineTo(x + 256, 256);
+      ctx.closePath();
+      ctx.fill();
+    }
+    return configureTexture(canvas, repeatX, 1, maxAnisotropy, true);
+  });
 }
 
 export function createBannerTextTexture(
@@ -1881,61 +1923,63 @@ export function createBannerTextTexture(
   borderHex: string,
   maxAnisotropy: number
 ): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 192;
-  const ctx = canvas.getContext('2d')!;
+  return getOrCacheWorldTex(`bannerTxt:${text}:${bgHex}:${textHex}:${borderHex}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 192;
+    const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = bgHex;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  g.addColorStop(0, 'rgba(255,255,255,0.26)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.03)');
-  g.addColorStop(1, 'rgba(0,0,0,0.34)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    g.addColorStop(0, 'rgba(255,255,255,0.26)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.03)');
+    g.addColorStop(1, 'rgba(0,0,0,0.34)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Crisp checkered racing end-caps for instant broadcast sports readability
-  const sq = 24;
-  for (let row = 0; row < 8; row++) {
-    for (let col = 0; col < 2; col++) {
-      const dark = (row + col) % 2 === 0;
-      ctx.fillStyle = dark ? '#141923' : '#fff8eb';
-      ctx.fillRect(14 + col * sq, row * sq, sq, sq);
-      ctx.fillRect(canvas.width - 14 - (2 - col) * sq, row * sq, sq, sq);
+    // Crisp checkered racing end-caps for instant broadcast sports readability
+    const sq = 24;
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 2; col++) {
+        const dark = (row + col) % 2 === 0;
+        ctx.fillStyle = dark ? '#141923' : '#fff8eb';
+        ctx.fillRect(14 + col * sq, row * sq, sq, sq);
+        ctx.fillRect(canvas.width - 14 - (2 - col) * sq, row * sq, sq, sq);
+      }
     }
-  }
 
-  ctx.strokeStyle = borderHex;
-  ctx.lineWidth = 12;
-  ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(255,248,220,0.72)';
-  ctx.strokeRect(68, 22, canvas.width - 136, canvas.height - 44);
+    ctx.strokeStyle = borderHex;
+    ctx.lineWidth = 12;
+    ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,248,220,0.72)';
+    ctx.strokeRect(68, 22, canvas.width - 136, canvas.height - 44);
 
-  const upper = text.toUpperCase();
-  let fontSize = upper.length > 18 ? 64 : upper.length > 12 ? 78 : 96;
-  ctx.font = `900 ${fontSize}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
-  const maxTextW = canvas.width - 180;
-  while (fontSize > 44 && ctx.measureText(upper).width > maxTextW) {
-    fontSize -= 4;
-    ctx.font = `900 ${fontSize}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
-  }
+    const upper = text.toUpperCase();
+    let fontSize = upper.length > 18 ? 64 : upper.length > 12 ? 78 : 96;
+    ctx.font = `900 ${fontSize}px "Chakra Petch", "Manrope", system-ui, sans-serif`;
+    const maxTextW = canvas.width - 180;
+    while (fontSize > 44 && ctx.measureText(upper).width > maxTextW) {
+      fontSize -= 4;
+      ctx.font = `900 ${fontSize}px "Chakra Petch", "Manrope", system-ui, sans-serif`;
+    }
 
-  ctx.fillStyle = textHex;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0,0,0,0.58)';
-  ctx.shadowBlur = 12;
-  ctx.fillText(upper, canvas.width / 2, canvas.height / 2 + 3, maxTextW);
-  ctx.shadowBlur = 0;
+    ctx.fillStyle = textHex;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.58)';
+    ctx.shadowBlur = 12;
+    ctx.fillText(upper, canvas.width / 2, canvas.height / 2 + 3, maxTextW);
+    ctx.shadowBlur = 0;
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.max(1, maxAnisotropy);
-  tex.needsUpdate = true;
-  return tex;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.max(1, maxAnisotropy);
+    tex.needsUpdate = true;
+    return tex;
+  });
 }
 
 export function createContactShadowTexture(): THREE.CanvasTexture {
@@ -1954,17 +1998,19 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Ultra-crisp 1024x512 HD painted spectator face sprite wrapped on sphere UVs (front faces +X -> u = 0.5) */
+/** Crisp 512x256 cached painted spectator face sprite wrapped on sphere UVs (front faces +X -> u = 0.5) */
 export function createSpectatorFaceTexture(variant = 0): THREE.CanvasTexture {
   const v = ((variant % 4) + 4) % 4;
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
+  return getOrCacheWorldTex(`specFace:${v}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    ctx.scale(0.5, 0.5);
 
-  // White base so per-instance skin tone tints seamlessly
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, 1024, 512);
+    // White base so per-instance skin tone tints seamlessly
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1024, 512);
 
   // Subtle dimensional face lighting (forehead highlight, temple/jaw contouring)
   const vShade = ctx.createLinearGradient(0, 0, 0, 512);
@@ -2211,11 +2257,12 @@ export function createSpectatorFaceTexture(variant = 0): THREE.CanvasTexture {
   ctx.ellipse(cx, 434, 36, 20, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  });
 }
 
 /** Crisp scalloped architectural roof shingle texture with subtle snow frosting option */
@@ -2293,9 +2340,10 @@ export function createShingleRoofTexture(baseHex: string, snowy = true, maxAniso
 export function createSkyDomeTexture(topHex: string, horizonHex: string, isNight: boolean): THREE.CanvasTexture {
   return getOrCacheWorldTex(`sky:${topHex}:${horizonHex}:${isNight ? 'n' : 'd'}`, () => {
     const canvas = document.createElement('canvas');
-    canvas.width = 2048;
-    canvas.height = 1024;
+    canvas.width = 1024;
+    canvas.height = 512;
     const ctx = canvas.getContext('2d')!;
+    ctx.scale(0.5, 0.5);
     const w = 2048;
     const h = 1024;
 

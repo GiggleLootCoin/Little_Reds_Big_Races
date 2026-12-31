@@ -15,7 +15,7 @@ interface MusicModalProps {
   onSelectTrack: (track: MusicTrackInfo) => void;
 }
 
-const CATEGORIES: Array<'All' | MusicCategory> = ['All', 'All-Action', 'Adventure', 'Playful', 'Orchestral'];
+const CATEGORIES: Array<'All' | MusicCategory> = ['All', 'DnB', 'Bass & Urban', 'All-Action', 'Adventure', 'Playful', 'Orchestral'];
 
 export const MusicModal: React.FC<MusicModalProps> = ({
   open,
@@ -72,7 +72,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
       racingMusic.stopPreview(!muted);
       setPreviewingSlug(null);
     } else {
-      racingMusic.previewTrack(track.slug);
+      racingMusic.previewTrack(track.slug, Math.max(0.78, volume));
       setPreviewingSlug(track.slug);
     }
   };
@@ -106,13 +106,13 @@ export const MusicModal: React.FC<MusicModalProps> = ({
         <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#231218] via-[#171b27] to-[#0e131d] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 safe-x sm:px-8 sm:py-6">
           <div className="min-w-0">
             <div className="font-eyebrow text-[11px] text-[#ffe08a]">
-              {RACING_TRACKS.length} Original 432 Hz Soundtracks
+              {RACING_TRACKS.length} Original 432 Hz Tracks · DnB · Drill · Trap · UKG
             </div>
             <h2 className="mt-1 font-display text-2xl sm:text-3xl font-black tracking-[-0.02em] text-[#fffaf2]">
               Soundtrack &amp; Sound Effects
             </h2>
             <p className="mt-1.5 text-sm text-slate-300">
-              One unique studio-synthesized Web Audio composition per racing world, strictly tuned to 432 Hz and cleared for year-round play.
+              One unique studio-synthesized anthem per racing world plus 11 bass-boosted Liquid DnB, Soulful DnB, Drill, Trap, and UK Garage rollers — strictly tuned to 432 Hz.
             </p>
           </div>
           <button
