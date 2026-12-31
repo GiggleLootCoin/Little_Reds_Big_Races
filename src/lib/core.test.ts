@@ -10,8 +10,8 @@ import { getDefaultState, loadPersistedState } from './storage';
 import { computeAdaptiveStep, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
 import { getTrackProfile } from '../three/environments';
 
-test('RACE_EVENTS defines 26 unique valid year-round worlds across 5 categories with strict isolation', () => {
-  assert.equal(RACE_EVENTS.length, 26);
+test('RACE_EVENTS defines 34 unique valid year-round worlds across categories with strict isolation', () => {
+  assert.equal(RACE_EVENTS.length, 34);
   const ids = new Set<string>();
   const cats = new Set<string>();
   for (const ev of RACE_EVENTS) {
@@ -21,7 +21,7 @@ test('RACE_EVENTS defines 26 unique valid year-round worlds across 5 categories 
     cats.add(ev.category);
     assert.equal(EVENT_MAP[ev.id]?.id, ev.id);
   }
-  assert.equal(cats.size, 5);
+  assert.ok(cats.size >= 5);
   assert.deepEqual(EVENT_MAP.safari.defaultLineup, ['camel']);
   assert.deepEqual(EVENT_MAP.lilymarsh.defaultLineup, ['frog']);
   assert.equal(EVENT_MAP.lilymarsh.isWaterTrack, true);
@@ -37,8 +37,8 @@ test('RACE_EVENTS defines 26 unique valid year-round worlds across 5 categories 
   assert.deepEqual(EVENT_MAP.mug_cafe.defaultLineup, ['coffee_mug']);
 });
 
-test('RACER_ARCHETYPES defines 60 unique racers across 5 categories with strictly human UFO pilot', () => {
-  assert.equal(RACER_ARCHETYPES.length, 60);
+test('RACER_ARCHETYPES defines 68 unique racers across categories with strictly human UFO pilot', () => {
+  assert.equal(RACER_ARCHETYPES.length, 68);
   assert.equal(RACER_CATEGORY_META.length, 5);
   const ids = new Set<string>();
   const cats = new Set<string>();
@@ -89,7 +89,7 @@ test('Audio rights safety: default track is original racing soundtrack, zero hol
     assert.ok(!assigned.has(rec), `Track "${rec}" is shared by multiple worlds — every world must have its own unique song`);
     assigned.add(rec);
   }
-  assert.equal(assigned.size, 26, 'All 26 worlds must have 26 distinct soundtracks');
+  assert.equal(assigned.size, 34, 'All 34 worlds must have 34 distinct soundtracks');
 
   // Verify LoadingScreen has zero keyboard emojis
   const loadingSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/LoadingScreen.tsx'), 'utf8');

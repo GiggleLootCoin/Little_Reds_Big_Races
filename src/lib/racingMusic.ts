@@ -1207,6 +1207,14 @@ export const WORLD_RECOMMENDED_TRACK: Record<RaceThemeId, string> = {
   mug_cafe: 'espresso-corner-swing',
   vacuum_house: 'turbo-hallway-boogie',
   kettle_teahouse: 'jade-steam-serenade',
+  banana_run: 'solar-drift-dnb',
+  doughnut_bakery: 'midnight-tunnel-dnb',
+  milk_express: 'horizon-pulse-dnb',
+  panda_grove: 'turbo-jungle-dnb',
+  wizard_spire: 'sunset-liquid-dnb',
+  detective_alley: 'midnight-drill-432',
+  candle_speedway: 'apex-trap-432',
+  supercar_gp: 'shoreditch-ukg-432',
 };
 
 export function getRecommendedTrackSlug(eventId: RaceThemeId | string): string {

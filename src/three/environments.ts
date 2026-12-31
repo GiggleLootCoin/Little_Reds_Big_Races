@@ -932,6 +932,14 @@ function addDistantHorizon(
     kitchen: ['#593c2e', '#8c624d', '#f5dec9'],
     kettle_teahouse: ['#244a38', '#4c7e5c', '#e2ebd8'],
     ice_cream_coast: ['#1b6078', '#3896ad', '#ffe8be'],
+    banana_run: ['#5c4a14', '#9e8224', '#fce16d'],
+    doughnut_bakery: ['#5e2c4a', '#a64b7c', '#f7b0d5'],
+    milk_express: ['#244b7a', '#4c7ea8', '#d0ebff'],
+    panda_grove: ['#1c3824', '#386e44', '#b8f2c8'],
+    wizard_spire: ['#3b1c5e', '#6e38a8', '#e2c2ff'],
+    detective_alley: ['#242b36', '#475569', '#cbd5e1'],
+    candle_speedway: ['#5e3814', '#9e6424', '#fcd58b'],
+    supercar_gp: ['#141824', '#2d3748', '#f87171'],
   };
   const [rockHex, midHex, crestHex] = palette[theme];
 
@@ -3035,6 +3043,14 @@ const SKY_PALETTES: Record<RaceThemeId, { day: [string, string, string]; night: 
   kitchen: { day: ['#2b9be8', '#fff0db', '#e6b892'], night: ['#1f1410', '#422b1e', '#75513b'] },
   kettle_teahouse: { day: ['#2a94c8', '#e8f4e2', '#70aa74'], night: ['#101c1a', '#243c32', '#3e5e46'] },
   ice_cream_coast: { day: ['#0ea5e9', '#fff2dc', '#f0cf98'], night: ['#0e1a30', '#24385c', '#6e524a'] },
+  banana_run: { day: ['#2ab2e8', '#fef08a', '#eab308'], night: ['#1a1408', '#382810', '#6e5218'] },
+  doughnut_bakery: { day: ['#ec4899', '#fce7f3', '#f43f5e'], night: ['#200c19', '#4a1d3c', '#8a356c'] },
+  milk_express: { day: ['#0284c7', '#e0f2fe', '#38bdf8'], night: ['#081424', '#173254', '#2e5d91'] },
+  panda_grove: { day: ['#16a34a', '#dcfce7', '#4ade80'], night: ['#081c12', '#143d26', '#286e46'] },
+  wizard_spire: { day: ['#7c3aed', '#f3e8ff', '#a78bfa'], night: ['#14082b', '#32146e', '#5b24b8'] },
+  detective_alley: { day: ['#475569', '#f1f5f9', '#94a3b8'], night: ['#090d16', '#1e293b', '#334155'] },
+  candle_speedway: { day: ['#d97706', '#fef3c7', '#f59e0b'], night: ['#1c0c04', '#42200a', '#854114'] },
+  supercar_gp: { day: ['#dc2626', '#fee2e2', '#38bdf8'], night: ['#020617', '#1e1b4b', '#7f1d1d'] },
 };
 
 export function buildRaceWorld(

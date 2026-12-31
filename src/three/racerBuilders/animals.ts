@@ -45,7 +45,8 @@ export type AnimalArchetype =
   | 'giraffe'
   | 'dinosaur'
   | 'donkey'
-  | 'polarbear';
+  | 'polarbear'
+  | 'panda';
 
 function pick<T>(list: readonly T[], v: number, offset = 0): T {
   return list[(Math.abs(v) + offset) % list.length];
@@ -725,6 +726,16 @@ export function buildAnimalRacer(
 
     addBibPlate(body, bibNum, primary, 0, 0.76, 0.58, 0.38, 0.24);
     return { root, body, head, wheels, labelAnchorY: 1.55 };
+  }
+
+  if (archetype === 'panda') {
+    return buildQuadrupedCore('#f5f5f5', '#262626', '#171717', primary, secondary, bibNum, {
+      bodyScale: [1.45, 0.94, 0.9],
+      legLen: 0.52,
+      legRad: 0.11,
+      spotsHex: '#171717',
+      eyeColor: '#171717',
+    });
   }
 
   if (archetype === 'snail') {

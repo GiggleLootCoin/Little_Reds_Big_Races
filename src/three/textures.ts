@@ -1420,6 +1420,14 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
       kitchen: ['#d9b88c', '#a88459', '#f5e2c6'],
       kettle_teahouse: ['#4d9c48', '#255c24', '#94d87e'],
       ice_cream_coast: ['#f4d69c', '#cca462', '#fff4d8'],
+      banana_run: ['#facc15', '#ca8a04', '#fef08a'],
+      doughnut_bakery: ['#ec4899', '#db2777', '#f472b6'],
+      milk_express: ['#ffffff', '#cbd5e1', '#f8fafc'],
+      panda_grove: ['#22c55e', '#15803d', '#4ade80'],
+      wizard_spire: ['#8b5cf6', '#6d28d9', '#a78bfa'],
+      detective_alley: ['#334155', '#1e293b', '#64748b'],
+      candle_speedway: ['#d97706', '#b45309', '#fbbf24'],
+      supercar_gp: ['#111827', '#030712', '#374151'],
     };
 
     const [base, dark, light] = palette[theme];

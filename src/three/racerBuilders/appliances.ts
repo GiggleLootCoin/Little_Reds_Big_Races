@@ -15,6 +15,7 @@ import {
   makeChromeMat,
   makeGoldMat,
   makeMat,
+  makeLimbPivot,
   type RigParts,
 } from './common';
 
@@ -30,7 +31,8 @@ export function buildApplianceRacer(
     | 'kettle'
     | 'coffee_mug'
     | 'fridge'
-    | 'food_mixer',
+    | 'food_mixer'
+    | 'milk_carton',
   primary: string,
   secondary: string,
   bibNum: number
@@ -44,6 +46,10 @@ export function buildApplianceRacer(
   let popParts: THREE.Object3D[] | undefined;
   let head: THREE.Group | undefined;
   const v = Math.max(0, bibNum - 1);
+  const armColors = ['#2563eb', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+  const shoeColors = ['#1e293b', '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6'];
+  const armHex = pick(armColors, v);
+  const shoeHex = pick(shoeColors, v + 1);
 
   if (archetype === 'vacuum') {
     const vacColors = ['#e11d2a', '#2563eb', '#16a34a', '#9333ea', '#f59e0b', '#ec4899', '#0891b2', '#334155'];
@@ -327,6 +333,31 @@ export function buildApplianceRacer(
 
     addBibPlate(body, bibNum, primary, 0, 0.68, 0.46, 0.4, 0.26);
     return { root, body, head, wheels, labelAnchorY: 2.05 };
+  }
+
+  if (archetype === 'milk_carton') {
+    const cartonBox = new THREE.Mesh(getRoundedBoxGeo(0.56, 0.94, 0.56, 0.05, 3), makeCarPaintMat('#ffffff'));
+    cartonBox.position.y = 0.72;
+    body.add(cartonBox);
+
+    // Gable top folds
+    const foldL = new THREE.Mesh(getConeGeo(0.4, 0.28, 4), makeCarPaintMat(primary));
+    foldL.position.set(0, 1.32, 0);
+    foldL.rotation.y = Math.PI * 0.25;
+    body.add(foldL);
+
+    head = new THREE.Group();
+    body.add(head);
+    addEyePair(head, 0.29, 0.88, 0.14, 0.055);
+    addSmileMouth(head, 0.3, 0.74, 0, 0.08);
+
+    const ll = makeLimbPivot(body, 0, 0.3, 0.16, 0.07, 0.05, 0.34, '#ffffff', shoeHex);
+    const rl = makeLimbPivot(body, 0, 0.3, -0.16, 0.07, 0.05, 0.34, '#ffffff', shoeHex);
+    const lArm = makeLimbPivot(body, 0, 0.92, 0.3, 0.06, 0.04, 0.32, armHex);
+    const rArm = makeLimbPivot(body, 0, 0.92, -0.3, 0.06, 0.04, 0.32, armHex);
+
+    addBibPlate(body, bibNum, primary, 0, 0.72, 0.3, 0.32, 0.2);
+    return { root, body, head, leftLeg: ll, rightLeg: rl, leftArm: lArm, rightArm: rArm, labelAnchorY: 1.85 };
   }
 
   // 'food_mixer'

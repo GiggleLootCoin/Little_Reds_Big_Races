@@ -76,6 +76,14 @@ const WORLD_PROFILES: Record<RaceThemeId, WorldAssetProfile> = {
   kitchen: { hdri: 'palace_hall', groundPbr: 'marble', trackPbr: 'wood', envIntensity: 0.52, skyEnvBackdrop: false, trackRoughnessScale: 0.42, trackNormalScale: 0.6, groundNormalScale: 0.6 },
   kettle_teahouse: { hdri: 'sunset_track', groundPbr: 'grass', trackPbr: 'courtyard', envIntensity: 0.5, skyEnvBackdrop: true, trackRoughnessScale: 0.68, trackNormalScale: 0.92, groundNormalScale: 0.95 },
   ice_cream_coast: { hdri: 'sunset_track', groundPbr: 'gravel', trackPbr: 'asphalt', envIntensity: 0.54, skyEnvBackdrop: true, trackRoughnessScale: 0.7, trackNormalScale: 1.08, groundNormalScale: 0.98 },
+  banana_run: { hdri: 'sunset_track', groundPbr: 'grass', trackPbr: 'gravel', envIntensity: 0.48, skyEnvBackdrop: true, trackRoughnessScale: 0.88, trackNormalScale: 1.1, groundNormalScale: 1.0 },
+  doughnut_bakery: { hdri: 'palace_hall', groundPbr: 'wood', trackPbr: 'marble', envIntensity: 0.52, skyEnvBackdrop: false, trackRoughnessScale: 0.35, trackNormalScale: 0.6, groundNormalScale: 0.7 },
+  milk_express: { hdri: 'sunset_track', groundPbr: 'grass', trackPbr: 'asphalt', envIntensity: 0.5, skyEnvBackdrop: true, trackRoughnessScale: 0.75, trackNormalScale: 1.05, groundNormalScale: 0.95 },
+  panda_grove: { hdri: 'sunset_track', groundPbr: 'grass', trackPbr: 'cobble', envIntensity: 0.46, skyEnvBackdrop: true, trackRoughnessScale: 0.85, trackNormalScale: 1.15, groundNormalScale: 1.05 },
+  wizard_spire: { hdri: 'village_night', groundPbr: 'castle', trackPbr: 'cobble', envIntensity: 0.56, skyEnvBackdrop: false, trackRoughnessScale: 0.8, trackNormalScale: 1.2, groundNormalScale: 1.1 },
+  detective_alley: { hdri: 'village_night', groundPbr: 'asphalt', trackPbr: 'asphalt', envIntensity: 0.56, skyEnvBackdrop: false, trackRoughnessScale: 0.6, trackNormalScale: 1.1, groundNormalScale: 0.95 },
+  candle_speedway: { hdri: 'village_night', groundPbr: 'castle', trackPbr: 'cobble', envIntensity: 0.54, skyEnvBackdrop: false, trackRoughnessScale: 0.7, trackNormalScale: 1.15, groundNormalScale: 1.05 },
+  supercar_gp: { hdri: 'sunset_track', groundPbr: 'asphalt', trackPbr: 'asphalt', envIntensity: 0.6, skyEnvBackdrop: true, trackRoughnessScale: 0.5, trackNormalScale: 1.4, groundNormalScale: 0.9 },
 };
 
 export function getWorldAssetProfile(theme: RaceThemeId): WorldAssetProfile {

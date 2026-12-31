@@ -29,6 +29,14 @@ export const EVENT_ARTWORK: Record<RaceThemeId, string> = {
   kitchen: `${import.meta.env.BASE_URL}images/race-worlds/kitchen.webp`,
   kettle_teahouse: `${import.meta.env.BASE_URL}images/race-worlds/kettle_teahouse.webp`,
   ice_cream_coast: `${import.meta.env.BASE_URL}images/race-worlds/ice_cream_coast.webp`,
+  banana_run: `${import.meta.env.BASE_URL}images/race-worlds/banana_run.webp`,
+  doughnut_bakery: `${import.meta.env.BASE_URL}images/race-worlds/doughnut_bakery.webp`,
+  milk_express: `${import.meta.env.BASE_URL}images/race-worlds/milk_express.webp`,
+  panda_grove: `${import.meta.env.BASE_URL}images/race-worlds/panda_grove.webp`,
+  wizard_spire: `${import.meta.env.BASE_URL}images/race-worlds/wizard_spire.webp`,
+  detective_alley: `${import.meta.env.BASE_URL}images/race-worlds/detective_alley.webp`,
+  candle_speedway: `${import.meta.env.BASE_URL}images/race-worlds/candle_speedway.webp`,
+  supercar_gp: `${import.meta.env.BASE_URL}images/race-worlds/supercar_gp.webp`,
 };
 
 interface EventPickerModalProps {

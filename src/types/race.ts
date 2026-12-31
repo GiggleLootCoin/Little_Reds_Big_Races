@@ -24,7 +24,15 @@ export type RaceThemeId =
   | 'vacuum_house'     // 23 Vacuum Cleaner Racing
   | 'kitchen'          // 24 Toaster Racing
   | 'kettle_teahouse'  // 25 Kettle Racing
-  | 'ice_cream_coast'; // 26 Ice Cream Van Racing
+  | 'ice_cream_coast'  // 26 Ice Cream Van Racing
+  | 'banana_run'       // 27 Banana Racing
+  | 'doughnut_bakery'  // 28 Doughnut Racing
+  | 'milk_express'     // 29 Milk Carton Racing
+  | 'panda_grove'      // 30 Panda Racing
+  | 'wizard_spire'     // 31 Wizard Racing
+  | 'detective_alley'  // 32 Detective Racing
+  | 'candle_speedway'  // 33 Candle Racing
+  | 'supercar_gp';     // 34 Supercar Racing
 
 export type RacerCategoryId =
   | 'animals'
@@ -34,7 +42,6 @@ export type RacerCategoryId =
   | 'water';
 
 export type RacerArchetypeId =
-  // Animal Racing (25)
   | 'camel'
   | 'frog'
   | 'dog_spaniel'
@@ -60,7 +67,7 @@ export type RacerArchetypeId =
   | 'dinosaur'
   | 'donkey'
   | 'polarbear'
-  // Fantasy & Imaginative (10)
+  | 'panda'
   | 'dragon'
   | 'ufo_human'
   | 'hot_air_balloon'
@@ -68,32 +75,36 @@ export type RacerArchetypeId =
   | 'root_tree'
   | 'smoking_tree'
   | 'mushroom'
+  | 'banana'
+  | 'doughnut'
+  | 'wizard'
+  | 'detective'
   | 'gnome'
   | 'robot'
   | 'monster'
-  // Vehicle Racing (13)
   | 'monster_truck'
   | 'classic_car'
   | 'sports_car'
+  | 'supercar'
   | 'vintage_racer'
   | 'delivery_van'
   | 'food_car'
   | 'ice_cream_van'
+  | 'candle_car'
   | 'go_kart'
   | 'tractor'
   | 'bicycle'
   | 'skateboard'
   | 'shopping_cart'
   | 'lawn_mower'
-  // Appliance & Household (7)
   | 'washing_machine'
   | 'vacuum'
   | 'toaster'
   | 'kettle'
+  | 'milk_carton'
   | 'coffee_mug'
   | 'fridge'
   | 'food_mixer'
-  // Pirate & Water Racing (5)
   | 'pirate_ship'
   | 'sailing_ship'
   | 'speedboat'
@@ -121,6 +132,7 @@ export type RaceDramaStyle =
 export type EventCategory =
   | 'Animal Racing'
   | 'Fantasy & Aerial Racing'
+  | 'Fantasy & Imaginative'
   | 'Vehicle & Delivery Racing'
   | 'Appliance & Household'
   | 'Sea Racing';
@@ -143,7 +155,8 @@ export type WorldSoundProfile =
   | 'pirate'
   | 'splash'
   | 'stadium'
-  | 'carnival';
+  | 'carnival'
+  | 'speedway';
 
 export interface RaceEventDef {
   id: RaceThemeId;

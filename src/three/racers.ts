@@ -37,6 +37,14 @@ const THEME_DEFAULT_ARCHETYPE: Record<RaceThemeId, RacerArchetypeId> = {
   kitchen: 'toaster',
   kettle_teahouse: 'kettle',
   ice_cream_coast: 'ice_cream_van',
+  banana_run: 'banana',
+  doughnut_bakery: 'doughnut',
+  milk_express: 'milk_carton',
+  panda_grove: 'panda',
+  wizard_spire: 'wizard',
+  detective_alley: 'detective',
+  candle_speedway: 'candle_car',
+  supercar_gp: 'supercar',
 };
 
 export function createRacerRig(

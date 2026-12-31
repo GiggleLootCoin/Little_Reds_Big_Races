@@ -24,6 +24,7 @@ export function buildVehicleRacer(
     | 'monster_truck'
     | 'classic_car'
     | 'sports_car'
+    | 'supercar'
     | 'vintage_racer'
     | 'delivery_van'
     | 'food_car'
@@ -232,6 +233,28 @@ export function buildVehicleRacer(
     wheels.push(addWheel(body, -0.58, 0.24, -0.49, 0.24, 0.15, '#fff9f0'));
 
     addBibPlate(body, bibNum, primary, 0.02, 0.48, 0.49, 0.4, 0.24);
+    return { root, body, head, wheels, labelAnchorY: 1.45 };
+  }
+
+  if (archetype === 'supercar') {
+    const chassis = new THREE.Mesh(getRoundedBoxGeo(2.1, 0.28, 0.98, 0.05, 3), makeCarPaintMat(primary));
+    chassis.position.y = 0.32;
+    body.add(chassis);
+
+    const cabin = new THREE.Mesh(getRoundedBoxGeo(0.86, 0.26, 0.74, 0.06, 3), makeCarPaintMat(secondary));
+    cabin.position.set(-0.08, 0.58, 0);
+    body.add(cabin);
+
+    const rearWing = new THREE.Mesh(getRoundedBoxGeo(0.32, 0.04, 1.08, 0.01, 2), makeMat('#111827', 0.2, 0.7));
+    rearWing.position.set(-0.96, 0.78, 0);
+    body.add(rearWing);
+
+    wheels.push(addWheel(body, 0.62, 0.22, 0.52, 0.22, 0.16, secondary));
+    wheels.push(addWheel(body, 0.62, 0.22, -0.52, 0.22, 0.16, secondary));
+    wheels.push(addWheel(body, -0.62, 0.22, 0.52, 0.22, 0.16, secondary));
+    wheels.push(addWheel(body, -0.62, 0.22, -0.52, 0.22, 0.16, secondary));
+
+    addBibPlate(body, bibNum, primary, 0, 0.44, 0.52, 0.42, 0.24);
     return { root, body, head, wheels, labelAnchorY: 1.45 };
   }
 

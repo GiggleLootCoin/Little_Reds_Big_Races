@@ -33,6 +33,11 @@ export function buildFantasyRacer(
     | 'root_tree'
     | 'smoking_tree'
     | 'mushroom'
+    | 'banana'
+    | 'doughnut'
+    | 'wizard'
+    | 'detective'
+    | 'candle_car'
     | 'gnome'
     | 'robot'
     | 'monster',
@@ -46,6 +51,10 @@ export function buildFantasyRacer(
   const head = new THREE.Group();
   body.add(head);
   const v = Math.max(0, bibNum - 1);
+  const armColors = ['#f59e0b', '#38bdf8', '#ec4899', '#10b981', '#8b5cf6', '#f43f5e', '#06b6d4', '#84cc16'];
+  const shoeColors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#e11d48'];
+  const armHex = pick(armColors, v);
+  const shoeHex = pick(shoeColors, v + 2);
 
   if (archetype === 'ufo_human') {
     // High-tech anti-gravity saucer piloted strictly by a HUMAN pilot (zero aliens!)
@@ -407,6 +416,161 @@ export function buildFantasyRacer(
 
     addBibPlate(body, bibNum, primary, 0, 0.48, 0.37, 0.32, 0.2);
     return { root, body, head, leftLeg: ll, rightLeg: rl, labelAnchorY: 1.85 };
+  }
+
+  if (archetype === 'banana') {
+    const bananaBody = new THREE.Mesh(getTorusGeo(0.45, 0.22, 10, 24, Math.PI * 1.1), makeCarPaintMat('#facc15'));
+    bananaBody.position.y = 0.72;
+    bananaBody.rotation.z = 0.35;
+    body.add(bananaBody);
+
+    const stemTip = new THREE.Mesh(getCylGeo(0.06, 0.08, 0.2, 10), makeMat('#713f12', 0.8, 0));
+    stemTip.position.set(-0.35, 1.12, 0);
+    body.add(stemTip);
+
+    addEyePair(head, 0.28, 0.76, 0.14, 0.052);
+    addSmileMouth(head, 0.29, 0.62, 0, 0.09);
+
+    const ll = makeLimbPivot(body, 0, 0.26, 0.16, 0.07, 0.05, 0.32, '#facc15', shoeHex);
+    const rl = makeLimbPivot(body, 0, 0.26, -0.16, 0.07, 0.05, 0.32, '#facc15', shoeHex);
+    const lArm = makeLimbPivot(body, 0, 0.82, 0.28, 0.06, 0.04, 0.32, armHex);
+    const rArm = makeLimbPivot(body, 0, 0.82, -0.28, 0.06, 0.04, 0.32, armHex);
+
+    addBibPlate(body, bibNum, primary, 0, 0.72, 0.32, 0.3, 0.2);
+    return { root, body, head, leftLeg: ll, rightLeg: rl, leftArm: lArm, rightArm: rArm, labelAnchorY: 1.85 };
+  }
+
+  if (archetype === 'doughnut') {
+    const frostings = ['#ec4899', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#3b82f6'];
+    const frostHex = pick(frostings, v);
+
+    const dough = new THREE.Mesh(getTorusGeo(0.42, 0.22, 14, 28), makeMat('#fef3c7', 0.5, 0.05));
+    dough.position.y = 0.72;
+    dough.rotation.x = Math.PI * 0.5;
+    body.add(dough);
+
+    const icing = new THREE.Mesh(getTorusGeo(0.43, 0.16, 12, 26, Math.PI * 1.8), makeCarPaintMat(frostHex));
+    icing.position.set(0, 0.75, 0);
+    icing.rotation.x = Math.PI * 0.5;
+    body.add(icing);
+
+    // Colorful sprinkles
+    for (let s = 0; s < 12; s++) {
+      const sp = new THREE.Mesh(getRoundedBoxGeo(0.08, 0.03, 0.03, 0.01, 1), makeCarPaintMat(pick(['#ffffff', '#fbbf24', '#38bdf8', '#ef4444', '#a855f7'], s + v)));
+      const ang = (s / 12) * Math.PI * 2;
+      sp.position.set(Math.cos(ang) * 0.32, 0.82, Math.sin(ang) * 0.32);
+      sp.rotation.y = ang;
+      body.add(sp);
+    }
+
+    addEyePair(head, 0.26, 0.76, 0.16, 0.052);
+    addSmileMouth(head, 0.27, 0.64, 0, 0.08);
+
+    const ll = makeLimbPivot(body, 0, 0.28, 0.16, 0.07, 0.05, 0.3, frostHex, shoeHex);
+    const rl = makeLimbPivot(body, 0, 0.28, -0.16, 0.07, 0.05, 0.3, frostHex, shoeHex);
+    const lArm = makeLimbPivot(body, 0, 0.76, 0.28, 0.06, 0.04, 0.28, armHex);
+    const rArm = makeLimbPivot(body, 0, 0.76, -0.28, 0.06, 0.04, 0.28, armHex);
+
+    addBibPlate(body, bibNum, primary, 0, 0.72, 0.36, 0.28, 0.18);
+    return { root, body, head, leftLeg: ll, rightLeg: rl, leftArm: lArm, rightArm: rArm, labelAnchorY: 1.75 };
+  }
+
+  if (archetype === 'wizard') {
+    const robe = new THREE.Mesh(getCylGeo(0.24, 0.38, 0.72, 24), makeMat(primary, 0.7, 0.05));
+    robe.position.y = 0.58;
+    body.add(robe);
+
+    const face = new THREE.Mesh(getSphereGeo(0.22, 22, 18), makeMat('#fcd5bd', 0.5, 0));
+    face.position.y = 1.04;
+    head.add(face);
+
+    const beard = new THREE.Mesh(getConeGeo(0.26, 0.5, 20), makeMat('#ffffff', 0.8, 0));
+    beard.rotation.x = Math.PI;
+    beard.position.set(0.14, 0.82, 0);
+    head.add(beard);
+
+    const hat = new THREE.Mesh(getConeGeo(0.26, 0.72, 22), makeCarPaintMat(secondary));
+    hat.position.set(-0.02, 1.48, 0);
+    hat.rotation.z = 0.2;
+    head.add(hat);
+
+    // Magic staff
+    const staff = new THREE.Mesh(getCylGeo(0.03, 0.03, 1.2, 10), makeMat('#5c3c1e', 0.8, 0.1));
+    staff.position.set(0.35, 0.75, 0.25);
+    body.add(staff);
+    const crystal = new THREE.Mesh(
+      getSphereGeo(0.08, 14, 12),
+      new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: new THREE.Color('#38bdf8'), emissiveIntensity: 2.0, roughness: 0.1 })
+    );
+    crystal.position.set(0.35, 1.32, 0.25);
+    body.add(crystal);
+
+    addEyePair(head, 0.2, 1.08, 0.09, 0.042);
+
+    const ll = makeLimbPivot(body, 0, 0.25, 0.14, 0.08, 0.06, 0.3, primary, shoeHex);
+    const rl = makeLimbPivot(body, 0, 0.25, -0.14, 0.08, 0.06, 0.3, primary, shoeHex);
+    const lArm = makeLimbPivot(body, 0.05, 0.78, 0.28, 0.06, 0.05, 0.34, armHex);
+    const rArm = makeLimbPivot(body, 0.05, 0.78, -0.28, 0.06, 0.05, 0.34, armHex);
+
+    addBibPlate(body, bibNum, primary, 0, 0.62, 0.32, 0.3, 0.2);
+    return { root, body, head, leftLeg: ll, rightLeg: rl, leftArm: lArm, rightArm: rArm, labelAnchorY: 2.1 };
+  }
+
+  if (archetype === 'detective') {
+    const coat = new THREE.Mesh(getCylGeo(0.26, 0.36, 0.68, 24), makeMat('#334155', 0.6, 0.1));
+    coat.position.y = 0.6;
+    body.add(coat);
+
+    const face = new THREE.Mesh(getSphereGeo(0.22, 22, 18), makeMat('#eac086', 0.5, 0));
+    face.position.y = 1.04;
+    head.add(face);
+
+    // Fedora hat
+    const fedoraBrim = new THREE.Mesh(getCylGeo(0.32, 0.32, 0.04, 20), makeMat('#1e293b', 0.5, 0.1));
+    fedoraBrim.position.y = 1.24;
+    const fedoraCrown = new THREE.Mesh(getCylGeo(0.2, 0.22, 0.22, 18), makeMat('#1e293b', 0.5, 0.1));
+    fedoraCrown.position.y = 1.36;
+    head.add(fedoraBrim, fedoraCrown);
+
+    addEyePair(head, 0.2, 1.06, 0.09, 0.042);
+    addSmileMouth(head, 0.21, 0.94, 0, 0.07);
+
+    const ll = makeLimbPivot(body, 0, 0.28, 0.14, 0.08, 0.06, 0.32, '#1e293b', shoeHex);
+    const rl = makeLimbPivot(body, 0, 0.28, -0.14, 0.08, 0.06, 0.32, '#1e293b', shoeHex);
+    const lArm = makeLimbPivot(body, 0.06, 0.8, 0.28, 0.07, 0.05, 0.35, '#334155');
+    const rArm = makeLimbPivot(body, 0.06, 0.8, -0.28, 0.07, 0.05, 0.35, '#334155');
+
+    addBibPlate(body, bibNum, primary, 0, 0.62, 0.34, 0.3, 0.2);
+    return { root, body, head, leftLeg: ll, rightLeg: rl, leftArm: lArm, rightArm: rArm, labelAnchorY: 2.0 };
+  }
+
+  if (archetype === 'candle_car') {
+    const candleWax = new THREE.Mesh(getCylGeo(0.32, 0.34, 0.78, 24), makeMat('#fef3c7', 0.4, 0.05));
+    candleWax.position.y = 0.52;
+    body.add(candleWax);
+
+    // Wick & flickering flame with warm point glow
+    const wick = new THREE.Mesh(getCylGeo(0.025, 0.025, 0.14, 8), makeMat('#1c1917', 0.9, 0));
+    wick.position.y = 0.98;
+    const flame = new THREE.Mesh(
+      getSphereGeo(0.14, 14, 12),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: new THREE.Color('#ef4444'), emissiveIntensity: 2.2, roughness: 0.1, transparent: true, opacity: 0.92 })
+    );
+    flame.position.y = 1.15;
+    body.add(wick, flame);
+
+    // Racing wheels
+    const wheels: THREE.Object3D[] = [];
+    [[-0.32, 0.2, 0.38], [0.32, 0.2, 0.38], [-0.32, 0.2, -0.38], [0.32, 0.2, -0.38]].forEach(([wx, wy, wz]) => {
+      const wheel = new THREE.Mesh(getCylGeo(0.18, 0.18, 0.14, 16), makeMat('#1e293b', 0.3, 0.6));
+      wheel.rotation.x = Math.PI * 0.5;
+      wheel.position.set(wx, wy, wz);
+      body.add(wheel);
+      wheels.push(wheel);
+    });
+
+    addBibPlate(body, bibNum, primary, 0, 0.55, 0.35, 0.32, 0.2);
+    return { root, body, head, wheels, labelAnchorY: 1.65 };
   }
 
   if (archetype === 'gnome') {
