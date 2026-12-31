@@ -245,7 +245,7 @@ export function addTrackBoostPadsAndRamps(ctx: WorldBuilderCtx): {
   return { boostPads, jumpRamps };
 }
 
-/** Builds distinct, vivid year-round 3D scenery for all 26 race worlds */
+/** Builds distinct, vivid year-round 3D scenery for all 34 race worlds */
 export function addWorldScenery(ctx: WorldBuilderCtx): void {
   const {
     parent,
@@ -1369,6 +1369,181 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
       }
       const s16 = sampleAt(16);
       addSignpost(16, s16.y, s16.z - halfWidth - 2.6, 0.3 + s16.yaw, 'LAUNDRY RUSH', '#0284c7', '#ffffff', '#fde047');
+      break;
+    }
+
+    // Eight newer worlds were previously falling through to the pirate-cove scenery.
+    // Keep them explicit so each event receives its own recognisable environment.
+    case 'banana_run':
+    case 'doughnut_bakery':
+    case 'milk_express':
+    case 'panda_grove':
+    case 'wizard_spire':
+    case 'detective_alley':
+    case 'candle_speedway':
+    case 'supercar_gp': {
+      const woodTex = createWeatheredWoodTexture(maxAnisotropy);
+      const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.82 });
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: event.accentHex,
+        roughness: theme === 'doughnut_bakery' ? 0.24 : 0.62,
+        metalness: theme === 'supercar_gp' ? 0.48 : 0.04,
+        emissive: isNight && ['wizard_spire', 'candle_speedway', 'supercar_gp'].includes(theme) ? event.accentHex : '#000000',
+        emissiveIntensity: isNight ? 0.22 : 0,
+      });
+      const creamMat = new THREE.MeshStandardMaterial({ color: '#fff1d6', roughness: 0.42 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: '#273142', roughness: 0.68 });
+      const boxGeo = makeRoundedBoxGeo(2.0, 2.4, 1.5, 0.18, 3);
+      const poleGeo = new THREE.CylinderGeometry(0.12, 0.16, 4.2, 8);
+      const sphereGeo = new THREE.SphereGeometry(0.72, 12, 10);
+      const torusGeo = new THREE.TorusGeometry(0.9, 0.32, 10, 20);
+      const coneGeo = new THREE.ConeGeometry(1.1, 5.0, 8);
+      disposables.push(woodTex, woodMat, accentMat, creamMat, darkMat, boxGeo, poleGeo, sphereGeo, torusGeo, coneGeo);
+
+      if (theme === 'banana_run') {
+        const bananaMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.42 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: '#34864a', roughness: 0.84 });
+        const bananaGeo = new THREE.TorusGeometry(0.9, 0.28, 9, 18, Math.PI * 1.35);
+        disposables.push(bananaMat, leafMat, bananaGeo);
+        for (let x = 5; x <= trackLength + 5; x += 8) {
+          const p = sampleAt(x);
+          for (const side of [-1, 1]) {
+            const bunch = new THREE.Group();
+            for (let n = 0; n < 3; n++) {
+              const fruit = new THREE.Mesh(bananaGeo, bananaMat);
+              fruit.rotation.set(0.25 * n, n * 0.55, 0.5 + n * 0.12);
+              fruit.position.set(n * 0.38, 1.15 + n * 0.12, n * 0.18);
+              bunch.add(fruit);
+            }
+            bunch.position.set(x, p.y + 0.15, p.z + side * (halfWidth + 3.0 + (x % 3)));
+            parent.add(bunch);
+            if (side < 0) addOrganicDeciduousTree(parent, x + 2, p.y, p.z - (halfWidth + 7), 0.72, woodMat, leafMat);
+          }
+        }
+        addSignpost(16, sampleAt(16).y, sampleAt(16).z - halfWidth - 2.6, 0.3 + sampleAt(16).yaw, 'BANANA RUN', '#b7791f', '#fff8dc', '#facc15');
+      } else if (theme === 'doughnut_bakery') {
+        const icingMat = new THREE.MeshStandardMaterial({ color: '#f472b6', roughness: 0.25 });
+        const sprinkleMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.3 });
+        disposables.push(icingMat, sprinkleMat);
+        for (let x = 6; x <= trackLength + 6; x += 9) {
+          const p = sampleAt(x);
+          for (const side of [-1, 1]) {
+            const donut = new THREE.Mesh(torusGeo, side < 0 ? icingMat : accentMat);
+            donut.position.set(x, p.y + 1.0, p.z + side * (halfWidth + 4.2));
+            donut.rotation.x = Math.PI / 2;
+            donut.castShadow = true;
+            parent.add(donut);
+            const sprinkle = new THREE.Mesh(sphereGeo, sprinkleMat);
+            sprinkle.scale.set(0.12, 0.12, 0.12);
+            sprinkle.position.set(x + 0.65, p.y + 1.35, donut.position.z + 0.18);
+            parent.add(sprinkle);
+          }
+        }
+        addSignpost(16, sampleAt(16).y, sampleAt(16).z - halfWidth - 2.6, 0.3 + sampleAt(16).yaw, 'DOUGHNUT DERBY', '#9d174d', '#fff7ed', '#f9a8d4');
+      } else if (theme === 'milk_express') {
+        for (let x = 6; x <= trackLength + 6; x += 8) {
+          const p = sampleAt(x);
+          for (const side of [-1, 1]) {
+            const carton = new THREE.Mesh(boxGeo, creamMat);
+            carton.position.set(x, p.y + 1.15, p.z + side * (halfWidth + 3.8));
+            carton.rotation.y = side * 0.12;
+            const cap = new THREE.Mesh(coneGeo, accentMat);
+            cap.scale.set(0.32, 0.24, 0.32);
+            cap.position.set(x, p.y + 2.55, carton.position.z);
+            parent.add(carton, cap);
+          }
+        }
+        addSignpost(16, sampleAt(16).y, sampleAt(16).z - halfWidth - 2.6, 0.3 + sampleAt(16).yaw, 'MILK EXPRESS', '#2563eb', '#ffffff', '#bfdbfe');
+      } else if (theme === 'panda_grove') {
+        const bambooMat = new THREE.MeshStandardMaterial({ color: '#4d9b54', roughness: 0.76 });
+        const darkBambooMat = new THREE.MeshStandardMaterial({ color: '#285d39', roughness: 0.82 });
+        const bambooGeo = new THREE.CylinderGeometry(0.16, 0.2, 5.5, 8);
+        disposables.push(bambooMat, darkBambooMat, bambooGeo);
+        for (let x = 4; x <= trackLength + 8; x += 5.5) {
+          const p = sampleAt(x);
+          const side = x % 2 ? -1 : 1;
+          const stem = new THREE.Mesh(bambooGeo, bambooMat);
+          stem.position.set(x, p.y + 2.7, p.z + side * (halfWidth + 5.0));
+          stem.rotation.z = (x % 3) * 0.06;
+          parent.add(stem);
+          if (x % 3 === 0) {
+            const canopy = new THREE.Mesh(sphereGeo, darkBambooMat);
+            canopy.scale.set(1.6, 0.45, 0.8);
+            canopy.position.set(x + 0.8, p.y + 5.1, stem.position.z);
+            parent.add(canopy);
+          }
+        }
+        addSignpost(16, sampleAt(16).y, sampleAt(16).z - halfWidth - 2.6, 0.3 + sampleAt(16).yaw, 'PANDA GROVE', '#166534', '#f0fdf4', '#86efac');
+      } else if (theme === 'wizard_spire') {
+        const crystalMat = new THREE.MeshStandardMaterial({ color: '#a78bfa', emissive: '#6d28d9', emissiveIntensity: 0.65, roughness: 0.2, metalness: 0.18 });
+        const spireGeo = new THREE.ConeGeometry(1.4, 11, 7);
+        disposables.push(crystalMat, spireGeo);
+        for (let x = 8; x <= trackLength + 8; x += 12) {
+          const p = sampleAt(x);
+          for (const side of [-1, 1]) {
+            const spire = new THREE.Mesh(spireGeo, side < 0 ? crystalMat : accentMat);
+            spire.position.set(x, p.y + 5.2, p.z + side * (halfWidth + 8.0));
+            spire.rotation.z = side * 0.08;
+            spire.castShadow = true;
+            parent.add(spire);
+          }
+        }
+        addSignpost(16, sampleAt(16).y, sampleAt(16).z - halfWidth - 2.6, 0.3 + sampleAt(16).yaw, 'WIZARD SPIRE', '#4c1d95', '#f5f3ff', '#c4b5fd');
+      } else if (theme === 'detective_alley') {
+        const lampGeo = new THREE.CylinderGeometry(0.12, 0.18, 4.4, 8);
+        const lampGlow = new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.75, roughness: 0.3 });
+        disposables.push(lampGeo, lampGlow);
+        for (let x = 5; x <= trackLength + 5; x += 10) {
+          const p = sampleAt(x);
+          const lamp = new THREE.Mesh(lampGeo, darkMat);
+          lamp.position.set(x, p.y + 2.2, p.z - (halfWidth + 5.2));
+          const bulb = new THREE.Mesh(sphereGeo, lampGlow);
+          bulb.scale.set(0.32, 0.24, 0.32);
+          bulb.position.set(x, p.y + 4.5, lamp.position.z);
+          const crate = new THREE.Mesh(boxGeo, woodMat);
+          crate.scale.set(1.3, 0.7, 1.1);
+          crate.position.set(x + 2, p.y + 0.8, p.z + halfWidth + 4.2);
+          parent.add(lamp, bulb, crate);
+        }
+        addSignpost(16, sampleAt(16).y, sampleAt(16).z - halfWidth - 2.6, 0.3 + sampleAt(16).yaw, 'DETECTIVE ALLEY', '#1f2937', '#f9fafb', '#fbbf24');
+      } else if (theme === 'candle_speedway') {
+        const candleMat = new THREE.MeshStandardMaterial({ color: '#f8e7c2', roughness: 0.62 });
+        const flameMat = new THREE.MeshStandardMaterial({ color: '#ffb02e', emissive: '#ff6b00', emissiveIntensity: 1.5, roughness: 0.22 });
+        const candleGeo = new THREE.CylinderGeometry(0.42, 0.48, 3.6, 12);
+        const flameGeo = new THREE.ConeGeometry(0.22, 0.72, 8);
+        disposables.push(candleMat, flameMat, candleGeo, flameGeo);
+        for (let x = 6; x <= trackLength + 6; x += 8) {
+          const p = sampleAt(x);
+          for (const side of [-1, 1]) {
+            const candle = new THREE.Mesh(candleGeo, candleMat);
+            candle.position.set(x, p.y + 1.8, p.z + side * (halfWidth + 3.8));
+            const flame = new THREE.Mesh(flameGeo, flameMat);
+            flame.position.set(x, p.y + 3.95, candle.position.z);
+            addFlicker(flameMat, 1.3, 0.45, x * 0.1, 5.2);
+            parent.add(candle, flame);
+          }
+        }
+        addSignpost(16, sampleAt(16).y, sampleAt(16).z - halfWidth - 2.6, 0.3 + sampleAt(16).yaw, 'CANDLE SPEEDWAY', '#7c2d12', '#fff7ed', '#fb923c');
+      } else {
+        const standMat = new THREE.MeshStandardMaterial({ color: '#27364a', roughness: 0.62, metalness: 0.28 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.42, metalness: 0.48 });
+        const ledMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 1.0, roughness: 0.22 });
+        disposables.push(standMat, roofMat, ledMat);
+        for (let x = 8; x <= trackLength; x += 26) {
+          const p = sampleAt(x);
+          addGrandstand(parent, x, p.y, p.z - (halfWidth + 12), p.yaw, 16, standMat, roofMat, ledMat);
+          for (const side of [-1, 1]) {
+            for (let n = 0; n < 3; n++) {
+              const tyre = new THREE.Mesh(torusGeo, darkMat);
+              tyre.scale.set(0.9, 0.9, 0.55);
+              tyre.rotation.x = Math.PI / 2;
+              tyre.position.set(x + n * 1.5, p.y + 0.45, p.z + side * (halfWidth + 3.2));
+              parent.add(tyre);
+            }
+          }
+        }
+        addSignpost(16, sampleAt(16).y, sampleAt(16).z - halfWidth - 2.6, 0.3 + sampleAt(16).yaw, 'SUPERcar GRAND PRIX', '#0f172a', '#f8fafc', '#38bdf8');
+      }
       break;
     }
 
