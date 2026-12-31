@@ -9,40 +9,40 @@ const pass = (message) => console.log(`PASS: ${message}`);
 const events = read('src/data/events.ts');
 const eventIds = [...events.matchAll(/id:\s*'([a-z0-9_-]+)'/g)].map((m) => m[1]);
 const uniqueEventIds = [...new Set(eventIds)];
-if (uniqueEventIds.length !== eventIds.length || uniqueEventIds.length === 0) fail(\`Race event IDs must be non-empty and unique; found ${uniqueEventIds.length} unique of ${eventIds.length}\`);
-else pass(\`${uniqueEventIds.length} unique race worlds are defined\`);
+if (uniqueEventIds.length !== eventIds.length || uniqueEventIds.length === 0) fail(`Race event IDs must be non-empty and unique; found ${uniqueEventIds.length} unique of ${eventIds.length}`);
+else pass(`${uniqueEventIds.length} unique race worlds are defined`);
 
 const raceTypes = read('src/types/race.ts');
 const union = raceTypes.match(/export type RaceThemeId =([\s\S]*?);/);
 const themeIds = union ? [...union[1].matchAll(/'([a-z0-9_-]+)'/g)].map((m) => m[1]) : [];
 if (themeIds.length !== uniqueEventIds.length || new Set(themeIds).size !== themeIds.length || themeIds.some((id) => !uniqueEventIds.includes(id)) || uniqueEventIds.some((id) => !themeIds.includes(id))) {
   fail('RaceThemeId and event catalog do not match exactly');
-} else pass(\`TypeScript race-theme union matches all ${themeIds.length} catalog worlds\`);
+} else pass(`TypeScript race-theme union matches all ${themeIds.length} catalog worlds`);
 
 // 2. Racers: derive count from actual registered archetypes; require human UFO pilot.
 const racers = read('src/data/racers.ts');
 const racerBlockMatch = racers.match(/export const RACER_ARCHETYPES[\s\S]*?\];/);
 const racerIds = racerBlockMatch ? [...racerBlockMatch[0].matchAll(/\{\s*id:\s*'([a-z0-9_-]+)'/g)].map((m) => m[1]) : [];
 if (racerIds.length === 0 || new Set(racerIds).size !== racerIds.length || !racerIds.includes('ufo_human')) {
-  fail(\`Racer archetypes must be unique and include ufo_human; found ${racerIds.length}\`);
-} else pass(\`${racerIds.length} unique racer archetypes including the human UFO pilot are registered\`);
+  fail(`Racer archetypes must be unique and include ufo_human; found ${racerIds.length}`);
+} else pass(`${racerIds.length} unique racer archetypes including the human UFO pilot are registered`);
 
 // 3. Every world has a valid artwork path. Shared artwork is allowed until bespoke art is added.
 const picker = read('src/components/EventPickerModal.tsx');
 const artworkMap = picker.match(/export const EVENT_ARTWORK:[\s\S]*?=\s*\{([\s\S]*?)\};/);
-const artworkEntries = artworkMap ? [...artworkMap[1].matchAll(/([a-z0-9_-]+):\s*\`\$\{import\.meta\.env\.BASE_URL\}images\/race-worlds\/([a-z0-9_-]+)\.webp\`/g)] : [];
+const artworkEntries = artworkMap ? [...artworkMap[1].matchAll(/([a-z0-9_-]+):\s*`\$\{import\.meta\.env\.BASE_URL\}images\/race-worlds\/([a-z0-9_-]+)\.webp`/g)] : [];
 const artworkIds = artworkEntries.map((m) => m[1]);
 if (artworkIds.length !== themeIds.length || new Set(artworkIds).size !== artworkIds.length || themeIds.some((id) => !artworkIds.includes(id))) {
   fail('Event artwork mapping must contain exactly one entry for every race theme');
 } else {
   let allExist = true;
   for (const entry of artworkEntries) {
-    if (!existsSync(join('public/images/race-worlds', \`${entry[2]}.webp\`))) {
-      fail(\`Missing race world image asset for ${entry[1]}: public/images/race-worlds/${entry[2]}.webp\`);
+    if (!existsSync(join('public/images/race-worlds', `${entry[2]}.webp`))) {
+      fail(`Missing race world image asset for ${entry[1]}: public/images/race-worlds/${entry[2]}.webp`);
       allExist = false;
     }
   }
-  if (allExist) pass(\`All ${artworkEntries.length} event artwork paths resolve to bundled images (shared interim art permitted)\`);
+  if (allExist) pass(`All ${artworkEntries.length} event artwork paths resolve to bundled images (shared interim art permitted)`);
 }
 
 // 4. Every world has an explicit 3D material/lighting profile.
@@ -50,7 +50,7 @@ const profiles = read('src/three/assetManager.ts');
 const profileBlock = profiles.match(/const WORLD_PROFILES:[\s\S]*?=\s*\{([\s\S]*?)\n\};/);
 const profileIds = profileBlock ? [...profileBlock[1].matchAll(/^\s{2}([a-z0-9_]+):\s*\{/gm)].map((m) => m[1]) : [];
 if (profileIds.length !== themeIds.length || new Set(profileIds).size !== profileIds.length || themeIds.some((id) => !profileIds.includes(id))) fail('3D world material/lighting profiles are incomplete');
-else pass(\`All ${profileIds.length} worlds have explicit 3D material and lighting profiles\`);
+else pass(`All ${profileIds.length} worlds have explicit 3D material and lighting profiles`);
 
 // 5. Every catalog world must have an explicit scenery builder, not the pirate-cove fallback.
 const worldThemes = read('src/three/worldThemes.ts');
