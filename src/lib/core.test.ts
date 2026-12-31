@@ -215,7 +215,7 @@ test('audio.ts excludes crowd/applause.wav from active playback while documentin
   assert.ok(register.includes('EXCLUDED'));
 });
 
-test('getTrackProfile produces finite geometry metrics across all 26 worlds', () => {
+test('getTrackProfile produces finite geometry metrics across all 34 worlds', () => {
   for (const ev of RACE_EVENTS) {
     for (const x of [-25, -10, 0, 25, 50, 75, 110]) {
       const p = getTrackProfile(ev.id, x);
