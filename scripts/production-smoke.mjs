@@ -52,6 +52,13 @@ const profileIds = profileBlock ? [...profileBlock[1].matchAll(/^\s{2}([a-z0-9_]
 if (profileIds.length !== themeIds.length || new Set(profileIds).size !== profileIds.length || themeIds.some((id) => !profileIds.includes(id))) fail('3D world material/lighting profiles are incomplete');
 else pass(\`All ${profileIds.length} worlds have explicit 3D material and lighting profiles\`);
 
+// 5. Every catalog world must have an explicit scenery builder, not the pirate-cove fallback.
+const worldThemes = read('src/three/worldThemes.ts');
+const builderCases = [...worldThemes.matchAll(/case '([a-z0-9_]+)'/g)].map((m) => m[1]);
+if (themeIds.some((id) => !builderCases.includes(id))) {
+  fail(`Missing dedicated 3D scenery builders: ${themeIds.filter((id) => !builderCases.includes(id)).join(', ')}`);
+} else pass(`All ${themeIds.length} race worlds have explicit 3D scenery cases`);
+
 // 5. PBR texture sets & HDR maps
 const assetTree = readdirSync('public/assets/pbr');
 const pbrSets = assetTree.filter((name) => existsSync(join('public/assets/pbr', name, 'diff.jpg')) && existsSync(join('public/assets/pbr', name, 'nor.jpg')) && existsSync(join('public/assets/pbr', name, 'rough.jpg')));
