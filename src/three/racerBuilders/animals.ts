@@ -17,6 +17,8 @@ import {
   makeGoldMat,
   makeLimbPivot,
   makeMat,
+  makePearlMat,
+  makeTapestryMat,
   type RigParts,
 } from './common';
 
@@ -133,26 +135,32 @@ function buildQuadrupedCore(
   }
 
   if (opts.saddleColor) {
+    const tapestryMat = makeTapestryMat(opts.saddleColor, opts.saddleTrim ?? secondary);
     const blanket = new THREE.Mesh(
-      getRoundedBoxGeo(0.76, 0.14, 0.9, 0.04, 2),
-      makeMat(opts.saddleTrim ?? secondary, 0.72, 0.04)
+      getRoundedBoxGeo(0.8, 0.15, 0.92, 0.04, 2),
+      tapestryMat
     );
     blanket.position.set(-0.02, bodyY + 0.25, 0);
     const saddle = new THREE.Mesh(
       getRoundedBoxGeo(0.56, 0.18, 0.76, 0.04, 2),
-      makeMat(opts.saddleColor, 0.45, 0.08)
+      makeMat(opts.saddleColor, 0.42, 0.08)
     );
     saddle.position.set(-0.02, bodyY + 0.32, 0);
     const stirrupL = new THREE.Mesh(getTorusGeo(0.08, 0.02, 10, 18), makeGoldMat('#fbbf24'));
-    stirrupL.position.set(-0.02, bodyY - 0.08, 0.44);
+    stirrupL.position.set(-0.02, bodyY - 0.08, 0.45);
     const stirrupR = stirrupL.clone();
-    stirrupR.position.z = -0.44;
+    stirrupR.position.z = -0.45;
     body.add(blanket, saddle, stirrupL, stirrupR);
-    // Decorative side tassels on desert/camel blankets
-    [-0.46, 0.46].forEach((zOff) => {
-      [-0.22, 0, 0.22].forEach((xOff) => {
-        const tassel = new THREE.Mesh(getSphereGeo(0.042, 10, 8), makeGoldMat('#fbbf24'));
-        tassel.position.set(xOff, bodyY + 0.16, zOff);
+    // Colorful woven tassel fringe along both sides of the saddle blanket
+    const tasselPalette = ['#ef4444', '#facc15', '#38bdf8', '#22c55e', '#f472b6'];
+    [-0.47, 0.47].forEach((zOff) => {
+      [-0.3, -0.15, 0, 0.15, 0.3].forEach((xOff, idx) => {
+        const tassel = new THREE.Mesh(
+          getConeGeo(0.036, 0.11, 8),
+          makeMat(tasselPalette[(idx + seed) % tasselPalette.length], 0.75, 0.05)
+        );
+        tassel.rotation.x = Math.PI;
+        tassel.position.set(xOff, bodyY + 0.14, zOff);
         body.add(tassel);
       });
     });
@@ -270,36 +278,69 @@ function buildQuadrupedCore(
   }
 
   if (opts.unicornHorn) {
-    const hornColors = ['#ffd700', '#e879f9', '#38bdf8', '#fde68a', '#f472b6'];
-    const uHorn = new THREE.Mesh(getConeGeo(0.068, 0.5, 20), makeGoldMat(pick(hornColors, seed)));
-    uHorn.position.set(neckX + 0.28, neckY + 0.16 + hs * 1.14, 0);
-    uHorn.rotation.z = -0.35;
+    const hornColors = ['#ffd700', '#f472b6', '#38bdf8', '#fde68a', '#e879f9'];
+    const hornTilt = 0.36;
+    const hornLen = 0.56;
+    const hornCx = neckX + 0.29;
+    const hornCy = neckY + 0.16 + hs * 1.18;
+    const dirX = Math.sin(hornTilt);
+    const dirY = Math.cos(hornTilt);
+    const uHorn = new THREE.Mesh(getConeGeo(0.072, hornLen, 20), makeGoldMat(pick(hornColors, seed)));
+    uHorn.position.set(hornCx, hornCy, 0);
+    uHorn.rotation.z = -hornTilt;
     head.add(uHorn);
-    // Spiral accent rings along horn
-    for (let r = 0; r < 3; r++) {
-      const ring = new THREE.Mesh(getTorusGeo(0.048 - r * 0.01, 0.012, 8, 16), makeChromeMat());
+    // Gleaming spiral rings hugging the exact tilted horn axis
+    for (let r = 0; r < 4; r++) {
+      const distAlong = -hornLen * 0.32 + r * (hornLen * 0.2);
+      const tNorm = (distAlong + hornLen * 0.5) / hornLen;
+      const ringRadius = Math.max(0.016, 0.072 * (1 - tNorm) + 0.004);
+      const ring = new THREE.Mesh(getTorusGeo(ringRadius, 0.012, 8, 16), makeChromeMat());
       ring.rotation.x = Math.PI * 0.5;
-      ring.rotation.y = 0.35;
-      ring.position.set(neckX + 0.24 + r * 0.05, neckY + 0.16 + hs * 1.0 + r * 0.11, 0);
+      ring.rotation.y = hornTilt;
+      ring.position.set(hornCx + dirX * distAlong, hornCy + dirY * distAlong, 0);
       head.add(ring);
     }
+    // Starlight tip sparkle seated squarely on the horn tip
+    const tipGlint = new THREE.Mesh(
+      getSphereGeo(0.042, 10, 8),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fde047', emissiveIntensity: 2.2, roughness: 0.08 })
+    );
+    tipGlint.position.set(hornCx + dirX * (hornLen * 0.5), hornCy + dirY * (hornLen * 0.5), 0);
+    head.add(tipGlint);
   }
 
   if (opts.maneHex || opts.rainbowMane) {
-    const rainbow = ['#ec4899', '#8b5cf6', '#38bdf8', '#fde047', '#f472b6', '#34d399'];
-    for (let i = 0; i < 6; i++) {
-      const mc = opts.rainbowMane ? pick(rainbow, seed + i) : (i % 2 === 0 ? opts.maneHex! : secondary);
-      const m = new THREE.Mesh(getSphereGeo(0.095 + (i === 0 ? 0.02 : 0), 16, 12), makeFurMat(mc, '#ffffff', 0.8));
-      m.position.set(neckX - i * 0.08, neckY + 0.16 - i * 0.095, 0);
-      head.add(m);
+    const rainbow = ['#ec4899', '#fb923c', '#fde047', '#4ade80', '#38bdf8', '#a855f7'];
+    // Flowing swept-back tapered mane locks instead of stacked spheres
+    const strandCount = opts.rainbowMane ? 7 : 6;
+    for (let i = 0; i < strandCount; i++) {
+      const mc = opts.rainbowMane ? rainbow[i % rainbow.length] : (i % 2 === 0 ? opts.maneHex! : secondary);
+      const lockMat = opts.rainbowMane ? makePearlMat(mc) : makeFurMat(mc, '#ffffff', 0.8);
+      const lock = new THREE.Mesh(getConeGeo(0.075 - i * 0.005, 0.34 + (i % 2) * 0.08, 12), lockMat);
+      lock.scale.set(0.85, 1.15, 0.65);
+      lock.position.set(neckX - 0.05 - i * 0.055, neckY + 0.22 - i * 0.095, (i % 2 === 0 ? 1 : -1) * 0.025);
+      lock.rotation.z = 1.92 + i * 0.08;
+      head.add(lock);
     }
   }
 
-  // Sculpted flowing tail
-  const tailLen = opts.tailLen ?? 0.46;
-  const tail = new THREE.Mesh(getConeGeo(0.068, tailLen, 18), makeFurMat(opts.maneHex ?? bodyHex, '#ffffff', 0.8));
-  tail.position.set(-0.6 * bScale[0], bodyY + 0.08, 0);
-  tail.rotation.z = Math.PI * 0.7;
+  // Sculpted flowing plume tail (multi-strand rainbow plume for unicorns)
+  const tailLen = opts.tailLen ?? 0.48;
+  const tail = new THREE.Mesh(
+    getConeGeo(0.078, tailLen, 16),
+    opts.rainbowMane ? makePearlMat('#ec4899') : makeFurMat(opts.maneHex ?? bodyHex, '#ffffff', 0.8)
+  );
+  tail.position.set(-0.62 * bScale[0], bodyY + 0.08, 0);
+  tail.rotation.z = Math.PI * 0.72;
+  if (opts.rainbowMane) {
+    const plumeCols = ['#f472b6', '#facc15', '#38bdf8', '#a855f7'];
+    plumeCols.forEach((hex, idx) => {
+      const strand = new THREE.Mesh(getConeGeo(0.055, tailLen * 0.92, 10), makePearlMat(hex));
+      strand.position.set((idx - 1.5) * 0.032, -0.06 - idx * 0.03, (idx - 1.5) * 0.025);
+      strand.rotation.z = 0.14 * (idx - 1.5);
+      tail.add(strand);
+    });
+  }
   body.add(tail);
 
   // Articulated legs with hooves/paws

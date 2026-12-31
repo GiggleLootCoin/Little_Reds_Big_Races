@@ -5,7 +5,7 @@ import type { RaceThemeId } from '../types/race';
  * for Little Red's Big Races.
  *
  * Strictly tuned to A4 = 432 Hz (CONCERT_A_HZ = 432). Zero 440 Hz tuning anywhere.
- * Every single one of the 26 racing worlds has its OWN completely unique,
+ * Every single one of the 34 racing worlds has its OWN completely unique,
  * genre-authentic composition with:
  *  - Procedural stereo convolution hall reverb (real cached impulse response)
  *  - Warm mastering bus (soft-clip saturation, low-shelf warmth, air EQ, compressor)
@@ -1179,7 +1179,7 @@ const TRACK_MAP: Record<string, MusicTrackInfo> = RACING_TRACKS.reduce(
   {} as Record<string, MusicTrackInfo>
 );
 
-// 26/26 COMPLETELY UNIQUE — zero worlds share a soundtrack!
+// 34/34 unique world-to-track assignments
 export const WORLD_RECOMMENDED_TRACK: Record<RaceThemeId, string> = {
   speedway: 'turbo-grand-prix',
   safari: 'safari-sunbeat',

@@ -231,20 +231,100 @@ function getTireTreadBumpMap(): THREE.CanvasTexture {
   return tex;
 }
 
-/** High-gloss metallic car paint — ultra-fast single-shader crisp specular finish */
+/** High-gloss metallic car paint with single-pass clearcoat specular reflection */
 export function makeCarPaintMat(color: THREE.ColorRepresentation, flakeHex = '#ffffff'): THREE.MeshStandardMaterial {
   void flakeHex;
   return cachedMat(
     `paint:${colorKey(color)}`,
     () =>
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color,
-        roughness: 0.18,
+        roughness: 0.16,
         roughnessMap: getMetallicFlakeRoughnessMap(),
-        metalness: 0.52,
-        envMapIntensity: 2.0,
+        metalness: 0.54,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+        envMapIntensity: 2.1,
       })
   );
+}
+
+/** Iridescent pearlescent coat for unicorns & fantasy racers (single-pass, no transmission overhead) */
+export function makePearlMat(color: THREE.ColorRepresentation): THREE.MeshStandardMaterial {
+  return cachedMat(
+    `pearl:${colorKey(color)}`,
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.22,
+        metalness: 0.12,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.14,
+        iridescence: 0.85,
+        iridescenceIOR: 1.42,
+        envMapIntensity: 1.65,
+      })
+  );
+}
+
+/** Glossy confectionery icing/glaze sheen for doughnuts, cupcakes & fruit racers */
+export function makeGlazeMat(color: THREE.ColorRepresentation): THREE.MeshStandardMaterial {
+  return cachedMat(
+    `glaze:${colorKey(color)}`,
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.14,
+        metalness: 0.04,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.06,
+        envMapIntensity: 1.55,
+      })
+  );
+}
+
+/** Woven geometric desert tapestry texture for donkey, camel & horse saddle blankets */
+export function makeTapestryMat(primaryHex: string, trimHex: string): THREE.MeshStandardMaterial {
+  return cachedMat(`tapestry:${primaryHex}:${trimHex}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = primaryHex;
+      ctx.fillRect(0, 0, 128, 128);
+      // Striped bands
+      const bandColors = ['#facc15', '#38bdf8', '#fb7185', '#ffffff', trimHex];
+      for (let y = 0; y < 128; y += 22) {
+        ctx.fillStyle = bandColors[(y / 22) % bandColors.length];
+        ctx.fillRect(0, y, 128, 6);
+      }
+      // Woven diamond motifs
+      ctx.fillStyle = '#fef08a';
+      for (let y = 12; y < 128; y += 22) {
+        for (let x = 8; x < 128; x += 24) {
+          ctx.beginPath();
+          ctx.moveTo(x, y - 6);
+          ctx.lineTo(x + 8, y);
+          ctx.lineTo(x, y + 6);
+          ctx.lineTo(x - 8, y);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.userData.sharedAsset = true;
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.88,
+      metalness: 0.02,
+      envMapIntensity: 0.9,
+    });
+  });
 }
 
 /** Crisp mirror chrome with fast high-intensity environment reflections */

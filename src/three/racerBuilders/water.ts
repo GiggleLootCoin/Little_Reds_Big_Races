@@ -4,6 +4,7 @@ import {
   addEyePair,
   addSmileMouth,
   attachWakeRing,
+  cachedGeo,
   getConeGeo,
   getCylGeo,
   getRoundedBoxGeo,
@@ -94,25 +95,33 @@ export function buildWaterRacer(
     foreMast.position.set(0.74, 1.18, 0);
     body.add(mast, yard, foreMast);
 
-    const sailMat = makeMat(pick(sailTones, v), 0.78, 0.02);
-    const sail = new THREE.Mesh(getRoundedBoxGeo(0.1, 0.96, 1.06, 0.04, 2), sailMat);
-    sail.position.set(0.26, 1.6, 0);
-    sail.rotation.y = 0.08;
-    const foreSail = new THREE.Mesh(getRoundedBoxGeo(0.08, 0.64, 0.68, 0.03, 2), sailMat);
-    foreSail.position.set(0.8, 1.32, 0);
-    body.add(sail, foreSail);
+    const sailMat = makeMat(pick(sailTones, v), 0.72, 0.02, { side: THREE.DoubleSide });
+    const billowGeo = cachedGeo('pirate_sail_main', () => new THREE.CylinderGeometry(0.95, 0.95, 0.98, 12, 1, true, -0.62, 1.24));
+    const sail = new THREE.Mesh(billowGeo, sailMat);
+    sail.rotation.y = Math.PI * 0.5;
+    sail.position.set(-0.56, 1.58, 0);
+    const foreBillowGeo = cachedGeo('pirate_sail_fore', () => new THREE.CylinderGeometry(0.68, 0.68, 0.68, 10, 1, true, -0.6, 1.2));
+    const foreSail = new THREE.Mesh(foreBillowGeo, sailMat);
+    foreSail.rotation.y = Math.PI * 0.5;
+    foreSail.position.set(0.22, 1.28, 0);
+    // Wooden crow's nest on main mast
+    const crowsNest = new THREE.Mesh(getCylGeo(0.22, 0.16, 0.18, 14), makeWoodMat('#3d1e0c'));
+    crowsNest.position.set(0.16, 2.24, 0);
+    // Crisp bowstay rigging rope snapped exactly from crow's nest (0.16, 2.24) to bowsprit tip (1.72, 0.83)
+    const stayDx = 1.72 - 0.16;
+    const stayDy = 2.24 - 0.83;
+    const stayLen = Math.hypot(stayDx, stayDy);
+    const stay = new THREE.Mesh(getCylGeo(0.012, 0.012, stayLen, 6), makeMat('#d6c7a1', 0.9, 0));
+    stay.position.set((0.16 + 1.72) * 0.5, (2.24 + 0.83) * 0.5, 0);
+    stay.rotation.z = Math.atan2(stayDx, stayDy);
+    body.add(sail, foreSail, crowsNest, stay);
 
-    const crossBand = new THREE.Mesh(getRoundedBoxGeo(0.11, 0.28, 1.08, 0.02, 2), makeMat(primary, 0.65, 0));
-    crossBand.position.set(0.27, 1.6, 0);
-    crossBand.rotation.y = 0.08;
-    body.add(crossBand);
-
-    const pennant = new THREE.Mesh(getRoundedBoxGeo(0.38, 0.22, 0.04, 0.01, 2), makeMat(pick(pennantColors, v), 0.7, 0));
-    pennant.position.set(0.0, 2.48, 0);
+    const pennant = new THREE.Mesh(getRoundedBoxGeo(0.4, 0.22, 0.04, 0.01, 2), makeMat(pick(pennantColors, v), 0.7, 0));
+    pennant.position.set(-0.04, 2.46, 0);
     body.add(pennant);
 
     addBibPlate(body, bibNum, primary, 0.1, 0.4, 0.47, 0.44, 0.28);
-    return { root, body, wakeRing, labelAnchorY: 2.82 };
+    return { root, body, wakeRing, labelAnchorY: 2.86 };
   }
 
   if (archetype === 'sailing_ship') {

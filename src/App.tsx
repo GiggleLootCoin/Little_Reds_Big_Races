@@ -31,7 +31,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { RacerPickerModal } from './components/RacerPickerModal';
 import { WinnerCeremony } from './components/WinnerCeremony';
 import { DURATION_PRESETS, EVENT_MAP, formatDurationLabel, RACE_EVENTS, RACER_COLORS } from './data/events';
-import { RACER_ARCHETYPE_MAP, resolveRacerArchetypeForSlot } from './data/racers';
+import { RACER_ARCHETYPES, RACER_ARCHETYPE_MAP, resolveRacerArchetypeForSlot } from './data/racers';
 import { raceAudio } from './lib/audio';
 import { getRecommendedTrackSlug, RACING_TRACKS, racingMusic, type MusicTrackInfo } from './lib/racingMusic';
 import { secureRandomInt, secureShuffle } from './lib/random';
@@ -979,6 +979,7 @@ export default function App() {
           progress={loadingProgress}
           stageLabel={loadingStageLabel}
           worldCount={RACE_EVENTS.length}
+          racerCount={RACER_ARCHETYPES.length}
           trackCount={RACING_TRACKS.length}
           engineError={engineError}
           onSkip={dismissOpeningScreen}
@@ -1208,7 +1209,7 @@ export default function App() {
           {/* MOBILE ACTION DOCK (< sm) — Thumb-reachable for Samsung Galaxy A12 */}
           <div className="mt-auto flex min-w-0 flex-col gap-2.5 sm:hidden">
             {/* Compact Floating Championship Badge */}
-            <div className="flex items-center gap-3 rounded-2xl border border-[#ffe08a]/40 bg-[#0c101a]/94 p-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.85)] backdrop-blur-md">
+            <div className="flex items-center gap-3 rounded-2xl border border-[#ffe08a]/40 bg-[#0c101a]/96 p-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.85)]">
               <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 border-[#ffe08a] bg-[#0e131d] shadow-md">
                 <img
                   src={`${import.meta.env.BASE_URL}images/logo-hero.jpg`}
@@ -1219,7 +1220,7 @@ export default function App() {
               <div className="min-w-0">
                 <div className="font-eyebrow text-[9.5px] font-bold text-[#ffe08a]">Championship Arena</div>
                 <div className="truncate font-display text-base font-black text-white">Little Red&apos;s Big Races</div>
-                <div className="truncate text-[10.5px] text-slate-300">{RACE_EVENTS.length} Worlds · 60 Racers</div>
+                <div className="truncate text-[10.5px] text-slate-300">{RACE_EVENTS.length} Worlds · {RACER_ARCHETYPES.length} Racers</div>
               </div>
             </div>
 
@@ -1305,7 +1306,7 @@ export default function App() {
               <div className="min-w-0 max-w-2xl space-y-3">
                 <BrandMark size="hero" className="hero-entrance" />
                 <p className="max-w-lg text-sm sm:text-base font-semibold leading-snug text-[#fffaf2] text-hud-crisp">
-                  {RACE_EVENTS.length} 3D championship worlds · 60 unique racers · {RACING_TRACKS.length} original anthems for streams &amp; mobile.
+                  {RACE_EVENTS.length} 3D championship worlds · {RACER_ARCHETYPES.length} unique racers · {RACING_TRACKS.length} original anthems for streams &amp; mobile.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">

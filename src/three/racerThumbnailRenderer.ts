@@ -201,7 +201,7 @@ export function getRacerIllustrationSvg(racer: RacerArchetypeDef): string {
 
     <!-- Racer Name and Trait Banner -->
     <g transform="translate(160, 260)">
-      <text x="0" y="-8" font-family="Impact, system-ui, sans-serif" font-weight="900" font-size="20" fill="#ffffff" letter-spacing="0.5" text-anchor="middle">
+      <text x="0" y="-8" font-family="Outfit, Plus Jakarta Sans, system-ui, sans-serif" font-weight="900" font-size="20" fill="#ffffff" letter-spacing="0.5" text-anchor="middle">
         ${escapeXml(name.toUpperCase())}
       </text>
       <text x="0" y="14" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="11" fill="${catTheme.glow}" text-anchor="middle">

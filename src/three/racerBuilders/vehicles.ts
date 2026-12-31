@@ -237,25 +237,75 @@ export function buildVehicleRacer(
   }
 
   if (archetype === 'supercar') {
-    const chassis = new THREE.Mesh(getRoundedBoxGeo(2.1, 0.28, 0.98, 0.05, 3), makeCarPaintMat(primary));
-    chassis.position.y = 0.32;
+    const carbonMat = makeMat('#0f172a', 0.24, 0.65);
+    const chassis = new THREE.Mesh(getRoundedBoxGeo(2.14, 0.24, 1.0, 0.06, 3), makeCarPaintMat(primary));
+    chassis.position.y = 0.29;
     body.add(chassis);
 
-    const cabin = new THREE.Mesh(getRoundedBoxGeo(0.86, 0.26, 0.74, 0.06, 3), makeCarPaintMat(secondary));
-    cabin.position.set(-0.08, 0.58, 0);
-    body.add(cabin);
+    // Sculpted sloped aero nose & front carbon splitter
+    const nose = new THREE.Mesh(getRoundedBoxGeo(0.68, 0.14, 0.9, 0.05, 3), makeCarPaintMat(primary));
+    nose.position.set(0.76, 0.34, 0);
+    nose.rotation.z = -0.14;
+    const splitter = new THREE.Mesh(getRoundedBoxGeo(0.28, 0.035, 1.06, 0.01, 2), carbonMat);
+    splitter.position.set(1.06, 0.18, 0);
+    body.add(nose, splitter);
 
-    const rearWing = new THREE.Mesh(getRoundedBoxGeo(0.32, 0.04, 1.08, 0.01, 2), makeMat('#111827', 0.2, 0.7));
-    rearWing.position.set(-0.96, 0.78, 0);
-    body.add(rearWing);
+    // Side air intakes
+    [-0.51, 0.51].forEach((zOff) => {
+      const intake = new THREE.Mesh(getRoundedBoxGeo(0.46, 0.15, 0.06, 0.01, 2), carbonMat);
+      intake.position.set(-0.18, 0.31, zOff);
+      body.add(intake);
+    });
 
-    wheels.push(addWheel(body, 0.62, 0.22, 0.52, 0.22, 0.16, secondary));
-    wheels.push(addWheel(body, 0.62, 0.22, -0.52, 0.22, 0.16, secondary));
-    wheels.push(addWheel(body, -0.62, 0.22, 0.52, 0.22, 0.16, secondary));
-    wheels.push(addWheel(body, -0.62, 0.22, -0.52, 0.22, 0.16, secondary));
+    // Low-slung tinted glass canopy
+    const canopy = new THREE.Mesh(
+      getRoundedBoxGeo(0.96, 0.24, 0.76, 0.08, 3),
+      makeCarPaintMat('#0b1120')
+    );
+    canopy.position.set(-0.08, 0.51, 0);
+    body.add(canopy);
 
-    addBibPlate(body, bibNum, primary, 0, 0.44, 0.52, 0.42, 0.24);
-    return { root, body, head, wheels, labelAnchorY: 1.45 };
+    // Elevated rear GT wing with twin stanchions & endplates
+    const rearWing = new THREE.Mesh(getRoundedBoxGeo(0.3, 0.04, 1.12, 0.01, 2), carbonMat);
+    rearWing.position.set(-0.98, 0.76, 0);
+    const wingPlateL = new THREE.Mesh(getRoundedBoxGeo(0.32, 0.16, 0.03, 0.01, 1), makeCarPaintMat(secondary));
+    wingPlateL.position.set(-0.98, 0.75, 0.56);
+    const wingPlateR = wingPlateL.clone();
+    wingPlateR.position.z = -0.56;
+    [-0.3, 0.3].forEach((zOff) => {
+      const stan = new THREE.Mesh(getRoundedBoxGeo(0.06, 0.34, 0.03, 0.01, 1), carbonMat);
+      stan.position.set(-0.94, 0.56, zOff);
+      body.add(stan);
+    });
+    body.add(rearWing, wingPlateL, wingPlateR);
+
+    // Glowing LED headlights & full-width taillight bar
+    const headGlow = new THREE.MeshStandardMaterial({ color: '#e0f2fe', emissive: '#38bdf8', emissiveIntensity: 1.8, roughness: 0.1 });
+    const tailGlow = new THREE.MeshStandardMaterial({ color: '#fecaca', emissive: '#ef4444', emissiveIntensity: 1.7, roughness: 0.1 });
+    [-0.32, 0.32].forEach((zOff) => {
+      const hl = new THREE.Mesh(getRoundedBoxGeo(0.1, 0.05, 0.22, 0.01, 1), headGlow);
+      hl.position.set(1.06, 0.34, zOff);
+      body.add(hl);
+    });
+    const tailBar = new THREE.Mesh(getRoundedBoxGeo(0.05, 0.06, 0.86, 0.01, 1), tailGlow);
+    tailBar.position.set(-1.07, 0.35, 0);
+    body.add(tailBar);
+
+    // Quad chrome exhausts
+    [-0.22, -0.12, 0.12, 0.22].forEach((zOff) => {
+      const pipe = new THREE.Mesh(getCylGeo(0.036, 0.036, 0.12, 12), makeChromeMat());
+      pipe.rotation.z = Math.PI * 0.5;
+      pipe.position.set(-1.1, 0.22, zOff);
+      body.add(pipe);
+    });
+
+    wheels.push(addWheel(body, 0.64, 0.22, 0.53, 0.22, 0.17, secondary));
+    wheels.push(addWheel(body, 0.64, 0.22, -0.53, 0.22, 0.17, secondary));
+    wheels.push(addWheel(body, -0.64, 0.22, 0.53, 0.22, 0.17, secondary));
+    wheels.push(addWheel(body, -0.64, 0.22, -0.53, 0.22, 0.17, secondary));
+
+    addBibPlate(body, bibNum, primary, 0.05, 0.41, 0.53, 0.42, 0.24);
+    return { root, body, head, wheels, labelAnchorY: 1.48 };
   }
 
   if (archetype === 'sports_car') {

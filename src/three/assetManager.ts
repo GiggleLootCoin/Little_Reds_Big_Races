@@ -320,95 +320,110 @@ class PolyHavenAssetManager {
     const p = (async () => {
       try {
         const wrapper = new THREE.Group();
-        const scene = new THREE.Group();
-        wrapper.add(scene);
+        let scene: THREE.Group | null = null;
 
-        const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.6, metalness: 0.1 });
-        const metalMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.3, metalness: 0.8 });
-        const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.2, metalness: 0.9 });
-        const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8, metalness: 0.1 });
-        const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff3a1 });
-
-        if (id === 'street_lamp') {
-          const postGeo = new THREE.CylinderGeometry(0.04, 0.06, 0.8, 12);
-          const post = new THREE.Mesh(postGeo, metalMat);
-          post.position.y = 0.4;
-          scene.add(post);
-          const lampGeo = new THREE.BoxGeometry(0.2, 0.25, 0.2);
-          const lamp = new THREE.Mesh(lampGeo, metalMat);
-          lamp.position.y = 0.85;
-          scene.add(lamp);
-          const bulbGeo = new THREE.SphereGeometry(0.07, 12, 12);
-          const bulb = new THREE.Mesh(bulbGeo, glowMat);
-          bulb.position.y = 0.85;
-          scene.add(bulb);
-        } else if (id === 'wooden_bench') {
-          const seatGeo = new THREE.BoxGeometry(0.8, 0.06, 0.35);
-          const seat = new THREE.Mesh(seatGeo, woodMat);
-          seat.position.y = 0.45;
-          scene.add(seat);
-          const backGeo = new THREE.BoxGeometry(0.8, 0.35, 0.05);
-          const back = new THREE.Mesh(backGeo, woodMat);
-          back.position.set(0, 0.7, -0.15);
-          scene.add(back);
-          const legGeo = new THREE.BoxGeometry(0.06, 0.45, 0.06);
-          for (const x of [-0.35, 0.35]) {
-            for (const z of [-0.12, 0.12]) {
-              const leg = new THREE.Mesh(legGeo, metalMat);
-              leg.position.set(x, 0.225, z);
-              scene.add(leg);
+        // Attempt to load genuine 1K-textured GLTF model from public/assets/models/
+        if (typeof window !== 'undefined') {
+          try {
+            const url = `${baseUrl()}assets/models/${id}/${id}.gltf`;
+            const gltf = await this.gltfLoader.loadAsync(url);
+            if (gltf?.scene) {
+              scene = gltf.scene;
             }
+          } catch {
+            // Fall through to procedural multi-part model below
           }
-        } else if (id === 'wine_barrel') {
-          const barrelGeo = new THREE.CylinderGeometry(0.3, 0.32, 0.7, 16);
-          const barrel = new THREE.Mesh(barrelGeo, woodMat);
-          barrel.position.y = 0.35;
-          scene.add(barrel);
-          const ringGeo = new THREE.TorusGeometry(0.31, 0.015, 8, 24);
-          for (const y of [0.15, -0.15]) {
-            const ring = new THREE.Mesh(ringGeo, metalMat);
-            ring.rotation.x = Math.PI / 2;
-            ring.position.y = 0.35 + y;
-            scene.add(ring);
-          }
-        } else if (id === 'chandelier') {
-          const ringGeo = new THREE.TorusGeometry(0.35, 0.02, 12, 24);
-          const ring = new THREE.Mesh(ringGeo, goldMat);
-          ring.rotation.x = Math.PI / 2;
-          ring.position.y = 0.7;
-          scene.add(ring);
-          for (let i = 0; i < 4; i++) {
-            const angle = (i / 4) * Math.PI * 2;
-            const candleGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.15, 8);
-            const candle = new THREE.Mesh(candleGeo, goldMat);
-            candle.position.set(Math.cos(angle) * 0.3, 0.78, Math.sin(angle) * 0.3);
-            scene.add(candle);
-          }
-        } else if (id === 'horse_statue') {
-          const pedGeo = new THREE.BoxGeometry(0.6, 0.2, 0.6);
-          const ped = new THREE.Mesh(pedGeo, concreteMat);
-          ped.position.y = 0.1;
-          scene.add(ped);
-          const bodyGeo = new THREE.BoxGeometry(0.25, 0.3, 0.5);
-          const body = new THREE.Mesh(bodyGeo, goldMat);
-          body.position.set(0, 0.45, 0);
-          scene.add(body);
-          const headGeo = new THREE.BoxGeometry(0.12, 0.2, 0.15);
-          const head = new THREE.Mesh(headGeo, goldMat);
-          head.position.set(0, 0.7, 0.2);
-          head.rotation.x = 0.3;
-          scene.add(head);
-        } else if (id === 'carrot_cake') {
-          const cakeGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.35, 24);
-          const cake = new THREE.Mesh(cakeGeo, new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.4 }));
-          cake.position.y = 0.175;
-          scene.add(cake);
-        } else if (id === 'road_barrier') {
-          const barGeo = new THREE.BoxGeometry(0.9, 0.4, 0.25);
-          const bar = new THREE.Mesh(barGeo, concreteMat);
-          bar.position.y = 0.2;
-          scene.add(bar);
         }
+
+        if (!scene) {
+          scene = new THREE.Group();
+          const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.65, metalness: 0.08 });
+          const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.32, metalness: 0.82 });
+          const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.2, metalness: 0.9 });
+          const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.82, metalness: 0.08 });
+          const glowMat = new THREE.MeshStandardMaterial({ color: 0xfff7cc, emissive: 0xffd166, emissiveIntensity: 1.5, roughness: 0.15 });
+
+          if (id === 'street_lamp') {
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.16, 12), metalMat);
+            base.position.y = 0.08;
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.058, 0.72, 12), metalMat);
+            post.position.y = 0.44;
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.12, 8), metalMat);
+            cap.position.y = 0.98;
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 12), glowMat);
+            bulb.position.y = 0.86;
+            scene.add(base, post, bulb, cap);
+          } else if (id === 'wooden_bench') {
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 0.36), woodMat);
+            seat.position.y = 0.45;
+            const back = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.34, 0.05), woodMat);
+            back.position.set(0, 0.68, -0.15);
+            back.rotation.x = -0.12;
+            scene.add(seat, back);
+            const legGeo = new THREE.BoxGeometry(0.06, 0.45, 0.06);
+            for (const x of [-0.36, 0.36]) {
+              for (const z of [-0.12, 0.12]) {
+                const leg = new THREE.Mesh(legGeo, metalMat);
+                leg.position.set(x, 0.225, z);
+                scene.add(leg);
+              }
+            }
+          } else if (id === 'wine_barrel') {
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.68, 16), woodMat);
+            barrel.scale.set(1.06, 1, 1.06);
+            barrel.position.y = 0.34;
+            scene.add(barrel);
+            const ringGeo = new THREE.TorusGeometry(0.305, 0.016, 8, 24);
+            for (const y of [-0.22, 0, 0.22]) {
+              const ring = new THREE.Mesh(ringGeo, metalMat);
+              ring.rotation.x = Math.PI / 2;
+              ring.position.y = 0.34 + y;
+              scene.add(ring);
+            }
+          } else if (id === 'chandelier') {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.022, 12, 24), goldMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 0.7;
+            scene.add(ring);
+            for (let i = 0; i < 6; i++) {
+              const angle = (i / 6) * Math.PI * 2;
+              const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 }));
+              candle.position.set(Math.cos(angle) * 0.34, 0.78, Math.sin(angle) * 0.34);
+              const flame = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), glowMat);
+              flame.position.set(Math.cos(angle) * 0.34, 0.89, Math.sin(angle) * 0.34);
+              scene.add(candle, flame);
+            }
+          } else if (id === 'horse_statue') {
+            const ped = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, 0.56), concreteMat);
+            ped.position.y = 0.12;
+            const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.32, 8, 14), goldMat);
+            body.rotation.z = Math.PI / 2;
+            body.position.set(0, 0.54, 0);
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.28, 12), goldMat);
+            neck.position.set(0.18, 0.72, 0);
+            neck.rotation.z = -0.35;
+            const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.14, 6, 10), goldMat);
+            head.rotation.z = Math.PI * 0.36;
+            head.position.set(0.28, 0.84, 0);
+            scene.add(ped, body, neck, head);
+          } else if (id === 'carrot_cake') {
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.24, 24), new THREE.MeshStandardMaterial({ color: 0xc26d2d, roughness: 0.72 }));
+            base.position.y = 0.12;
+            const frost = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.08, 24), new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.22 }));
+            frost.position.y = 0.27;
+            const top = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.16, 20), new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.2 }));
+            top.position.y = 0.39;
+            scene.add(base, frost, top);
+          } else if (id === 'road_barrier') {
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.42, 0.24), concreteMat);
+            bar.position.y = 0.21;
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.93, 0.1, 0.25), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }));
+            stripe.position.y = 0.34;
+            scene.add(bar, stripe);
+          }
+        }
+
+        wrapper.add(scene);
 
         const box = new THREE.Box3().setFromObject(scene);
         const size = new THREE.Vector3();
@@ -428,6 +443,14 @@ class PolyHavenAssetManager {
             mats.forEach((m) => {
               if (!m) return;
               m.userData.sharedAsset = true;
+              const std = m as THREE.MeshStandardMaterial;
+              if (std.map) {
+                std.map.colorSpace = THREE.SRGBColorSpace;
+                std.map.anisotropy = 4;
+                std.map.needsUpdate = true;
+              }
+              if (std.normalMap) std.normalMap.anisotropy = 4;
+              if (std.roughnessMap) std.roughnessMap.anisotropy = 4;
             });
           }
         });

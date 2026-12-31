@@ -5,6 +5,7 @@ interface LoadingScreenProps {
   progress: number;
   stageLabel: string;
   worldCount: number;
+  racerCount: number;
   trackCount: number;
   engineError: string | null;
   onSkip: () => void;
@@ -41,6 +42,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   progress,
   stageLabel,
   worldCount,
+  racerCount,
   trackCount,
   engineError,
   onSkip,
@@ -376,7 +378,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         </h1>
 
         <p className="mt-1.5 text-xs font-medium tracking-[0.04em] text-[#e6dcc8]/85 sm:text-sm">
-          {worldCount} Sculpted 3D Worlds · 60 Racers · {trackCount} Original 432 Hz Tracks
+          {worldCount} Sculpted 3D Worlds · {racerCount} Racers · {trackCount} Original 432 Hz Tracks
         </p>
 
         {engineError ? (

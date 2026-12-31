@@ -676,40 +676,51 @@ export function createTrackTexture(
     ctx.fillRect(0, 14, w, 3);
     ctx.fillRect(0, h - 17, w, 3);
   } else if (theme === 'lilymarsh' || theme === 'pirate_cove') {
-    // Rich translucent sunlit wetland marsh or deep turquoise pirate sea
+    // Rich translucent sunlit wetland marsh or deep turquoise pirate sea with crisp caustics
     const isMarsh = theme === 'lilymarsh';
-    const cEdge = isMarsh ? '#0c5263' : '#035282';
-    const cMid = isMarsh ? '#1b9aaa' : '#0a8bc2';
-    const cCenter = isMarsh ? '#2ec4b6' : '#18b8e0';
+    const cEdge = isMarsh ? '#075966' : '#035282';
+    const cMid = isMarsh ? '#0d9488' : '#0a8bc2';
+    const cCenter = isMarsh ? '#2dd4bf' : '#18b8e0';
 
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, cEdge);
-    grad.addColorStop(0.16, cMid);
+    grad.addColorStop(0.14, cMid);
     grad.addColorStop(0.5, cCenter);
-    grad.addColorStop(0.84, cMid);
+    grad.addColorStop(0.86, cMid);
     grad.addColorStop(1, cEdge);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < 85; i++) {
+    for (let i = 0; i < 110; i++) {
       const cx = seeded(i * 4.3) * w;
       const cy = seeded(i * 8.9) * h;
-      const rx = 42 + seeded(i * 6.1) * 95;
+      const rx = 38 + seeded(i * 6.1) * 90;
       const ry = 14 + seeded(i * 3.7) * 32;
       const wg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-      wg.addColorStop(0, i % 3 === 0 ? 'rgba(210,250,255,0.28)' : 'rgba(6,54,88,0.22)');
+      wg.addColorStop(0, i % 3 === 0 ? 'rgba(224,255,255,0.42)' : i % 3 === 1 ? 'rgba(153,246,228,0.22)' : 'rgba(6,54,88,0.22)');
       wg.addColorStop(1, 'rgba(20,120,155,0)');
       ctx.fillStyle = wg;
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, (seeded(i * 11) - 0.5) * 0.2, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let i = 0; i < 260; i++) {
+    // Crisp concentric ripple glints & sunlight caustics
+    for (let i = 0; i < 36; i++) {
+      const rx = seeded(i * 13.7) * w;
+      const ry = 28 + seeded(i * 17.3) * (h - 56);
+      const rad = 12 + seeded(i * 21.1) * 26;
+      ctx.strokeStyle = 'rgba(230,255,255,0.34)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(rx, ry, rad * 1.45, rad * 0.65, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 280; i++) {
       const x = seeded(i * 3.3) * w;
       const y = seeded(i * 7.7) * h;
       const len = 36 + seeded(i * 9.1) * 72;
       const amp = 3 + seeded(i * 5.7) * 5;
-      ctx.strokeStyle = i % 3 === 0 ? 'rgba(235,253,255,0.4)' : 'rgba(8,72,108,0.22)';
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(240,255,255,0.52)' : 'rgba(8,72,108,0.24)';
       ctx.lineWidth = 1.4 + seeded(i * 11.3) * 1.4;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -719,7 +730,7 @@ export function createTrackTexture(
     }
     for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
       const bankG = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 24);
-      bankG.addColorStop(0, isMarsh ? 'rgba(20,90,64,0.68)' : 'rgba(12,62,72,0.62)');
+      bankG.addColorStop(0, isMarsh ? 'rgba(15,82,58,0.68)' : 'rgba(12,62,72,0.62)');
       bankG.addColorStop(1, 'rgba(12,62,72,0)');
       ctx.fillStyle = bankG;
       ctx.fillRect(0, dir > 0 ? 0 : h - 24, w, 24);
@@ -835,27 +846,83 @@ export function createTrackTexture(
     ctx.fillRect(0, 12, w, 3);
     ctx.fillRect(0, h - 15, w, 3);
   } else if (theme === 'unicorn_kingdom') {
-    // Enchanted iridescent pearl marble boulevard with gilded golden curbs
+    // Enchanted iridescent rainbow-crystal prism boulevard with gilded golden curbs
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#e9d5ff');
-    grad.addColorStop(0.22, '#fce7f3');
-    grad.addColorStop(0.5, '#fdf4ff');
-    grad.addColorStop(0.78, '#e0f2fe');
-    grad.addColorStop(1, '#e9d5ff');
+    grad.addColorStop(0, '#c084fc');
+    grad.addColorStop(0.16, '#f472b6');
+    grad.addColorStop(0.32, '#fde047');
+    grad.addColorStop(0.5, '#e0f2fe');
+    grad.addColorStop(0.68, '#a7f3d0');
+    grad.addColorStop(0.84, '#93c5fd');
+    grad.addColorStop(1, '#c084fc');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 420; i++) {
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.8)' : i % 3 === 1 ? 'rgba(244,114,182,0.18)' : 'rgba(167,139,250,0.18)';
+
+    // Translucent faceted crystal glass tiles with bright bevel seams
+    const tileW = 64;
+    const tileH = 44;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+    ctx.lineWidth = 2;
+    for (let y = 16; y < h - 16; y += tileH) {
+      const off = ((y / tileH) % 2) * (tileW / 2);
+      for (let x = -tileW; x < w + tileW; x += tileW) {
+        ctx.fillStyle = seeded(x * 0.13 + y * 0.31) > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(244,114,182,0.12)';
+        ctx.fillRect(x + off + 2, y + 2, tileW - 4, tileH - 4);
+        ctx.strokeRect(x + off + 1, y + 1, tileW - 2, tileH - 2);
+      }
+    }
+    // Starlight diamond glints
+    for (let i = 0; i < 240; i++) {
+      const sx = seeded(i * 5.7) * w;
+      const sy = 18 + seeded(i * 9.3) * (h - 36);
+      const r = 1.8 + seeded(i * 3.1) * 3.5;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.92)' : i % 3 === 1 ? 'rgba(254,240,138,0.68)' : 'rgba(196,181,253,0.68)';
       ctx.beginPath();
-      ctx.arc(seeded(i * 5) * w, seeded(i * 7) * h, 2 + seeded(i * 3) * 4, 0, Math.PI * 2);
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#a855f7';
+    ctx.fillStyle = '#fbbf24';
     ctx.fillRect(0, 0, w, 12);
     ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 12, w, 4);
     ctx.fillRect(0, h - 16, w, 4);
+  } else if (theme === 'doughnut_bakery') {
+    // Festive patisserie gingham & candy-stripe confectionery track
+    ctx.fillStyle = '#fff5f7';
+    ctx.fillRect(0, 0, w, h);
+    const cell = 42;
+    const palette = ['#ff85b3', '#ffe066', '#99e9f2', '#fff0f6'];
+    for (let y = 16; y < h - 16; y += cell) {
+      for (let x = 0; x < w; x += cell) {
+        const idx = ((Math.floor(x / cell) + Math.floor(y / cell)) % 2 === 0)
+          ? Math.floor((Math.floor(x / cell) * 3 + Math.floor(y / cell)) % 3)
+          : 3;
+        ctx.fillStyle = palette[idx];
+        ctx.globalAlpha = idx === 3 ? 0.92 : 0.42;
+        ctx.fillRect(x, y, cell, cell);
+      }
+    }
+    ctx.globalAlpha = 1;
+    // Confetti sugar speckles
+    const sprinkles = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7'];
+    for (let i = 0; i < 190; i++) {
+      ctx.fillStyle = sprinkles[i % sprinkles.length];
+      ctx.save();
+      ctx.translate(seeded(i * 4.1) * w, 20 + seeded(i * 8.3) * (h - 40));
+      ctx.rotate(seeded(i * 2.7) * Math.PI);
+      ctx.fillRect(-4, -1.6, 8, 3.2);
+      ctx.restore();
+    }
+    // Candy-stripe frosting curbs
+    for (let x = 0; x < w; x += 36) {
+      ctx.fillStyle = (Math.floor(x / 36) % 2 === 0) ? '#ec4899' : '#fef9c3';
+      ctx.fillRect(x, 0, 36, 14);
+      ctx.fillRect(x, h - 14, 36, 14);
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 14, w, 4);
+    ctx.fillRect(0, h - 18, w, 4);
   } else if (theme === 'skyway') {
     // Terrestrial aviation test-facility tarmac runway with crisp radar-line markings
     ctx.fillStyle = '#334155';
@@ -1748,7 +1815,7 @@ export function createBibTexture(number: number, borderColor: string, bgHex = '#
   }
 
   ctx.fillStyle = '#111622';
-  ctx.font = '900 240px "Chakra Petch", "IBM Plex Mono", system-ui, sans-serif';
+  ctx.font = '900 240px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(number), 256, 268);
@@ -1864,7 +1931,7 @@ export function createSignTexture(
     ctx.stroke();
 
     ctx.fillStyle = textHex;
-    ctx.font = '800 108px "Chakra Petch", "Manrope", system-ui, sans-serif';
+    ctx.font = '800 108px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.45)';
@@ -1967,11 +2034,11 @@ export function createBannerTextTexture(
 
     const upper = text.toUpperCase();
     let fontSize = upper.length > 18 ? 64 : upper.length > 12 ? 78 : 96;
-    ctx.font = `900 ${fontSize}px "Chakra Petch", "Manrope", system-ui, sans-serif`;
+    ctx.font = `900 ${fontSize}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
     const maxTextW = canvas.width - 180;
     while (fontSize > 44 && ctx.measureText(upper).width > maxTextW) {
       fontSize -= 4;
-      ctx.font = `900 ${fontSize}px "Chakra Petch", "Manrope", system-ui, sans-serif`;
+      ctx.font = `900 ${fontSize}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
     }
 
     ctx.fillStyle = textHex;

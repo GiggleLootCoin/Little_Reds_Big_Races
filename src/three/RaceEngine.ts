@@ -505,10 +505,10 @@ export class RaceEngine {
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.setPixelRatio(this.dynamicDpr);
     this.renderer.shadowMap.enabled = this.resolvedTier !== 'performance' && !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = true;
     this.renderer.sortObjects = true;
     // Preserve crisp textures even on balanced/mobile GPUs instead of dropping to blurry 2x filtering
@@ -532,7 +532,7 @@ export class RaceEngine {
     // Compile PMREM shaders lazily when the deferred environment upgrade runs;
     // compiling during construction delays the first visible frame on mobile.
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environmentIntensity = 0.58;
+    this.scene.environmentIntensity = 0.72;
 
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 650);
     this.camera.position.set(-14, 9.5, 16);
@@ -1076,7 +1076,7 @@ export class RaceEngine {
       el.style.background = 'rgba(9, 13, 22, 0.92)';
       el.style.border = `1.5px solid ${r.slot.colorHex}`;
       el.style.color = '#fffaf0';
-      el.style.fontFamily = '"Chakra Petch", "Manrope", system-ui, sans-serif';
+      el.style.fontFamily = '"Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
       el.style.fontSize = dense ? '10px' : '11.5px';
       el.style.fontWeight = '700';
       el.style.letterSpacing = '0.015em';
@@ -1090,7 +1090,7 @@ export class RaceEngine {
       num.style.display = 'inline-block';
       num.style.minWidth = '15px';
       num.style.textAlign = 'center';
-      num.style.fontFamily = '"IBM Plex Mono", monospace';
+      num.style.fontFamily = '"JetBrains Mono", monospace';
       num.style.fontVariantNumeric = 'tabular-nums';
       num.style.fontSize = dense ? '9px' : '10px';
       num.style.fontWeight = '700';

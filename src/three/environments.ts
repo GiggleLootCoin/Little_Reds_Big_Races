@@ -3078,7 +3078,7 @@ export function buildRaceWorld(
   const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : defaultNight;
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
-  scene.fog = new THREE.FogExp2(skyHorizonHex, isNight ? 0.00125 : 0.00108);
+  scene.fog = new THREE.FogExp2(skyHorizonHex, isNight ? 0.00052 : 0.00038);
   scene.background = new THREE.Color(skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(skyTopHex, skyHorizonHex, isNight);
@@ -3152,14 +3152,15 @@ export function buildRaceWorld(
           // Focus on the upper iconic scenic horizon (cliffs, waterfalls, domes, arches, castles, clouds)
           vec2 sampleUv = vec2(clamp(vUv.x, 0.01, 0.99), mix(0.36, 0.98, vUv.y));
           vec3 col = texture2D(uTex, sampleUv).rgb;
-          // Gentle aerial-perspective tint so the vista sits naturally behind foreground 3D racers & trees
-          float bottomHaze = 1.0 - smoothstep(0.0, 0.34, vUv.y);
-          float topFade = 1.0 - smoothstep(0.72, 1.0, vUv.y);
-          float sideFade = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
-          float alpha = uOpacity * topFade * sideFade * smoothstep(0.0, 0.12, vUv.y);
-          vec3 blended = mix(col, uFogColor, bottomHaze * 0.58 + 0.14);
-          // Subtle living sunlit shimmer across the distant horizon
-          blended *= 0.97 + 0.03 * sin(uTime * 0.45 + vUv.x * 6.0);
+          // Crisp atmospheric perspective without white haze washout
+          float bottomHaze = 1.0 - smoothstep(0.0, 0.22, vUv.y);
+          float topFade = 1.0 - smoothstep(0.76, 1.0, vUv.y);
+          float sideFade = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
+          float alpha = uOpacity * topFade * sideFade * smoothstep(0.0, 0.08, vUv.y);
+          vec3 blended = mix(col, uFogColor, bottomHaze * 0.22);
+          // Rich sunlit contrast so painted castles, cliffs, waterfalls & canyons pop vividly
+          blended = clamp((blended - 0.5) * 1.08 + 0.5, 0.0, 1.0);
+          blended *= 0.98 + 0.02 * sin(uTime * 0.45 + vUv.x * 6.0);
           gl_FragColor = vec4(blended, alpha);
         }
       `,
@@ -3173,7 +3174,18 @@ export function buildRaceWorld(
     vistaMesh.renderOrder = -2;
     group.add(vistaMesh);
 
-    const vistaUrl = `${import.meta.env.BASE_URL}images/race-worlds/${event.id}.webp`;
+    const VISTA_FALLBACK: Partial<Record<RaceThemeId, RaceThemeId>> = {
+      banana_run: 'jungle',
+      doughnut_bakery: 'ice_cream_coast',
+      milk_express: 'cow_pasture',
+      panda_grove: 'jungle',
+      wizard_spire: 'dragonpeak',
+      detective_alley: 'uber_city',
+      candle_speedway: 'dragonpeak',
+      supercar_gp: 'speedway',
+    };
+    const vistaId = VISTA_FALLBACK[event.id] ?? event.id;
+    const vistaUrl = `${import.meta.env.BASE_URL}images/race-worlds/${vistaId}.webp`;
     const loader = new THREE.TextureLoader();
     loader.load(
       vistaUrl,
@@ -3204,10 +3216,10 @@ export function buildRaceWorld(
     );
   }
 
-  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.76 : 0.88);
+  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.8 : 0.95);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(isNight ? '#d6e9ff' : '#ffe8be', isNight ? 2.85 : 3.48);
+  const keyLight = new THREE.DirectionalLight(isNight ? '#d6e9ff' : '#fff0d2', isNight ? 2.95 : 3.65);
   keyLight.position.set(22, 34, 24);
   keyLight.castShadow = enableShadows;
   keyLight.shadow.mapSize.width = shadowSize;
@@ -3218,25 +3230,26 @@ export function buildRaceWorld(
   keyLight.shadow.camera.right = 22;
   keyLight.shadow.camera.top = 20;
   keyLight.shadow.camera.bottom = -20;
-  keyLight.shadow.bias = -0.00022;
-  keyLight.shadow.normalBias = 0.016;
-  keyLight.shadow.radius = resolvedTier === 'high' ? 3.2 : 1.8;
+  keyLight.shadow.bias = -0.0002;
+  keyLight.shadow.normalBias = 0.015;
+  keyLight.shadow.radius = resolvedTier === 'high' ? 3.5 : 2.0;
   group.add(keyLight);
   group.add(keyLight.target);
 
   const fillLight = new THREE.DirectionalLight(
-    isNight ? '#ffb169' : '#96ceff',
-    isNight ? 0.74 : 0.82
+    isNight ? '#ffb169' : '#9ed4ff',
+    isNight ? 0.78 : 0.88
   );
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
 
   const rimLight = new THREE.DirectionalLight(
-    event.id === 'unicorn_kingdom' ? '#ffa6e6'
-    : event.id === 'speedway' || event.id === 'skyway' || event.id === 'uber_city' ? '#70eeff'
-    : event.id === 'dragonpeak' ? '#ff9452'
-    : '#ffe2ad',
-    isNight ? 2.75 : 2.25
+    event.id === 'unicorn_kingdom' ? '#ffa6f0'
+    : event.id === 'doughnut_bakery' ? '#ffd1e8'
+    : event.id === 'speedway' || event.id === 'supercar_gp' || event.id === 'skyway' || event.id === 'uber_city' ? '#70eeff'
+    : event.id === 'dragonpeak' || event.id === 'candle_speedway' ? '#ff9452'
+    : '#ffe5b4',
+    isNight ? 2.85 : 2.4
   );
   rimLight.position.set(-22, 18, -28);
   group.add(rimLight);
@@ -3279,40 +3292,71 @@ export function buildRaceWorld(
   trackGeo.computeVertexNormals();
 
   const isRoughSoilTrack = ['safari', 'dirtarena', 'pasture', 'cow_pasture', 'dog_park', 'fox_woods'].includes(event.id);
+  const usePhysTrack = resolvedTier !== 'performance' && !isSoftwareGl;
   const trackMat = event.isWaterTrack
-    ? new THREE.MeshStandardMaterial({
-        map: trackTexture,
-        bumpMap: trackBump,
-        bumpScale: 0.065,
-        normalMap: trackNormal,
-        normalScale: new THREE.Vector2(0.72, 0.72),
-        roughnessMap: trackRough,
-        roughness: 0.16,
-        metalness: 0.24,
-        envMapIntensity: 1.55,
-      })
-    : event.id === 'unicorn_kingdom' || event.id === 'laundry'
-      ? new THREE.MeshStandardMaterial({
-          map: trackTexture,
-          bumpMap: trackBump,
-          bumpScale: 0.055,
-          normalMap: trackNormal,
-          normalScale: new THREE.Vector2(0.68, 0.68),
-          roughnessMap: trackRough,
-          roughness: 0.16,
-          metalness: 0.2,
-          envMapIntensity: 1.45,
-        })
+    ? (usePhysTrack
+        ? new THREE.MeshPhysicalMaterial({
+            map: trackTexture,
+            bumpMap: trackBump,
+            bumpScale: 0.075,
+            normalMap: trackNormal,
+            normalScale: new THREE.Vector2(0.85, 0.85),
+            roughnessMap: trackRough,
+            roughness: 0.14,
+            metalness: 0.18,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.06,
+            envMapIntensity: 1.75,
+          })
+        : new THREE.MeshStandardMaterial({
+            map: trackTexture,
+            bumpMap: trackBump,
+            bumpScale: 0.065,
+            normalMap: trackNormal,
+            normalScale: new THREE.Vector2(0.72, 0.72),
+            roughnessMap: trackRough,
+            roughness: 0.16,
+            metalness: 0.24,
+            envMapIntensity: 1.55,
+          }))
+    : event.id === 'unicorn_kingdom' || event.id === 'laundry' || event.id === 'doughnut_bakery'
+      ? (usePhysTrack
+          ? new THREE.MeshPhysicalMaterial({
+              map: trackTexture,
+              bumpMap: trackBump,
+              bumpScale: 0.055,
+              normalMap: trackNormal,
+              normalScale: new THREE.Vector2(0.68, 0.68),
+              roughnessMap: trackRough,
+              roughness: event.id === 'unicorn_kingdom' ? 0.12 : 0.22,
+              metalness: event.id === 'unicorn_kingdom' ? 0.18 : 0.08,
+              clearcoat: event.id === 'unicorn_kingdom' ? 1.0 : 0.8,
+              clearcoatRoughness: 0.08,
+              iridescence: event.id === 'unicorn_kingdom' ? 0.75 : 0.0,
+              iridescenceIOR: 1.38,
+              envMapIntensity: 1.65,
+            })
+          : new THREE.MeshStandardMaterial({
+              map: trackTexture,
+              bumpMap: trackBump,
+              bumpScale: 0.055,
+              normalMap: trackNormal,
+              normalScale: new THREE.Vector2(0.68, 0.68),
+              roughnessMap: trackRough,
+              roughness: 0.16,
+              metalness: 0.2,
+              envMapIntensity: 1.45,
+            }))
       : new THREE.MeshStandardMaterial({
           map: trackTexture,
           bumpMap: trackBump,
-          bumpScale: isRoughSoilTrack ? 0.16 : 0.075,
+          bumpScale: isRoughSoilTrack ? 0.17 : 0.08,
           normalMap: trackNormal,
-          normalScale: new THREE.Vector2(isRoughSoilTrack ? 1.15 : 0.88, isRoughSoilTrack ? 1.15 : 0.88),
+          normalScale: new THREE.Vector2(isRoughSoilTrack ? 1.2 : 0.92, isRoughSoilTrack ? 1.2 : 0.92),
           roughnessMap: trackRough,
-          roughness: isRoughSoilTrack ? 0.9 : event.id === 'uber_city' || event.id === 'speedway' ? 0.36 : 0.78,
-          metalness: event.id === 'uber_city' ? 0.32 : event.id === 'speedway' ? 0.26 : 0.05,
-          envMapIntensity: isRoughSoilTrack ? 0.95 : 1.25,
+          roughness: isRoughSoilTrack ? 0.88 : event.id === 'uber_city' || event.id === 'speedway' || event.id === 'supercar_gp' ? 0.34 : 0.76,
+          metalness: event.id === 'uber_city' || event.id === 'supercar_gp' ? 0.34 : event.id === 'speedway' ? 0.28 : 0.05,
+          envMapIntensity: isRoughSoilTrack ? 1.0 : 1.35,
         });
   disposables.push(trackTexture, trackBump, trackNormal, trackRough, trackGeo, trackMat);
   const trackMesh = new THREE.Mesh(trackGeo, trackMat);
@@ -3440,17 +3484,19 @@ export function buildRaceWorld(
   let specUpdateAccum = specUpdateInterval;
 
   const update = (elapsed: number, dt: number, focusX?: number): void => {
-    // Animate living water surfaces & shimmering specular waves
+    // Animate living water surfaces & shimmering crystal tracks
     if (event.isWaterTrack) {
-      trackTexture.offset.x = (elapsed * 0.032) % 1;
-      trackNormal.offset.x = (elapsed * 0.055) % 1;
-      trackNormal.offset.y = Math.sin(elapsed * 0.42) * 0.08;
+      trackTexture.offset.x = (elapsed * 0.036) % 1;
+      trackNormal.offset.x = (elapsed * 0.062) % 1;
+      trackNormal.offset.y = Math.sin(elapsed * 0.45) * 0.09;
+    } else if (event.id === 'unicorn_kingdom') {
+      trackNormal.offset.x = (elapsed * 0.018) % 1;
     }
     // Smoothly fade in the painted panoramic vista once loaded & drift subtly with time
     if (vistaUniforms) {
       vistaUniforms.uTime.value = elapsed;
-      if (vistaTexRef && vistaUniforms.uOpacity.value < 0.88) {
-        vistaUniforms.uOpacity.value = Math.min(0.88, vistaUniforms.uOpacity.value + dt * 2.2);
+      if (vistaTexRef && vistaUniforms.uOpacity.value < 0.92) {
+        vistaUniforms.uOpacity.value = Math.min(0.92, vistaUniforms.uOpacity.value + dt * 2.5);
       }
     }
     for (let i = 0; i < anim.spinners.length; i++) {
@@ -3699,24 +3745,31 @@ export function buildRaceWorld(
     const placements: Array<{ id: ModelId; x: number; zOff: number; h: number; yOff?: number; rotY?: number }> = [];
     const sideBase = trackHalfWidth + 2.4;
 
-    if (['suburbia', 'cat_garden', 'kitchen', 'laundry', 'dog_park', 'turtle_park', 'mug_cafe', 'kettle_teahouse', 'vacuum_house', 'ice_cream_coast'].includes(event.id)) {
+    if (['suburbia', 'cat_garden', 'kitchen', 'laundry', 'dog_park', 'turtle_park', 'mug_cafe', 'kettle_teahouse', 'vacuum_house', 'ice_cream_coast', 'detective_alley', 'candle_speedway'].includes(event.id)) {
       for (const lx of [12, 34, 56, 78]) {
         if (lx >= 20) placements.push({ id: 'street_lamp', x: lx, zOff: sideBase + 0.4, h: 4.4 });
         placements.push({ id: 'street_lamp', x: lx, zOff: -(sideBase + 0.4), h: 4.4 });
       }
       placements.push({ id: 'wooden_bench', x: 24, zOff: sideBase + 1.5, h: 1.0, rotY: 0 });
       placements.push({ id: 'wooden_bench', x: 66, zOff: -(sideBase + 1.5), h: 1.0, rotY: Math.PI });
-    } else if (['speedway', 'dirtarena', 'uber_city', 'skyway'].includes(event.id)) {
+    } else if (['speedway', 'supercar_gp', 'dirtarena', 'uber_city', 'skyway'].includes(event.id)) {
       for (const bx of [16, 38, 60, 80]) {
         placements.push({ id: 'road_barrier', x: bx, zOff: trackHalfWidth + 1.15, h: 0.95, rotY: 0 });
         placements.push({ id: 'road_barrier', x: bx, zOff: -(trackHalfWidth + 1.15), h: 0.95, rotY: 0 });
       }
-    } else if (['unicorn_kingdom', 'pasture', 'cow_pasture'].includes(event.id)) {
+    } else if (['unicorn_kingdom', 'pasture', 'cow_pasture', 'milk_express'].includes(event.id)) {
       placements.push({ id: 'horse_statue', x: 24, zOff: sideBase + 2.2, h: 3.1, rotY: -Math.PI * 0.45 });
       placements.push({ id: 'horse_statue', x: 64, zOff: -(sideBase + 2.2), h: 3.1, rotY: Math.PI * 0.45 });
-    } else if (['pirate_cove', 'safari', 'jungle', 'fox_woods', 'tiger_wilds', 'airship_harbor', 'balloon_fest'].includes(event.id)) {
+    } else if (event.id === 'doughnut_bakery') {
+      placements.push({ id: 'carrot_cake', x: 20, zOff: -(sideBase + 1.8), h: 2.2 });
+      placements.push({ id: 'carrot_cake', x: 52, zOff: -(sideBase + 2.1), h: 2.6 });
+      placements.push({ id: 'wooden_bench', x: 36, zOff: -(sideBase + 1.4), h: 1.0, rotY: Math.PI });
+    } else if (['pirate_cove', 'safari', 'jungle', 'fox_woods', 'tiger_wilds', 'airship_harbor', 'balloon_fest', 'banana_run', 'panda_grove'].includes(event.id)) {
       placements.push({ id: 'wine_barrel', x: 28, zOff: sideBase + 1.3, h: 1.15 });
       placements.push({ id: 'wine_barrel', x: 58, zOff: -(sideBase + 1.3), h: 1.15 });
+    } else if (event.id === 'wizard_spire') {
+      placements.push({ id: 'chandelier', x: 28, zOff: -(sideBase + 2.6), h: 2.6, yOff: 3.8 });
+      placements.push({ id: 'chandelier', x: 62, zOff: -(sideBase + 2.6), h: 2.6, yOff: 3.8 });
     }
 
     if (resolvedTier !== 'performance' && profile.groundPbr) {
