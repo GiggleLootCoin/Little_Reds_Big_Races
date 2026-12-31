@@ -30,19 +30,19 @@ if (racerIds.length === 0 || new Set(racerIds).size !== racerIds.length || !race
 // 3. Every world has a valid artwork path. Shared artwork is allowed until bespoke art is added.
 const picker = read('src/components/EventPickerModal.tsx');
 const artworkMap = picker.match(/export const EVENT_ARTWORK:[\s\S]*?=\s*\{([\s\S]*?)\};/);
-const artworkEntries = artworkMap ? [...artworkMap[1].matchAll(/([a-z0-9_-]+):\s*`\$\{import\.meta\.env\.BASE_URL\}images\/race-worlds\/([a-z0-9_-]+)\.webp`/g)] : [];
+const artworkEntries = artworkMap ? [...artworkMap[1].matchAll(/([a-z0-9_-]+):\s*`\$\{import\.meta\.env\.BASE_URL\}images\/race-worlds\/([a-z0-9_-]+\.(?:webp|jpg|png))`/g)] : [];
 const artworkIds = artworkEntries.map((m) => m[1]);
 if (artworkIds.length !== themeIds.length || new Set(artworkIds).size !== artworkIds.length || themeIds.some((id) => !artworkIds.includes(id))) {
   fail('Event artwork mapping must contain exactly one entry for every race theme');
 } else {
   let allExist = true;
   for (const entry of artworkEntries) {
-    if (!existsSync(join('public/images/race-worlds', `${entry[2]}.webp`))) {
-      fail(`Missing race world image asset for ${entry[1]}: public/images/race-worlds/${entry[2]}.webp`);
+    if (!existsSync(join('public/images/race-worlds', entry[2]))) {
+      fail(`Missing race world image asset for ${entry[1]}: public/images/race-worlds/${entry[2]}`);
       allExist = false;
     }
   }
-  if (allExist) pass(`All ${artworkEntries.length} event artwork paths resolve to bundled images (shared interim art permitted)`);
+  if (allExist) pass(`All ${artworkEntries.length} event artwork paths resolve to bundled images`);
 }
 
 // 4. Every world has an explicit 3D material/lighting profile.

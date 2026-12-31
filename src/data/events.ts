@@ -765,7 +765,7 @@ export const STARTER_PRESETS: Array<{ title: string; names: string[] }> = [
   },
 ];
 
-export const DURATION_PRESETS = [30, 60, 120, 300, 600, 900, 1800];
+export const DURATION_PRESETS = [30, 60, 120, 300, 600, 900, 1200, 1800];
 
 export function formatDurationLabel(sec: number): string {
   const s = Math.max(0, Math.round(sec));

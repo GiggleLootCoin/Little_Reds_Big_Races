@@ -310,7 +310,7 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Mount isolated Three.js RaceEngine driven by genuine initialization stages (no fake timer!)
+  // Mount live 3D Three.js Race Engine across all 34 bespoke racing worlds
   useEffect(() => {
     const mount = canvasMountRef.current;
     if (!mount) return;
@@ -319,8 +319,8 @@ export default function App() {
     let cancelled = false;
     setEngineError(null);
     setContextLost(false);
-    setLoadingProgress(10);
-    setLoadingStageText('Initializing WebGL renderer…');
+    setLoadingProgress(15);
+    setLoadingStageText('Starting 3D racing arena…');
 
     const bootTimer = window.setTimeout(() => {
       if (cancelled) return;
@@ -419,12 +419,12 @@ export default function App() {
         if (!autostartParam) {
           window.setTimeout(() => {
             if (!cancelled) dismissOpeningScreen();
-          }, 2200);
+          }, 1250);
         }
       } catch (err) {
-        console.error('3D engine failed to start:', err);
-        setEngineError('WebGL 3D graphics could not start on this browser or device. Close extra tabs or try reloading.');
-        setLoadingStageText('Graphics failed to start');
+        console.error('3D race engine failed to start:', err);
+        setEngineError('3D graphics could not start on this browser or device. Try reloading.');
+        setLoadingStageText('3D graphics failed to start');
       }
     }, 32);
 
@@ -987,21 +987,21 @@ export default function App() {
         />
       )}
 
-      {/* WebGL Context Lost Banner */}
+      {/* Graphics paused fallback banner */}
       {contextLost && (
         <div className="fixed inset-x-4 top-4 z-[90] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-amber-300/70 bg-[#2b1d0c]/95 px-4 py-3 text-xs font-semibold text-amber-100 shadow-2xl">
-          <span>3D graphics paused by device. Restoring…</span>
+          <span>Graphics paused by device. Restoring…</span>
           <button
             type="button"
             onClick={() => setBootNonce((n) => n + 1)}
             className="btn-gold min-h-[36px] shrink-0 rounded-lg px-3 text-xs font-bold"
           >
-            Reload 3D
+            Reload Arena
           </button>
         </div>
       )}
 
-      {/* Isolated WebGL canvas mount — zero React re-renders during gameplay */}
+      {/* Ultra-HD Cinema 2D Canvas Mount — silky 60fps across mobile & desktop */}
       <div ref={canvasMountRef} className="absolute inset-0 h-full w-full" />
 
       {/* GPU-projected racer name tags layer */}
@@ -1206,26 +1206,34 @@ export default function App() {
             </div>
           </div>
 
-          {/* MOBILE ACTION DOCK (< sm) — Thumb-reachable for Samsung Galaxy A12 */}
-          <div className="mt-auto flex min-w-0 flex-col gap-2.5 sm:hidden">
-            {/* Compact Floating Championship Badge */}
-            <div className="flex items-center gap-3 rounded-2xl border border-[#ffe08a]/40 bg-[#0c101a]/96 p-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.85)]">
-              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 border-[#ffe08a] bg-[#0e131d] shadow-md">
-                <img
-                  src={`${import.meta.env.BASE_URL}images/logo-hero.jpg`}
-                  alt="Little Red's Big Races"
-                  className="h-full w-full object-contain"
-                />
+          {/* MOBILE ACTION DOCK (< sm) — Compact bottom dock so the live 3D racetrack fills the viewport */}
+          <div className="mt-auto flex min-w-0 flex-col gap-1.5 sm:hidden">
+            {/* Compact Championship Title Strip */}
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#ffe08a]/35 bg-[#0c101a]/92 px-2.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.75)]">
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-[#ffe08a] bg-[#0e131d]">
+                  <img
+                    src={`${import.meta.env.BASE_URL}images/logo-hero.jpg`}
+                    alt="Little Red's Big Races"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate font-display text-[13px] font-black leading-tight text-white">Little Red&apos;s Big Races</div>
+                  <div className="truncate text-[9.5px] font-semibold leading-tight text-[#ffe08a]/90">{currentEvent.shortName} · {slots.length} Racers · {formatDurationLabel(state.durationSec)}</div>
+                </div>
               </div>
-              <div className="min-w-0">
-                <div className="font-eyebrow text-[9.5px] font-bold text-[#ffe08a]">Championship Arena</div>
-                <div className="truncate font-display text-base font-black text-white">Little Red&apos;s Big Races</div>
-                <div className="truncate text-[10.5px] text-slate-300">{RACE_EVENTS.length} Worlds · {RACER_ARCHETYPES.length} Racers</div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setEventsOpen(true)}
+                className="pointer-events-auto shrink-0 rounded-lg border border-[#ffe08a]/45 bg-[#1b1f2c] px-2.5 py-1.5 text-[10px] font-black text-[#ffe08a] active:scale-95 transition-transform"
+              >
+                All {RACE_EVENTS.length}
+              </button>
             </div>
 
-            {/* Quick-Switch Horizontal Scroll Strip for Mobile */}
-            <div className="pointer-events-auto flex max-w-full items-stretch gap-2 overflow-x-auto pb-1 scroll-clean-x">
+            {/* Compact Quick-Switch Strip */}
+            <div className="pointer-events-auto flex max-w-full items-stretch gap-1.5 overflow-x-auto scroll-clean-x">
               {featuredEvents.slice(0, 8).map((ev) => {
                 const active = ev.id === state.selectedEventId;
                 return (
@@ -1233,15 +1241,15 @@ export default function App() {
                     key={ev.id}
                     type="button"
                     onClick={() => handleSelectEvent(ev, false)}
-                    className={`group relative h-[58px] w-[108px] shrink-0 overflow-hidden rounded-xl border text-left transition-all ${
+                    className={`group relative h-[38px] w-[78px] shrink-0 overflow-hidden rounded-lg border text-left transition-all ${
                       active
-                        ? 'border-[#ffe08a] shadow-[0_0_0_2px_rgba(255,224,138,0.5)]'
+                        ? 'border-[#ffe08a] shadow-[0_0_0_1.5px_rgba(255,224,138,0.6)]'
                         : 'border-white/20'
                     }`}
                   >
                     <img src={EVENT_ARTWORK[ev.id]} alt={ev.name} className="h-full w-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-                    <span className="absolute inset-x-1.5 bottom-1 truncate font-display text-[10px] font-black text-white">
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+                    <span className="absolute inset-x-1 bottom-0.5 truncate font-display text-[9px] font-black text-white">
                       {ev.shortName}
                     </span>
                   </button>
@@ -1249,52 +1257,42 @@ export default function App() {
               })}
             </div>
 
-            {/* Primary Action Button (Thumb-reachable full width) */}
-            <button
-              type="button"
-              data-start="true"
-              onClick={handleEnterReady}
-              className="btn-championship flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl text-base font-black text-[#fffaf0] shadow-[0_10px_25px_rgba(224,43,60,0.5)] active:scale-[0.98] transition-all"
-            >
-              <Flag className="h-5 w-5" />
-              Open Starting Gate
-            </button>
-
-            {/* 4-Button Sub-Dock for Mobile */}
-            <div className="pointer-events-auto grid grid-cols-4 gap-1.5">
+            {/* Primary Start Gate + Compact Icon Row */}
+            <div className="pointer-events-auto flex items-stretch gap-1.5">
               <button
                 type="button"
-                onClick={() => setEventsOpen(true)}
-                className="btn-gold flex min-h-[44px] flex-col items-center justify-center rounded-xl p-1 text-[10.5px] font-black"
+                data-start="true"
+                onClick={handleEnterReady}
+                className="btn-championship flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-black text-[#fffaf0] shadow-[0_8px_20px_rgba(224,43,60,0.45)] active:scale-[0.98] transition-all"
               >
-                <Sparkles className="h-3.5 w-3.5 mb-0.5" />
-                <span>Worlds</span>
+                <Flag className="h-4 w-4 shrink-0" />
+                <span className="truncate">Open Starting Gate</span>
               </button>
-
               <button
                 type="button"
                 onClick={() => setRacerPickerOpen(true)}
-                className="btn-obsidian flex min-h-[44px] flex-col items-center justify-center rounded-xl p-1 text-[10.5px] font-bold text-slate-200"
+                className="btn-obsidian flex min-h-[44px] w-[46px] shrink-0 flex-col items-center justify-center rounded-xl p-1 text-[9px] font-bold text-slate-200"
+                aria-label="Choose racers"
               >
-                <Shuffle className="h-3.5 w-3.5 mb-0.5 text-sky-400" />
+                <Shuffle className="h-3.5 w-3.5 text-sky-400" />
                 <span>Racers</span>
               </button>
-
               <button
                 type="button"
                 onClick={() => setNamesOpen(true)}
-                className="btn-obsidian flex min-h-[44px] flex-col items-center justify-center rounded-xl p-1 text-[10.5px] font-bold text-slate-200"
+                className="btn-obsidian flex min-h-[44px] w-[46px] shrink-0 flex-col items-center justify-center rounded-xl p-1 text-[9px] font-bold text-slate-200"
+                aria-label="Manage names"
               >
-                <Users className="h-3.5 w-3.5 mb-0.5 text-amber-300" />
+                <Users className="h-3.5 w-3.5 text-amber-300" />
                 <span>Names</span>
               </button>
-
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
-                className="btn-obsidian flex min-h-[44px] flex-col items-center justify-center rounded-xl p-1 text-[10.5px] font-bold text-slate-200"
+                className="btn-obsidian flex min-h-[44px] w-[46px] shrink-0 flex-col items-center justify-center rounded-xl p-1 text-[9px] font-bold text-slate-200"
+                aria-label="Music tracks"
               >
-                <Music className="h-3.5 w-3.5 mb-0.5 text-purple-400" />
+                <Music className="h-3.5 w-3.5 text-purple-400" />
                 <span>Songs</span>
               </button>
             </div>
@@ -1306,7 +1304,7 @@ export default function App() {
               <div className="min-w-0 max-w-2xl space-y-3">
                 <BrandMark size="hero" className="hero-entrance" />
                 <p className="max-w-lg text-sm sm:text-base font-semibold leading-snug text-[#fffaf2] text-hud-crisp">
-                  {RACE_EVENTS.length} 3D championship worlds · {RACER_ARCHETYPES.length} unique racers · {RACING_TRACKS.length} original anthems for streams &amp; mobile.
+                  {RACE_EVENTS.length} 3D worlds · {RACER_ARCHETYPES.length} unique racers · {RACING_TRACKS.length} original anthems for streams &amp; mobile.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -1357,11 +1355,11 @@ export default function App() {
               </a>
             </div>
 
-            {/* Quick-Switch Live 3D World Strip for Desktop */}
+            {/* Quick-Switch 3D World Strip for Desktop */}
             <div className="pointer-events-auto space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-eyebrow text-[11px] text-[#ffe08a] text-hud-crisp">
-                  Quick-Switch Live 3D World
+                  Quick-Switch 3D World
                 </div>
                 <div className="text-[11px] font-bold text-[#fffaf2]/90 font-mono-tabular text-hud-crisp">
                   Space Start · R Reset · C Camera · F Fullscreen
@@ -1608,7 +1606,7 @@ export default function App() {
 
               {!dockCollapsed && (
                 <div className="pointer-events-auto w-full max-w-[980px] rounded-2xl border border-[#f5d27a]/30 bg-[#12161e]/95 p-2.5 sm:p-4 shadow-[0_20px_56px_rgba(0,0,0,0.62)]">
-                  {/* Optional inline race duration bar: 30s, 1m, 2m, 5m, 10m, 15m, 30m + Custom */}
+                  {/* Optional inline race duration bar: 30s, 1m, 2m, 5m, 10m, 15m, 20m, 30m + Custom */}
                   {showCustomDuration && (
                     <div className="mb-2.5 space-y-2.5 border-b border-white/10 pb-2.5">
                       <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">

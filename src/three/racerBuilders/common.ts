@@ -38,10 +38,10 @@ export function cachedGeo<T extends THREE.BufferGeometry>(key: string, build: ()
   return g;
 }
 
-/** Smooth fast sphere (capped at 18x13 to stay crisp without mobile/SwiftShader triangle bloat) */
-export function getSphereGeo(r: number, ws = 12, hs = 9): THREE.SphereGeometry {
-  const cws = Math.min(Math.max(6, ws), 18);
-  const chs = Math.min(Math.max(4, hs), 13);
+/** Smooth high-craft sphere for curved sculpted racer bodies and heads */
+export function getSphereGeo(r: number, ws = 18, hs = 14): THREE.SphereGeometry {
+  const cws = Math.min(Math.max(8, ws), 28);
+  const chs = Math.min(Math.max(6, hs), 20);
   return cachedGeo(`sph:${r.toFixed(3)}:${cws}:${chs}`, () => new THREE.SphereGeometry(r, cws, chs));
 }
 
@@ -56,10 +56,10 @@ export function getRoundedBoxGeo(
   h: number,
   d: number,
   radius = 0.05,
-  curveSegments = 1
+  curveSegments = 2
 ): THREE.BufferGeometry {
   const r = Math.min(radius, w * 0.45, h * 0.45, d * 0.45);
-  const segs = Math.min(Math.max(1, curveSegments), 2);
+  const segs = Math.min(Math.max(1, curveSegments), 3);
   const key = `rbox:${w.toFixed(3)}:${h.toFixed(3)}:${d.toFixed(3)}:${r.toFixed(3)}:${segs}`;
   return cachedGeo(key, () => {
     const hw = Math.max(0.01, w * 0.5 - r);
@@ -88,25 +88,25 @@ export function getRoundedBoxGeo(
   });
 }
 
-/** Smooth fast cylinder (capped at 16 segments) */
-export function getCylGeo(rt: number, rb: number, h: number, seg = 14): THREE.CylinderGeometry {
-  const cseg = Math.min(Math.max(5, seg), 16);
+/** Smooth cylinder for wheels, necks, crowns, and props */
+export function getCylGeo(rt: number, rb: number, h: number, seg = 18): THREE.CylinderGeometry {
+  const cseg = Math.min(Math.max(6, seg), 24);
   return cachedGeo(
     `cyl:${rt.toFixed(3)}:${rb.toFixed(3)}:${h.toFixed(3)}:${cseg}`,
     () => new THREE.CylinderGeometry(rt, rb, h, cseg)
   );
 }
 
-/** Smooth fast cone (capped at 14 segments) */
-export function getConeGeo(r: number, h: number, seg = 12): THREE.ConeGeometry {
-  const cseg = Math.min(Math.max(5, seg), 14);
+/** Smooth cone for horns, ears, spikes, and hats */
+export function getConeGeo(r: number, h: number, seg = 16): THREE.ConeGeometry {
+  const cseg = Math.min(Math.max(6, seg), 20);
   return cachedGeo(`cone:${r.toFixed(3)}:${h.toFixed(3)}:${cseg}`, () => new THREE.ConeGeometry(r, h, cseg));
 }
 
-/** Smooth fast torus (capped at 9x18 segments) */
-export function getTorusGeo(r: number, tube: number, rs = 8, ts = 14, arc = Math.PI * 2): THREE.TorusGeometry {
-  const crs = Math.min(Math.max(5, rs), 9);
-  const cts = Math.min(Math.max(8, ts), 18);
+/** Silky smooth torus for doughnuts, tires, goggle rims, and rings */
+export function getTorusGeo(r: number, tube: number, rs = 12, ts = 22, arc = Math.PI * 2): THREE.TorusGeometry {
+  const crs = Math.min(Math.max(6, rs), 14);
+  const cts = Math.min(Math.max(10, ts), 28);
   return cachedGeo(
     `tor:${r.toFixed(3)}:${tube.toFixed(3)}:${crs}:${cts}:${arc.toFixed(3)}`,
     () => new THREE.TorusGeometry(r, tube, crs, cts, arc)
@@ -154,15 +154,22 @@ export function makeMat(
     );
   }
 
-  // Strip expensive mobile Uber-shader toggles when extra params are supplied
-  const { clearcoat: _cc, clearcoatRoughness: _ccr, anisotropy: _an, sheen: _sh, sheenRoughness: _shr, sheenColor: _shc, reflectivity: _rf, ...stdExtra } = extra;
-  void _cc; void _ccr; void _an; void _sh; void _shr; void _shc; void _rf;
+  const hasPhys = extra.clearcoat !== undefined || extra.sheen !== undefined || extra.reflectivity !== undefined || extra.iridescence !== undefined;
+  if (hasPhys) {
+    return new THREE.MeshPhysicalMaterial({
+      color,
+      roughness,
+      metalness,
+      envMapIntensity: isMetallic ? 1.9 : isGlossy ? 1.65 : 1.25,
+      ...extra,
+    });
+  }
   return new THREE.MeshStandardMaterial({
     color,
     roughness,
     metalness,
-    envMapIntensity: isMetallic ? 1.85 : isGlossy ? 1.45 : 1.15,
-    ...stdExtra,
+    envMapIntensity: isMetallic ? 1.85 : isGlossy ? 1.48 : 1.18,
+    ...extra,
   });
 }
 
@@ -389,8 +396,8 @@ export function makeWoodMat(color = '#784421'): THREE.MeshStandardMaterial {
   });
 }
 
-/** Fast textured woven fur / organic felt with crisp normal relief */
-export function makeFurMat(baseHex: string, sheenHex = '#fff5e6', roughness = 0.84): THREE.MeshStandardMaterial {
+/** Rich velvety fur / organic felt with crisp normal relief and warm specular response */
+export function makeFurMat(baseHex: string, sheenHex = '#fff5e6', roughness = 0.68): THREE.MeshStandardMaterial {
   return cachedMat(`fur:${colorKey(baseHex)}:${colorKey(sheenHex)}:${roughness.toFixed(2)}`, () => {
     const set = createClothTexturePair(baseHex, baseHex, sheenHex, 4, 'felt');
     set.map.userData.sharedAsset = true;
@@ -399,30 +406,30 @@ export function makeFurMat(baseHex: string, sheenHex = '#fff5e6', roughness = 0.
     return new THREE.MeshStandardMaterial({
       map: set.map,
       normalMap: set.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.75, 0.75),
       roughnessMap: set.roughnessMap,
-      roughness,
-      metalness: 0.02,
-      envMapIntensity: 1.2,
+      roughness: Math.min(roughness, 0.74),
+      metalness: 0.04,
+      envMapIntensity: 1.42,
     });
   });
 }
 
-/** Crisp glossy eye material (zero heavy clearcoat shader) */
+/** Crisp glossy eye material */
 export function makeEyeMat(colorHex = '#101218'): THREE.MeshStandardMaterial {
   return cachedMat(
     `eye:${colorKey(colorHex)}`,
     () =>
       new THREE.MeshStandardMaterial({
         color: colorHex,
-        roughness: 0.06,
-        metalness: 0.12,
-        envMapIntensity: 2.0,
+        roughness: 0.04,
+        metalness: 0.14,
+        envMapIntensity: 2.2,
       })
   );
 }
 
-/** Expressive sculpted eye (2 crisp draw calls instead of 5 — cuts 180+ draw calls per race!) */
+/** Expressive Pixar-style sculpted eye: sclera, vibrant iris, dark pupil, bright specular catchlight & warm eyelid */
 export function addEye(
   parent: THREE.Object3D,
   x: number,
@@ -431,14 +438,29 @@ export function addEye(
   radius = 0.068,
   irisHex = '#111622'
 ): void {
-  const sclera = new THREE.Mesh(getSphereGeo(radius * 1.12, 10, 8), makeMat('#ffffff', 0.08, 0.02));
+  const sclera = new THREE.Mesh(getSphereGeo(radius * 1.15, 16, 12), makeMat('#ffffff', 0.05, 0.02));
   sclera.position.set(x, y, z);
   parent.add(sclera);
 
-  const iris = new THREE.Mesh(getSphereGeo(radius * 0.72, 10, 8), makeEyeMat(irisHex));
-  iris.position.set(x + radius * 0.56, y + radius * 0.04, z);
-  iris.scale.set(0.62, 1.0, 1.0);
+  const iris = new THREE.Mesh(getSphereGeo(radius * 0.76, 14, 10), makeEyeMat(irisHex));
+  iris.position.set(x + radius * 0.56, y + radius * 0.02, z);
+  iris.scale.set(0.58, 1.02, 1.02);
   parent.add(iris);
+
+  const pupil = new THREE.Mesh(getSphereGeo(radius * 0.44, 12, 8), makeEyeMat('#090b10'));
+  pupil.position.set(x + radius * 0.76, y + radius * 0.01, z);
+  pupil.scale.set(0.42, 0.96, 0.96);
+  parent.add(pupil);
+
+  const catchlightMat = cachedMat('eye_catchlight', () => new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    emissive: '#ffffff',
+    emissiveIntensity: 0.85,
+    roughness: 0.04,
+  }));
+  const glint = new THREE.Mesh(getSphereGeo(radius * 0.22, 8, 6), catchlightMat);
+  glint.position.set(x + radius * 0.82, y + radius * 0.34, z + (z >= 0 ? radius * 0.22 : -radius * 0.22));
+  parent.add(glint);
 }
 
 export function addEyePair(

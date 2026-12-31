@@ -140,92 +140,381 @@ export function buildFantasyRacer(
   }
 
   if (archetype === 'dragon') {
-    // 10 distinct dragon colorways (scales, belly, wings, horns, eye glow)
+    // 12 rich dragon colorways (scales, belly armor, wing membrane, horns/bone, eye/ember glow)
     const palettes = [
-      ['#d92138', '#fbbf24', '#f97316', '#fde68a', '#f59e0b'],
-      ['#059669', '#fde68a', '#34d399', '#fef08a', '#facc15'],
-      ['#1d4ed8', '#bae6fd', '#38bdf8', '#e0f2fe', '#7dd3fc'],
-      ['#7c3aed', '#f5d0fe', '#c084fc', '#fde68a', '#f472b6'],
-      ['#ea580c', '#fef08a', '#fb923c', '#fde047', '#fef08a'],
-      ['#0f172a', '#cbd5e1', '#dc2626', '#fbbf24', '#ef4444'],
-      ['#be185d', '#fbcfe8', '#f472b6', '#fde68a', '#fbcfe8'],
-      ['#b45309', '#fef3c7', '#fbbf24', '#fffbeb', '#fde047'],
-      ['#0e7490', '#cffafe', '#22d3ee', '#fde68a', '#67e8f9'],
-      ['#4d7c0f', '#ecfccb', '#a3e635', '#fef08a', '#fde047'],
+      ['#b91c1c', '#f5c26b', '#ea580c', '#f3e1b4', '#ffb703'], // Crimson Flame
+      ['#065f46', '#d9f99d', '#10b981', '#fef3c7', '#facc15'], // Emerald Wyrm
+      ['#1e40af', '#bfdbfe', '#38bdf8', '#e2e8f0', '#7dd3fc'], // Sapphire Storm
+      ['#5b21b6', '#e9d5ff', '#a855f7', '#fde68a', '#f472b6'], // Amethyst Dusk
+      ['#c2410c', '#fde68a', '#f97316', '#fef08a', '#fb923c'], // Sunfire Ember
+      ['#18181b', '#94a3b8', '#b91c1c', '#d6b25e', '#ff4d4d'], // Obsidian Sovereign
+      ['#9d174d', '#fbcfe8', '#ec4899', '#fef3c7', '#f9a8d4'], // Rose Quartz
+      ['#92400e', '#fef3c7', '#d97706', '#fffbeb', '#fde047'], // Aureate Gold
+      ['#155e75', '#cffafe', '#06b6d4', '#e0f2fe', '#67e8f9'], // Glacial Tide
+      ['#365314', '#ecfccb', '#84cc16', '#fef08a', '#bef264'], // Verdant Moss
+      ['#3730a3', '#c7d2fe', '#6366f1', '#fde68a', '#a5b4fc'], // Royal Cobalt
+      ['#7f1d1d', '#fed7aa', '#dc2626', '#fbbf24', '#ff7b00'], // Volcano Drake
     ] as const;
     const [scaleHex, bellyHex, wingHex, hornHex, eyeHex] = pick(palettes, v);
+    const scaleVar = 0.93 + (v % 5) * 0.036;
+    const hornStyle = v % 3;
+    const tailStyle = (v + 1) % 3;
 
-    const torso = new THREE.Mesh(getSphereGeo(0.52, 28, 20), makeCarPaintMat(scaleHex));
-    torso.scale.set(1.48, 0.92, 0.92);
-    torso.position.y = 0.78;
-    body.add(torso);
+    const dragonGroup = new THREE.Group();
+    dragonGroup.scale.setScalar(scaleVar);
+    body.add(dragonGroup);
 
-    const belly = new THREE.Mesh(getSphereGeo(0.42, 24, 18), makeMat(bellyHex, 0.4, 0.05));
-    belly.scale.set(1.32, 0.54, 0.78);
-    belly.position.set(0.04, 0.62, 0);
-    body.add(belly);
-
-    // Dorsal ridge spikes along back
-    const spikeMat = makeGoldMat(hornHex);
-    [-0.4, -0.14, 0.12, 0.36].forEach((sx, i) => {
-      const sp = new THREE.Mesh(getConeGeo(0.065, 0.24 - i * 0.02, 12), spikeMat);
-      sp.position.set(sx, 1.24 + (i === 1 ? 0.04 : 0), 0);
-      sp.rotation.z = 0.3;
-      body.add(sp);
+    const scaleMat = makeCarPaintMat(scaleHex);
+    const bellyMat = makeMat(bellyHex, 0.42, 0.08, { sheen: 0.35 });
+    const hornMat = makeMat(hornHex, 0.32, 0.24, { clearcoat: 0.45 });
+    const clawMat = makeMat('#1f1a18', 0.28, 0.32, { clearcoat: 0.6 });
+    const membraneMat = makeMat(wingHex, 0.46, 0.06, {
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.94,
+      emissive: new THREE.Color(wingHex),
+      emissiveIntensity: 0.14,
+      sheen: 0.45,
+    });
+    const emberMat = new THREE.MeshStandardMaterial({
+      color: eyeHex,
+      emissive: new THREE.Color(eyeHex),
+      emissiveIntensity: 1.85,
+      roughness: 0.18,
+      toneMapped: false,
     });
 
-    // Sculpted neck, horned skull & snout
-    const neck = new THREE.Mesh(getCylGeo(0.18, 0.26, 0.58, 24), makeCarPaintMat(scaleHex));
-    neck.position.set(0.6, 1.12, 0);
-    neck.rotation.z = -0.38;
-    head.add(neck);
+    // Helper: articulated bent dragon leg with muscular thigh, shin, ankle, and 3 sharp curved talons
+    const makeDragonLeg = (x: number, y: number, z: number, isFront: boolean): THREE.Group => {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(x, y, z);
 
-    const headSkull = new THREE.Mesh(getSphereGeo(0.28, 24, 18), makeCarPaintMat(scaleHex));
-    headSkull.position.set(0.78, 1.36, 0);
-    head.add(headSkull);
+      const thigh = new THREE.Mesh(getSphereGeo(isFront ? 0.165 : 0.21, 20, 14), scaleMat);
+      thigh.scale.set(isFront ? 1.05 : 1.24, 1.38, 0.86);
+      thigh.position.set(isFront ? -0.02 : -0.05, -0.14, 0);
+      thigh.rotation.z = isFront ? 0.22 : -0.26;
+      legPivot.add(thigh);
 
-    const snout = new THREE.Mesh(getRoundedBoxGeo(0.42, 0.24, 0.32, 0.04, 2), makeCarPaintMat(scaleHex));
-    snout.position.set(1.0, 1.3, 0);
-    head.add(snout);
+      const shin = new THREE.Mesh(getCylGeo(isFront ? 0.085 : 0.095, isFront ? 0.068 : 0.072, 0.38, 14), scaleMat);
+      shin.position.set(isFront ? 0.04 : -0.1, -0.4, 0);
+      shin.rotation.z = isFront ? -0.28 : 0.34;
+      legPivot.add(shin);
 
-    [-0.14, 0.14].forEach((zOff) => {
-      const horn = new THREE.Mesh(getConeGeo(0.07, 0.38, 16), makeGoldMat(hornHex));
-      horn.position.set(0.66, 1.56, zOff);
-      horn.rotation.z = 0.55;
-      head.add(horn);
+      const ankle = new THREE.Mesh(getSphereGeo(0.075, 14, 10), scaleMat);
+      ankle.position.set(isFront ? 0.1 : -0.02, -0.58, 0);
+      legPivot.add(ankle);
+
+      const foot = new THREE.Mesh(getRoundedBoxGeo(0.22, 0.08, 0.18, 0.03, 2), scaleMat);
+      foot.position.set(isFront ? 0.16 : 0.06, -0.63, 0);
+      legPivot.add(foot);
+
+      [-0.065, 0, 0.065].forEach((cz, idx) => {
+        const talon = new THREE.Mesh(getConeGeo(0.028, idx === 1 ? 0.15 : 0.125, 10), clawMat);
+        talon.position.set((isFront ? 0.28 : 0.18) + (idx === 1 ? 0.02 : 0), -0.63, cz);
+        talon.rotation.z = -Math.PI * 0.46;
+        talon.rotation.y = (idx - 1) * -0.18;
+        legPivot.add(talon);
+      });
+
+      const heelSpur = new THREE.Mesh(getConeGeo(0.024, 0.09, 8), clawMat);
+      heelSpur.position.set(isFront ? 0.04 : -0.06, -0.61, 0);
+      heelSpur.rotation.z = Math.PI * 0.42;
+      legPivot.add(heelSpur);
+
+      dragonGroup.add(legPivot);
+      return legPivot;
+    };
+
+    // Sculpted arched torso + deep muscular barrel chest + tapered hips
+    const torso = new THREE.Mesh(getSphereGeo(0.46, 28, 20), scaleMat);
+    torso.scale.set(1.56, 0.88, 0.86);
+    torso.position.set(0.0, 0.9, 0);
+    torso.rotation.z = 0.1;
+    dragonGroup.add(torso);
+
+    const chest = new THREE.Mesh(getSphereGeo(0.39, 24, 18), scaleMat);
+    chest.scale.set(1.16, 1.02, 0.92);
+    chest.position.set(0.44, 1.0, 0);
+    chest.rotation.z = -0.14;
+    dragonGroup.add(chest);
+
+    const pelvis = new THREE.Mesh(getSphereGeo(0.34, 22, 16), scaleMat);
+    pelvis.scale.set(1.14, 0.86, 0.84);
+    pelvis.position.set(-0.46, 0.84, 0);
+    dragonGroup.add(pelvis);
+
+    // Ribbed segmented belly armor plates
+    for (let i = 0; i < 6; i++) {
+      const t = i / 5;
+      const plate = new THREE.Mesh(getSphereGeo(0.24 - Math.abs(t - 0.52) * 0.09, 18, 12), bellyMat);
+      plate.scale.set(0.86, 0.34, 1.08 - Math.abs(t - 0.5) * 0.32);
+      plate.position.set(-0.42 + t * 0.92, 0.64 + t * 0.08, 0);
+      plate.rotation.z = 0.12 + t * 0.22;
+      dragonGroup.add(plate);
+    }
+
+    // Four articulated clawed legs
+    const fl = makeDragonLeg(0.44, 0.72, 0.31, true);
+    const fr = makeDragonLeg(0.44, 0.72, -0.31, true);
+    const rl = makeDragonLeg(-0.42, 0.7, 0.33, false);
+    const rr = makeDragonLeg(-0.42, 0.7, -0.33, false);
+
+    // Sweeping S-curved muscular neck (built from smooth curved segments)
+    const headPivot = new THREE.Group();
+    dragonGroup.add(headPivot);
+
+    const neckPts = [
+      new THREE.Vector3(0.56, 1.02, 0),
+      new THREE.Vector3(0.76, 1.24, 0),
+      new THREE.Vector3(0.82, 1.56, 0),
+      new THREE.Vector3(0.96, 1.72, 0),
+    ];
+    for (let i = 0; i < neckPts.length - 1; i++) {
+      const a = neckPts[i];
+      const b = neckPts[i + 1];
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      const len = a.distanceTo(b) * 1.22;
+      const rBot = 0.25 - i * 0.036;
+      const rTop = 0.21 - i * 0.032;
+      const seg = new THREE.Mesh(getCylGeo(rTop, rBot, len, 20), scaleMat);
+      seg.position.copy(mid);
+      seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      headPivot.add(seg);
+
+      const throatPlate = new THREE.Mesh(getSphereGeo(rBot * 0.74, 14, 10), bellyMat);
+      throatPlate.scale.set(0.55, 0.9, 0.9);
+      throatPlate.position.set(mid.x + 0.12, mid.y - 0.06, 0);
+      throatPlate.rotation.z = -0.35;
+      headPivot.add(throatPlate);
+    }
+
+    // Sculpted angular dragon head with brow ridges, flared snout, lower jaw, fangs & ember throat
+    const cranium = new THREE.Mesh(getSphereGeo(0.24, 24, 18), scaleMat);
+    cranium.scale.set(1.24, 0.88, 0.92);
+    cranium.position.set(1.04, 1.72, 0);
+    headPivot.add(cranium);
+
+    const upperJaw = new THREE.Mesh(getRoundedBoxGeo(0.46, 0.16, 0.25, 0.05, 2), scaleMat);
+    upperJaw.position.set(1.32, 1.71, 0);
+    upperJaw.rotation.z = -0.05;
+    headPivot.add(upperJaw);
+
+    const lowerJaw = new THREE.Mesh(getRoundedBoxGeo(0.38, 0.1, 0.21, 0.035, 2), bellyMat);
+    lowerJaw.position.set(1.28, 1.57, 0);
+    lowerJaw.rotation.z = -0.22;
+    headPivot.add(lowerJaw);
+
+    const emberThroat = new THREE.Mesh(getSphereGeo(0.085, 12, 10), emberMat);
+    emberThroat.scale.set(1.4, 0.55, 0.85);
+    emberThroat.position.set(1.26, 1.63, 0);
+    headPivot.add(emberThroat);
+
+    // Flared nostrils + brow ridges + gleaming ivory fangs
+    [-0.075, 0.075].forEach((zOff) => {
+      const nostril = new THREE.Mesh(getSphereGeo(0.042, 10, 8), scaleMat);
+      nostril.position.set(1.48, 1.78, zOff);
+      headPivot.add(nostril);
+
+      const brow = new THREE.Mesh(getRoundedBoxGeo(0.22, 0.06, 0.08, 0.025, 1), scaleMat);
+      brow.position.set(1.1, 1.84, zOff * 2.1);
+      brow.rotation.z = -0.26;
+      brow.rotation.y = zOff > 0 ? -0.18 : 0.18;
+      headPivot.add(brow);
+
+      const fangTop = new THREE.Mesh(getConeGeo(0.022, 0.085, 8), hornMat);
+      fangTop.position.set(1.43, 1.62, zOff * 1.1);
+      fangTop.rotation.z = Math.PI;
+      headPivot.add(fangTop);
+
+      const cheekSpikes = new THREE.Mesh(getConeGeo(0.038, 0.18, 10), hornMat);
+      cheekSpikes.position.set(0.92, 1.66, zOff * 2.6);
+      cheekSpikes.rotation.z = Math.PI * 0.58;
+      cheekSpikes.rotation.y = zOff > 0 ? -0.35 : 0.35;
+      headPivot.add(cheekSpikes);
     });
 
-    addEyePair(head, 0.88, 1.4, 0.15, 0.058, eyeHex);
+    addEyePair(headPivot, 1.16, 1.76, 0.155, 0.056, eyeHex);
 
-    // Ribbed leather bat wings with bone spars
-    const wingMat = makeMat(wingHex, 0.52, 0.08);
-    const sparMat = makeCarPaintMat(scaleHex);
-    const wingL = new THREE.Group();
-    wingL.position.set(-0.08, 1.18, 0.5);
-    const memL = new THREE.Mesh(getRoundedBoxGeo(0.68, 0.05, 0.94, 0.02, 2), wingMat);
-    memL.position.set(-0.06, 0.06, 0.38);
-    memL.rotation.x = 0.3;
-    const sparL = new THREE.Mesh(getCylGeo(0.035, 0.045, 0.98, 10), sparMat);
-    sparL.rotation.x = Math.PI * 0.5 - 0.3;
-    sparL.position.set(0.24, 0.08, 0.38);
-    wingL.add(memL, sparL);
+    // 3 distinct swept horn silhouettes per racer
+    [-0.125, 0.125].forEach((zOff) => {
+      const sgn = zOff > 0 ? 1 : -1;
+      const hornA = new THREE.Mesh(getConeGeo(0.055, hornStyle === 0 ? 0.52 : 0.38, 12), hornMat);
+      hornA.position.set(0.88, 1.92, zOff);
+      hornA.rotation.z = hornStyle === 1 ? 0.85 : 0.72;
+      hornA.rotation.x = sgn * -0.28;
+      headPivot.add(hornA);
 
-    const wingR = wingL.clone();
-    wingR.position.z = -0.5;
-    wingR.scale.z = -1;
-    body.add(wingL, wingR);
+      if (hornStyle === 2) {
+        // Forked stag tine
+        const tine = new THREE.Mesh(getConeGeo(0.028, 0.22, 8), hornMat);
+        tine.position.set(0.82, 2.02, zOff * 1.25);
+        tine.rotation.z = 0.25;
+        tine.rotation.x = sgn * -0.45;
+        headPivot.add(tine);
+      } else if (hornStyle === 1) {
+        // Curled ram tip
+        const tip = new THREE.Mesh(getConeGeo(0.036, 0.26, 10), hornMat);
+        tip.position.set(0.7, 1.96, zOff * 1.55);
+        tip.rotation.z = 1.65;
+        tip.rotation.x = sgn * 0.2;
+        headPivot.add(tip);
+      }
+    });
 
-    // Tapering tail with barb
-    const tail = new THREE.Mesh(getConeGeo(0.15, 0.96, 20), makeCarPaintMat(scaleHex));
-    tail.rotation.z = Math.PI * 0.52;
-    tail.position.set(-0.96, 0.72, 0);
-    const arrowBarb = new THREE.Mesh(getConeGeo(0.12, 0.26, 14), makeGoldMat(hornHex));
-    arrowBarb.position.set(-1.46, 0.78, 0);
-    arrowBarb.rotation.z = -Math.PI * 0.5;
-    body.add(tail, arrowBarb);
+    // Continuous dorsal crest spines along neck, back, and tail
+    const dorsalCoords: [number, number, number, THREE.Object3D][] = [
+      [0.82, 1.76, 0.16, headPivot],
+      [0.72, 1.58, 0.18, headPivot],
+      [0.64, 1.38, 0.19, headPivot],
+      [0.4, 1.38, 0.22, dragonGroup],
+      [0.18, 1.36, 0.26, dragonGroup],
+      [-0.04, 1.31, 0.24, dragonGroup],
+      [-0.26, 1.24, 0.21, dragonGroup],
+      [-0.48, 1.15, 0.18, dragonGroup],
+    ];
+    dorsalCoords.forEach(([sx, sy, sh, tgt]) => {
+      const sp = new THREE.Mesh(getConeGeo(0.048, sh, 10), hornMat);
+      sp.position.set(sx, sy, 0);
+      sp.rotation.z = 0.48;
+      tgt.add(sp);
+    });
 
-    addBibPlate(body, bibNum, primary, 0.05, 0.78, 0.48, 0.38, 0.24);
-    return { root, body, head, leftArm: wingL, rightArm: wingR, tail, labelAnchorY: 2.02 };
+    // Sculpted scalloped bat-membrane wings with articulated arm, forearm, thumb claw & 4 radiating finger bones
+    const wingMembraneGeo = cachedGeo('dragon_wing_mem_v2', () => {
+      const shape = new THREE.Shape();
+      // Local X = forward(+)/back(-), Local Y = span outward from shoulder (0..1.75)
+      shape.moveTo(0.28, 0.0);
+      shape.lineTo(0.46, 0.56);
+      shape.lineTo(0.32, 1.28);
+      shape.lineTo(0.08, 1.78);
+      // Scalloped bat-wing trailing arches between the 4 finger tips
+      shape.quadraticCurveTo(-0.08, 1.36, -0.34, 1.48);
+      shape.quadraticCurveTo(-0.34, 1.08, -0.62, 1.04);
+      shape.quadraticCurveTo(-0.48, 0.68, -0.74, 0.54);
+      shape.quadraticCurveTo(-0.42, 0.34, -0.44, 0.04);
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.028,
+        bevelEnabled: true,
+        bevelThickness: 0.008,
+        bevelSize: 0.008,
+        bevelSegments: 1,
+        curveSegments: 10,
+      });
+      // Rotate so shape Y (span) maps to +Z outward from shoulder, thickness along Y
+      geo.rotateX(Math.PI / 2);
+      return geo;
+    });
+
+    const buildWing = (isLeft: boolean): THREE.Group => {
+      const wGroup = new THREE.Group();
+      wGroup.position.set(0.22, 1.22, isLeft ? 0.32 : -0.32);
+
+      const wingCore = new THREE.Group();
+      if (!isLeft) wingCore.scale.z = -1;
+      wGroup.add(wingCore);
+
+      const membrane = new THREE.Mesh(wingMembraneGeo, membraneMat);
+      membrane.rotation.x = -0.22;
+      wingCore.add(membrane);
+
+      // Helper bone strut between two local points on the wing plane
+      const addBone = (ax: number, az: number, bx: number, bz: number, rA: number, rB: number) => {
+        const p1 = new THREE.Vector3(ax, -az * Math.sin(-0.22), az * Math.cos(-0.22));
+        const p2 = new THREE.Vector3(bx, -bz * Math.sin(-0.22), bz * Math.cos(-0.22));
+        const len = p1.distanceTo(p2);
+        const bone = new THREE.Mesh(getCylGeo(rB, rA, len, 10), scaleMat);
+        bone.position.copy(p1).add(p2).multiplyScalar(0.5);
+        bone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p2.clone().sub(p1).normalize());
+        wingCore.add(bone);
+      };
+
+      // Muscular shoulder-elbow-wrist leading arm + 4 radiating finger spars
+      addBone(0.24, 0.0, 0.44, 0.56, 0.068, 0.052);
+      addBone(0.44, 0.56, 0.3, 1.26, 0.052, 0.04);
+      addBone(0.3, 1.26, 0.08, 1.78, 0.036, 0.016);
+      addBone(0.3, 1.26, -0.34, 1.48, 0.032, 0.014);
+      addBone(0.3, 1.26, -0.62, 1.04, 0.03, 0.014);
+      addBone(0.3, 1.26, -0.74, 0.54, 0.028, 0.013);
+
+      // Forward wrist claw thumb
+      const thumbClaw = new THREE.Mesh(getConeGeo(0.034, 0.16, 10), hornMat);
+      thumbClaw.position.set(0.42, 0.28, 1.24);
+      thumbClaw.rotation.z = -Math.PI * 0.38;
+      wingCore.add(thumbClaw);
+
+      return wGroup;
+    };
+
+    const wingL = buildWing(true);
+    const wingR = buildWing(false);
+    // Heroic slightly raised V-pose at rest
+    wingL.rotation.x = -0.36;
+    wingR.rotation.x = 0.36;
+    dragonGroup.add(wingL, wingR);
+
+    // Sweeping articulated multi-segment curved tail with distinctive crest tip
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(-0.62, 0.84, 0);
+    dragonGroup.add(tailPivot);
+
+    const tailSegments: [number, number, number, number, number][] = [
+      [-0.24, -0.04, 0.2, 0.145, 0.42],
+      [-0.56, -0.1, 0.145, 0.105, 0.4],
+      [-0.88, -0.08, 0.105, 0.072, 0.4],
+      [-1.18, 0.02, 0.072, 0.042, 0.38],
+    ];
+    tailSegments.forEach(([tx, ty, r1, r2, len], i) => {
+      const seg = new THREE.Mesh(getCylGeo(r2, r1, len, 14), scaleMat);
+      seg.position.set(tx, ty, 0);
+      seg.rotation.z = Math.PI * 0.5 + (i >= 2 ? -0.22 : 0.14);
+      tailPivot.add(seg);
+
+      const spine = new THREE.Mesh(getConeGeo(0.034 - i * 0.005, 0.14 - i * 0.015, 8), hornMat);
+      spine.position.set(tx, ty + r1 * 0.9 + 0.03, 0);
+      spine.rotation.z = 0.65;
+      tailPivot.add(spine);
+    });
+
+    if (tailStyle === 0) {
+      // Classic royal spade tail barb
+      const spade = new THREE.Mesh(getConeGeo(0.14, 0.32, 4), hornMat);
+      spade.scale.set(1.0, 1.0, 0.28);
+      spade.position.set(-1.42, 0.08, 0);
+      spade.rotation.z = Math.PI * 0.46;
+      tailPivot.add(spade);
+    } else if (tailStyle === 1) {
+      // Glowing ember flame plume
+      const plume = new THREE.Mesh(getConeGeo(0.12, 0.36, 12), emberMat);
+      plume.position.set(-1.44, 0.1, 0);
+      plume.rotation.z = Math.PI * 0.46;
+      tailPivot.add(plume);
+    } else {
+      // Twin-blade dragon fin
+      [-0.08, 0.08].forEach((fz) => {
+        const fin = new THREE.Mesh(getConeGeo(0.07, 0.28, 8), membraneMat);
+        fin.scale.set(1.0, 1.0, 0.3);
+        fin.position.set(-1.38, 0.08, fz);
+        fin.rotation.z = Math.PI * 0.45;
+        fin.rotation.y = fz > 0 ? -0.35 : 0.35;
+        tailPivot.add(fin);
+      });
+    }
+
+    addBibPlate(dragonGroup, bibNum, primary, 0.04, 0.94, 0.46, 0.38, 0.24);
+    return {
+      root,
+      body,
+      head: headPivot,
+      leftArm: wingL,
+      rightArm: wingR,
+      leftLeg: fl,
+      rightLeg: fr,
+      rearLeftLeg: rl,
+      rearRightLeg: rr,
+      tail: tailPivot,
+      labelAnchorY: 2.38 * scaleVar,
+    };
   }
 
   if (archetype === 'hot_air_balloon') {

@@ -52,7 +52,7 @@ export function getDefaultState(): PersistedState {
     })),
     selectedEventId: 'safari',
     racerLineupMode: 'category_mix',
-    durationSec: 30,
+    durationSec: 600,
     maxParticipants: 30,
     randomSampleFromPool: true,
     avoidDuplicates: true,

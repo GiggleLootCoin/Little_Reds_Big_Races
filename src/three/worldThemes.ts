@@ -320,12 +320,11 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
         normalMap: sandstoneNorm,
         normalScale: new THREE.Vector2(1.3, 1.3),
         roughness: 0.94,
-        flatShading: true,
       });
       const grassTex = getGrassTuftTexture('#8a8f3e', '#d6be62', '#ffcf48', maxAnisotropy);
       const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.88 });
       const tuftGeo = getCrossedTuftGeo(1.6, 1.25);
-      const mesaGeo = new THREE.CylinderGeometry(8.5, 15.5, 18, 12, 3);
+      const mesaGeo = new THREE.CylinderGeometry(8.5, 15.5, 18, 22, 6);
       const mPos = mesaGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < mPos.count; i++) {
         const vx = mPos.getX(i);
@@ -840,35 +839,136 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
     }
 
     case 'dragonpeak': {
-      const basaltMat = new THREE.MeshStandardMaterial({ color: '#2b2833', roughness: 0.88, flatShading: true });
-      const lavaMat = new THREE.MeshStandardMaterial({ color: '#ff5e1a', emissive: new THREE.Color('#ff4500'), emissiveIntensity: 1.9, toneMapped: false });
-      const towerMat = new THREE.MeshStandardMaterial({ color: '#3b3744', roughness: 0.8 });
-      const spireGeo = createFacetedIcebergGeo(3.6, 12.5);
-      const brazierGeo = new THREE.CylinderGeometry(0.48, 0.32, 2.2, 8);
-      const flameGeo = new THREE.SphereGeometry(0.46, 10, 8);
-      disposables.push(basaltMat, lavaMat, towerMat, spireGeo, brazierGeo, flameGeo);
-      addFlicker(lavaMat, 1.9, 0.45, 0.2, 5.5);
+      // Smooth sculpted volcanic basalt crags, forged-iron fire braziers & fortress battlements (zero flat-shaded pyramids!)
+      const basaltMat = new THREE.MeshStandardMaterial({ color: '#27232d', roughness: 0.84, metalness: 0.08 });
+      const stoneMat = new THREE.MeshStandardMaterial({ color: '#3a3442', roughness: 0.78, metalness: 0.1 });
+      const ironMat = new THREE.MeshStandardMaterial({ color: '#1b1820', roughness: 0.38, metalness: 0.78 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#d4a14a', roughness: 0.28, metalness: 0.85 });
+      const bannerMat = new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.75, side: THREE.DoubleSide });
+      const lavaMat = new THREE.MeshStandardMaterial({
+        color: '#ff6b1a',
+        emissive: new THREE.Color('#ff4500'),
+        emissiveIntensity: 2.1,
+        toneMapped: false,
+      });
+      const flameCoreMat = new THREE.MeshStandardMaterial({
+        color: '#ffe082',
+        emissive: new THREE.Color('#ffb703'),
+        emissiveIntensity: 2.3,
+        toneMapped: false,
+      });
 
-      for (let x = 6; x < trackLength + 6; x += 12) {
+      // Smoothly sculpted organic volcanic basalt column (no flatShading!)
+      const cragGeo = new THREE.CylinderGeometry(1.15, 4.4, 15.5, 22, 10);
+      const cp = cragGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < cp.count; i++) {
+        const vx = cp.getX(i);
+        const vy = cp.getY(i);
+        const vz = cp.getZ(i);
+        const ang = Math.atan2(vz, vx);
+        const hNorm = (vy + 7.75) / 15.5;
+        const strata = 1 + Math.sin(hNorm * Math.PI * 5.2) * 0.08 + Math.sin(ang * 5.0 + hNorm * 3.1) * 0.14;
+        const ridge = 1 + Math.cos(ang * 3.0 - hNorm * 2.4) * 0.11;
+        cp.setX(i, vx * strata * ridge);
+        cp.setZ(i, vz * strata * ridge);
+      }
+      cragGeo.computeVertexNormals();
+
+      const pedBaseGeo = new THREE.CylinderGeometry(0.46, 0.62, 0.34, 14);
+      const pedShaftGeo = new THREE.CylinderGeometry(0.2, 0.3, 1.55, 14);
+      const bowlGeo = new THREE.CylinderGeometry(0.68, 0.28, 0.48, 16);
+      const emberBedGeo = new THREE.CylinderGeometry(0.56, 0.52, 0.12, 16);
+      const flameOuterGeo = new THREE.ConeGeometry(0.42, 0.96, 12);
+      const flameInnerGeo = new THREE.ConeGeometry(0.22, 0.62, 10);
+      const turretGeo = new THREE.CylinderGeometry(2.2, 2.55, 11.5, 18);
+      const parapetGeo = new THREE.CylinderGeometry(2.55, 2.35, 1.1, 18);
+      const slitGeo = new THREE.BoxGeometry(0.32, 1.05, 0.24);
+      const bannerGeo = new THREE.PlaneGeometry(1.15, 2.9);
+
+      disposables.push(
+        basaltMat,
+        stoneMat,
+        ironMat,
+        goldMat,
+        bannerMat,
+        lavaMat,
+        flameCoreMat,
+        cragGeo,
+        pedBaseGeo,
+        pedShaftGeo,
+        bowlGeo,
+        emberBedGeo,
+        flameOuterGeo,
+        flameInnerGeo,
+        turretGeo,
+        parapetGeo,
+        slitGeo,
+        bannerGeo
+      );
+      addFlicker(lavaMat, 2.0, 0.45, 0.2, 5.2);
+      addFlicker(flameCoreMat, 2.2, 0.4, 1.1, 6.8);
+
+      // Ornate forged-iron pedestal braziers lining both sides of the arena
+      for (let x = 6; x < trackLength + 6; x += 14) {
         const tp = sampleAt(x);
         for (const side of [-1, 1]) {
-          const z = tp.z + side * (halfWidth + 3.2);
-          const br = new THREE.Mesh(brazierGeo, towerMat);
-          br.position.set(x, tp.y + 1.1, z);
-          const fl = new THREE.Mesh(flameGeo, lavaMat);
-          fl.position.set(x, tp.y + 2.45, z);
-          addBobber(fl, tp.y + 2.45, 0.08, 6.2, x + side);
-          parent.add(br, fl);
+          const z = tp.z + side * (halfWidth + 3.0);
+          const brazier = new THREE.Group();
+          brazier.position.set(x, tp.y, z);
 
-          if (side < 0) {
-            const sp = new THREE.Mesh(spireGeo, basaltMat);
-            const sc = 0.8 + rng(x + side) * 0.9;
-            sp.scale.set(sc, sc * 1.1, sc);
-            sp.position.set(x + 4, tp.y + 4.5 * sc, tp.z + side * (halfWidth + 12 + rng(x * 2) * 8));
-            parent.add(sp);
-          }
+          const base = new THREE.Mesh(pedBaseGeo, stoneMat);
+          base.position.y = 0.17;
+          const shaft = new THREE.Mesh(pedShaftGeo, ironMat);
+          shaft.position.y = 1.05;
+          const bowl = new THREE.Mesh(bowlGeo, ironMat);
+          bowl.position.y = 1.98;
+          const embers = new THREE.Mesh(emberBedGeo, lavaMat);
+          embers.position.y = 2.22;
+          const flameOut = new THREE.Mesh(flameOuterGeo, lavaMat);
+          flameOut.position.y = 2.66;
+          const flameIn = new THREE.Mesh(flameInnerGeo, flameCoreMat);
+          flameIn.position.y = 2.54;
+          addBobber(flameOut, 2.66, 0.06, 7.2, x + side);
+          addBobber(flameIn, 2.54, 0.05, 8.8, x + side + 1.3);
+
+          brazier.add(base, shaft, bowl, embers, flameOut, flameIn);
+          parent.add(brazier);
         }
       }
+
+      // Sculpted volcanic basalt spires & distant stone fortress turrets along the far cliffside
+      for (let x = 10; x < trackLength + 12; x += 22) {
+        const tp = sampleAt(x);
+        const zCliff = tp.z - (halfWidth + 15.5 + rng(x * 1.9) * 6.5);
+        const crag = new THREE.Mesh(cragGeo, basaltMat);
+        const sc = 0.72 + rng(x + 3) * 0.65;
+        crag.scale.set(sc * 1.25, sc * 0.92, sc);
+        crag.position.set(x, tp.y + 5.6 * sc, zCliff);
+        crag.rotation.y = rng(x * 3.7) * Math.PI * 2;
+        parent.add(crag);
+
+        // Alternate fortress watch-turrets with ember slit windows & banners
+        if ((Math.round(x) / 22) % 2 === 0) {
+          const tz = tp.z - (halfWidth + 11.2);
+          const turret = new THREE.Group();
+          turret.position.set(x + 9, tp.y, tz);
+          const body = new THREE.Mesh(turretGeo, stoneMat);
+          body.position.y = 5.4;
+          const cap = new THREE.Mesh(parapetGeo, stoneMat);
+          cap.position.y = 11.1;
+          const trimRing = new THREE.Mesh(new THREE.TorusGeometry(2.52, 0.09, 8, 22), goldMat);
+          trimRing.rotation.x = Math.PI / 2;
+          trimRing.position.y = 10.6;
+          disposables.push(trimRing.geometry);
+          const slit = new THREE.Mesh(slitGeo, lavaMat);
+          slit.position.set(0, 7.6, 2.24);
+          const banner = new THREE.Mesh(bannerGeo, bannerMat);
+          banner.position.set(0, 8.8, 2.48);
+          turret.add(body, cap, trimRing, slit, banner);
+          parent.add(turret);
+        }
+      }
+
       const s16 = sampleAt(16);
       addSignpost(16, s16.y, s16.z - halfWidth - 2.6, 0.3 + s16.yaw, 'DRAGON PEAK', '#5c1414', '#ffe9b8', '#ff6d1f');
       break;
@@ -1490,7 +1590,7 @@ export function addWorldScenery(ctx: WorldBuilderCtx): void {
     case 'dirtarena': {
       const sandstoneTex = createDesertSandstoneTexture(maxAnisotropy);
       const sandstoneNorm = createSandstoneNormalTexture(maxAnisotropy);
-      const rockMat = new THREE.MeshStandardMaterial({ map: sandstoneTex, normalMap: sandstoneNorm, roughness: 0.94, flatShading: true });
+      const rockMat = new THREE.MeshStandardMaterial({ map: sandstoneTex, normalMap: sandstoneNorm, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 0.94 });
       const standMat = new THREE.MeshStandardMaterial({ color: '#4d3a2c', roughness: 0.85 });
       const roofMat = new THREE.MeshStandardMaterial({ color: '#d96b1f', roughness: 0.55 });
       const ledMat = new THREE.MeshStandardMaterial({ color: '#ffd97a', emissive: new THREE.Color('#ffaa28'), emissiveIntensity: 1.5, toneMapped: false });

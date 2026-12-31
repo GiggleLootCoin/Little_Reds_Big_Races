@@ -29,14 +29,14 @@ export const EVENT_ARTWORK: Record<RaceThemeId, string> = {
   kitchen: `${import.meta.env.BASE_URL}images/race-worlds/kitchen.webp`,
   kettle_teahouse: `${import.meta.env.BASE_URL}images/race-worlds/kettle_teahouse.webp`,
   ice_cream_coast: `${import.meta.env.BASE_URL}images/race-worlds/ice_cream_coast.webp`,
-  banana_run: `${import.meta.env.BASE_URL}images/race-worlds/jungle.webp`,
-  doughnut_bakery: `${import.meta.env.BASE_URL}images/race-worlds/ice_cream_coast.webp`,
-  milk_express: `${import.meta.env.BASE_URL}images/race-worlds/cow_pasture.webp`,
-  panda_grove: `${import.meta.env.BASE_URL}images/race-worlds/jungle.webp`,
-  wizard_spire: `${import.meta.env.BASE_URL}images/race-worlds/dragonpeak.webp`,
-  detective_alley: `${import.meta.env.BASE_URL}images/race-worlds/uber_city.webp`,
-  candle_speedway: `${import.meta.env.BASE_URL}images/race-worlds/dragonpeak.webp`,
-  supercar_gp: `${import.meta.env.BASE_URL}images/race-worlds/speedway.webp`,
+  banana_run: `${import.meta.env.BASE_URL}images/race-worlds/banana_run.jpg`,
+  doughnut_bakery: `${import.meta.env.BASE_URL}images/race-worlds/doughnut_bakery.jpg`,
+  milk_express: `${import.meta.env.BASE_URL}images/race-worlds/milk_express.jpg`,
+  panda_grove: `${import.meta.env.BASE_URL}images/race-worlds/panda_grove.jpg`,
+  wizard_spire: `${import.meta.env.BASE_URL}images/race-worlds/wizard_spire.jpg`,
+  detective_alley: `${import.meta.env.BASE_URL}images/race-worlds/detective_alley.jpg`,
+  candle_speedway: `${import.meta.env.BASE_URL}images/race-worlds/candle_speedway.jpg`,
+  supercar_gp: `${import.meta.env.BASE_URL}images/race-worlds/supercar_gp.jpg`,
 };
 
 interface EventPickerModalProps {

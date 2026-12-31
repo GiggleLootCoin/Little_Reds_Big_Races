@@ -86,6 +86,8 @@ function buildQuadrupedCore(
     saddleColor?: string;
     saddleTrim?: string;
     rainbowMane?: boolean;
+    pearlescent?: boolean;
+    royalBridle?: boolean;
     variantSeed?: number;
   } = {}
 ): RigParts {
@@ -101,8 +103,8 @@ function buildQuadrupedCore(
   const bScale = opts.bodyScale ?? [1.42, 0.88, 0.84];
   const bodyY = legL + 0.36 * bScale[1];
 
-  // Organic muscular torso
-  const fur = makeFurMat(bodyHex, '#fff6eb', 0.84);
+  // Organic muscular torso (iridescent pearl for unicorns, rich satin fur for other quadrupeds)
+  const fur = opts.pearlescent ? makePearlMat(bodyHex) : makeFurMat(bodyHex, '#fff6eb', 0.72);
   const torso = new THREE.Mesh(getSphereGeo(0.48, 32, 24), fur);
   torso.scale.set(bScale[0], bScale[1], bScale[2]);
   torso.position.y = bodyY;
@@ -219,10 +221,34 @@ function buildQuadrupedCore(
   nL.position.set(neckX + 0.12 + hs * 0.74 + snLen * 0.48, neckY + 0.12, hs * 0.14);
   const nR = nL.clone();
   nR.position.z = -hs * 0.14;
-  head.add(nL, nR);
+  // Subtle glossy wet nose glint for lively expressive faces
+  const noseTip = new THREE.Mesh(
+    getSphereGeo(hs * 0.12, 12, 10),
+    makeMat(opts.pearlescent ? '#ff99cc' : '#1b1d24', 0.18, 0.15)
+  );
+  noseTip.scale.set(0.65, 0.72, 1.05);
+  noseTip.position.set(neckX + 0.12 + hs * 0.74 + snLen * 0.58, neckY + 0.13, 0);
+  head.add(nL, nR, noseTip);
 
   addEyePair(head, neckX + 0.12 + hs * 0.6, neckY + 0.26, hs * 0.48, hs * 0.22, opts.eyeColor ?? '#141720');
   addSmileMouth(head, neckX + 0.12 + hs * 0.92, neckY + 0.04, 0, hs * 0.35);
+
+  if (opts.royalBridle) {
+    const goldMat = makeGoldMat('#fbbf24');
+    const collar = new THREE.Mesh(getTorusGeo(0.24, 0.032, 12, 26), goldMat);
+    collar.rotation.x = Math.PI * 0.5;
+    collar.rotation.y = 0.28;
+    collar.position.set(neckX * 0.86, bodyY + 0.24, 0);
+    const chestHarness = new THREE.Mesh(getTorusGeo(0.34, 0.026, 10, 26), goldMat);
+    chestHarness.rotation.y = Math.PI * 0.5;
+    chestHarness.position.set(neckX * 0.56, bodyY + 0.08, 0);
+    const gem = new THREE.Mesh(
+      getSphereGeo(0.068, 16, 12),
+      makeCarPaintMat(opts.eyeColor ?? '#a855f7')
+    );
+    gem.position.set(neckX * 0.86 + 0.22, bodyY + 0.18, 0);
+    head.add(collar, chestHarness, gem);
+  }
 
   if (opts.goggles) {
     const gBand = new THREE.Mesh(getCylGeo(hs * 1.04, hs * 1.04, 0.09, 24), makeChromeMat());
@@ -475,6 +501,8 @@ export function buildAnimalRacer(
       const [coat, muz, mane, eye] = pick(coats, v);
       return buildQuadrupedCore(coat, muz, '#fbbf24', primary, secondary, bibNum, {
         unicornHorn: true,
+        pearlescent: true,
+        royalBridle: true,
         maneHex: mane,
         rainbowMane: v % 2 === 0,
         neckY: 1.46,
@@ -571,13 +599,19 @@ export function buildAnimalRacer(
         ['#b45309', '#fde68a', '#451a03'],
         ['#27272a', '#71717a', '#18181b'],
         ['#d6c3a5', '#f5ede0', '#78573c'],
+        ['#f5efe6', '#d6a47a', '#6b4226'],
       ] as const;
+      const vestCols = ['#dc2626', '#0284c7', '#16a34a', '#9333ea', '#ea580c'];
       const [coat, muz, hoof] = pick(coats, v);
       return buildQuadrupedCore(coat, muz, hoof, primary, secondary, bibNum, {
-        earLen: 0.4,
+        spotsHex: v % 2 === 1 ? hoof : undefined,
+        earLen: 0.36 + (v % 3) * 0.06,
         earDroop: 1,
-        legLen: 0.5,
-        collarColor: primary,
+        legLen: 0.48 + (v % 3) * 0.04,
+        collarColor: v % 3 === 0 ? secondary : primary,
+        saddleColor: v % 3 === 1 ? pick(vestCols, v) : undefined,
+        saddleTrim: secondary,
+        goggles: v % 4 === 2,
         variantSeed: v,
       });
     }
@@ -587,14 +621,19 @@ export function buildAnimalRacer(
         ['#1e293b', '#f1f5f9', '#334155', '#38bdf8'],
         ['#9a5b32', '#fef3c7', '#5c3419', '#0ea5e9'],
         ['#94a3b8', '#ffffff', '#64748b', '#92400e'],
+        ['#e2e8f0', '#ffffff', '#94a3b8', '#0284c7'],
       ] as const;
+      const harnessCols = ['#0284c7', '#dc2626', '#f59e0b', '#10b981'];
       const [coat, muz, hoof, eye] = pick(coats, v);
       return buildQuadrupedCore(coat, muz, hoof, primary, secondary, bibNum, {
-        earLen: 0.28,
+        earLen: 0.25 + (v % 3) * 0.04,
         eyeColor: eye,
-        tailLen: 0.52,
-        legLen: 0.58,
+        tailLen: 0.48 + (v % 2) * 0.08,
+        legLen: 0.56 + (v % 3) * 0.04,
         collarColor: primary,
+        saddleColor: v % 2 === 0 ? pick(harnessCols, v) : undefined,
+        saddleTrim: '#ffffff',
+        goggles: v % 5 === 1,
         variantSeed: v,
       });
     }
@@ -604,16 +643,20 @@ export function buildAnimalRacer(
         ['#1c1917', '#09090b', '#27272a'],
         ['#e7d8c5', '#3f3f46', '#57534e'],
         ['#c2996d', '#292524', '#3d2c1e'],
+        ['#f5e6d3', '#332924', '#57534e'],
       ] as const;
       const [coat, muz, hoof] = pick(coats, v);
       return buildQuadrupedCore(coat, muz, hoof, primary, secondary, bibNum, {
-        bodyScale: [1.18, 0.95, 0.9],
-        snoutLen: 0.15,
+        bodyScale: [1.14 + (v % 3) * 0.05, 0.92 + (v % 2) * 0.06, 0.88 + (v % 2) * 0.04],
+        snoutLen: 0.14 + (v % 2) * 0.03,
         earDroop: 1,
-        earLen: 0.19,
-        legLen: 0.36,
+        earLen: 0.17 + (v % 3) * 0.03,
+        legLen: 0.34 + (v % 2) * 0.04,
         tailLen: 0.24,
-        collarColor: primary,
+        collarColor: v % 2 === 0 ? primary : '#facc15',
+        saddleColor: v % 3 === 2 ? primary : undefined,
+        saddleTrim: secondary,
+        goggles: v % 4 === 0,
         variantSeed: v,
       });
     }
@@ -812,11 +855,26 @@ export function buildAnimalRacer(
   if (archetype === 'duck' || archetype === 'chicken' || archetype === 'penguin') {
     const isDuck = archetype === 'duck';
     const isPen = archetype === 'penguin';
-    const bodyColor = isDuck ? '#8b6a48' : isPen ? '#1c2436' : '#fff5e0';
-    const torso = new THREE.Mesh(getSphereGeo(0.46, 28, 22), makeFurMat(bodyColor, '#ffffff', 0.8));
-    torso.scale.set(isDuck ? 1.35 : 0.94, isPen ? 1.35 : 0.98, 0.9);
+    const duckShellMat = makeMat('#ffd528', 0.16, 0.08, {
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.08,
+    });
+    const bodyColor = isDuck ? '#ffd528' : isPen ? '#1c2436' : '#fff5e0';
+    const torso = new THREE.Mesh(
+      getSphereGeo(0.46, 28, 22),
+      isDuck ? duckShellMat : makeFurMat(bodyColor, '#ffffff', 0.72)
+    );
+    torso.scale.set(isDuck ? 1.36 : 0.94, isPen ? 1.35 : 0.96, isDuck ? 0.95 : 0.9);
     torso.position.y = isPen ? 0.74 : 0.58;
     body.add(torso);
+
+    if (isDuck) {
+      // Cute upturned derby duck tail curl
+      const tail = new THREE.Mesh(getConeGeo(0.18, 0.34, 18), duckShellMat);
+      tail.rotation.z = 0.85;
+      tail.position.set(-0.56, 0.78, 0);
+      body.add(tail);
+    }
 
     if (isPen) {
       const belly = new THREE.Mesh(getSphereGeo(0.38, 24, 18), makeMat('#ffffff', 0.65, 0));
@@ -825,15 +883,39 @@ export function buildAnimalRacer(
       body.add(belly);
     }
 
-    const headColor = isDuck ? '#1c7c54' : bodyColor;
-    const birdHead = new THREE.Mesh(getSphereGeo(0.28, 24, 18), makeMat(headColor, isDuck ? 0.25 : 0.75, 0.1));
-    birdHead.position.set(isDuck ? 0.44 : 0.1, isPen ? 1.36 : 1.05, 0);
+    const headColor = isDuck ? '#ffd528' : bodyColor;
+    const birdHead = new THREE.Mesh(
+      getSphereGeo(isDuck ? 0.3 : 0.28, 26, 20),
+      isDuck ? duckShellMat : makeMat(headColor, 0.75, 0.08)
+    );
+    birdHead.position.set(isDuck ? 0.42 : 0.1, isPen ? 1.36 : 1.06, 0);
     head.add(birdHead);
 
     if (isPen) {
       const gog = new THREE.Mesh(getCylGeo(0.28, 0.28, 0.09, 24), makeChromeMat());
       gog.position.set(0.1, 1.42, 0);
       head.add(gog);
+    } else if (isDuck && v % 3 === 0) {
+      // Sporty racing swim goggles on select derby ducks
+      const strapColors = ['#0ea5e9', '#ec4899', '#22c55e', '#8b5cf6'];
+      const gStrap = new THREE.Mesh(getTorusGeo(0.295, 0.03, 10, 26), makeCarPaintMat(strapColors[v % strapColors.length]));
+      gStrap.rotation.x = Math.PI * 0.5;
+      gStrap.position.set(0.42, 1.16, 0);
+      const lensL = new THREE.Mesh(getTorusGeo(0.082, 0.022, 10, 20), makeCarPaintMat(strapColors[v % strapColors.length]));
+      lensL.rotation.y = Math.PI * 0.5;
+      lensL.position.set(0.66, 1.16, 0.14);
+      const lensR = lensL.clone();
+      lensR.position.z = -0.14;
+      const glassMat = makeMat('#bae6fd', 0.08, 0.25, {
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.06,
+      });
+      const glassL = new THREE.Mesh(getCylGeo(0.072, 0.072, 0.02, 18), glassMat);
+      glassL.rotation.z = Math.PI * 0.5;
+      glassL.position.copy(lensL.position);
+      const glassR = glassL.clone();
+      glassR.position.copy(lensR.position);
+      head.add(gStrap, lensL, lensR, glassL, glassR);
     } else if (!isDuck) {
       const comb = new THREE.Mesh(
         getRoundedBoxGeo(0.26, 0.2, 0.08, 0.03, 2),
@@ -843,20 +925,36 @@ export function buildAnimalRacer(
       head.add(comb);
     }
 
-    const bill = new THREE.Mesh(getConeGeo(0.11, 0.3, 16), makeMat('#ff9f1c', 0.35, 0.05));
-    bill.rotation.z = -Math.PI * 0.5;
-    bill.position.set((isDuck ? 0.44 : 0.1) + 0.3, isPen ? 1.32 : 1.02, 0);
-    head.add(bill);
+    if (isDuck) {
+      // Sleek rounded cheerful orange duck bill
+      const billMat = makeMat('#ff6b1a', 0.22, 0.05, {
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.14,
+      });
+      const bill = new THREE.Mesh(getSphereGeo(0.14, 22, 16), billMat);
+      bill.scale.set(1.55, 0.52, 1.15);
+      bill.position.set(0.7, 1.0, 0);
+      const billLip = new THREE.Mesh(getSphereGeo(0.11, 18, 14), billMat);
+      billLip.scale.set(1.35, 0.36, 0.96);
+      billLip.position.set(0.68, 0.94, 0);
+      head.add(bill, billLip);
+    } else {
+      const bill = new THREE.Mesh(getConeGeo(0.11, 0.3, 16), makeMat('#ff9f1c', 0.35, 0.05));
+      bill.rotation.z = -Math.PI * 0.5;
+      bill.position.set(0.4, isPen ? 1.32 : 1.02, 0);
+      head.add(bill);
+    }
 
-    addEyePair(head, (isDuck ? 0.44 : 0.1) + 0.19, isPen ? 1.42 : 1.12, 0.15, 0.058);
+    addEyePair(head, (isDuck ? 0.42 : 0.1) + 0.2, isPen ? 1.42 : 1.14, 0.14, 0.062);
 
-    const wL = makeLimbPivot(body, 0.04, isPen ? 0.98 : 0.74, 0.42, 0.13, 0.04, 0.46, headColor);
-    const wR = makeLimbPivot(body, 0.04, isPen ? 0.98 : 0.74, -0.42, 0.13, 0.04, 0.46, headColor);
-    const lL = makeLimbPivot(body, 0, 0.28, 0.17, 0.07, 0.06, 0.28, '#ff9f1c', '#ff9f1c');
-    const rL = makeLimbPivot(body, 0, 0.28, -0.17, 0.07, 0.06, 0.28, '#ff9f1c', '#ff9f1c');
+    const wL = makeLimbPivot(body, 0.04, isPen ? 0.98 : 0.74, 0.42, 0.13, 0.04, 0.46, isDuck ? '#facc15' : headColor);
+    const wR = makeLimbPivot(body, 0.04, isPen ? 0.98 : 0.74, -0.42, 0.13, 0.04, 0.46, isDuck ? '#facc15' : headColor);
+    const footOrange = isDuck ? '#ff6b1a' : '#ff9f1c';
+    const lL = makeLimbPivot(body, 0, 0.28, 0.17, 0.07, 0.06, 0.28, footOrange, footOrange);
+    const rL = makeLimbPivot(body, 0, 0.28, -0.17, 0.07, 0.06, 0.28, footOrange, footOrange);
     const wakeRing = isDuck ? attachWakeRing(root, 0.88) : undefined;
 
-    addBibPlate(body, bibNum, primary, 0, isPen ? 0.74 : 0.6, 0.44, 0.34, 0.22);
+    addBibPlate(body, bibNum, primary, 0, isPen ? 0.74 : 0.6, 0.46, 0.34, 0.22);
     return {
       root,
       body,

@@ -30,7 +30,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 'compact', classNam
               Little Red&apos;s Big Races
             </h1>
             <div className="mt-1.5 text-xs sm:text-sm font-bold tracking-[0.04em] text-[#fff6df] text-hud-crisp">
-              3D High-Speed Championship Race Arena
+              3D Championship Race Arena
             </div>
           </div>
         </div>

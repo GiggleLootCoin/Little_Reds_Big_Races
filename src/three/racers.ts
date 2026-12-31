@@ -64,7 +64,14 @@ export function createRacerRig(
   const def = RACER_ARCHETYPE_MAP[archetypeId];
   let parts: RigParts;
 
-  if (def.category === 'fantasy') {
+  if (
+    def.category === 'fantasy' ||
+    archetypeId === 'banana' ||
+    archetypeId === 'doughnut' ||
+    archetypeId === 'wizard' ||
+    archetypeId === 'detective' ||
+    archetypeId === 'candle_car'
+  ) {
     parts = buildFantasyRacer(
       archetypeId as
         | 'dragon'
@@ -76,7 +83,12 @@ export function createRacerRig(
         | 'mushroom'
         | 'gnome'
         | 'robot'
-        | 'monster',
+        | 'monster'
+        | 'banana'
+        | 'doughnut'
+        | 'wizard'
+        | 'detective'
+        | 'candle_car',
       primary,
       secondary,
       bibNum
@@ -96,7 +108,8 @@ export function createRacerRig(
         | 'bicycle'
         | 'skateboard'
         | 'shopping_cart'
-        | 'lawn_mower',
+        | 'lawn_mower'
+        | 'supercar',
       primary,
       secondary,
       bibNum
@@ -110,7 +123,8 @@ export function createRacerRig(
         | 'kettle'
         | 'coffee_mug'
         | 'fridge'
-        | 'food_mixer',
+        | 'food_mixer'
+        | 'milk_carton',
       primary,
       secondary,
       bibNum
@@ -191,12 +205,41 @@ export function animateRacerRig(
       rig.head.rotation.y = Math.sin(elapsed * 1.25 + ph) * 0.15;
       rig.head.rotation.z = Math.cos(elapsed * 1.6 + ph) * 0.04;
     }
+    if (archetypeId === 'dragon') {
+      const idleFlap = Math.sin(elapsed * 2.2 + ph) * 0.16;
+      if (rig.leftArm) rig.leftArm.rotation.x = -0.32 + idleFlap;
+      if (rig.rightArm) rig.rightArm.rotation.x = 0.32 - idleFlap;
+      if (rig.tail) rig.tail.rotation.y = Math.sin(elapsed * 1.7 + ph) * 0.18;
+    }
     return;
   }
 
   const amp = Math.min(1.42, Math.max(0.35, speedNorm));
 
-  if (gait === 'roll' || gait === 'skate') {
+  if (archetypeId === 'dragon') {
+    // Majestic dragon wing-beat flight hovering boldly above the volcanic track
+    const beat = phase * 0.62;
+    const flap = Math.sin(beat);
+    rig.body.position.y = 0.72 + Math.sin(beat - 0.55) * 0.28 * amp;
+    rig.body.scale.setScalar(bs);
+    rig.body.rotation.z = -0.06 * amp + Math.cos(beat) * 0.06;
+    rig.body.rotation.x = Math.sin(beat * 0.5) * 0.09;
+    rig.body.rotation.y = Math.sin(beat * 0.35) * 0.05;
+    if (rig.leftArm) rig.leftArm.rotation.x = -0.28 + flap * 0.68;
+    if (rig.rightArm) rig.rightArm.rotation.x = 0.28 - flap * 0.68;
+    if (rig.leftLeg) rig.leftLeg.rotation.z = -0.35 + flap * 0.18;
+    if (rig.rightLeg) rig.rightLeg.rotation.z = -0.35 - flap * 0.14;
+    if (rig.rearLeftLeg) rig.rearLeftLeg.rotation.z = -0.52 + flap * 0.16;
+    if (rig.rearRightLeg) rig.rearRightLeg.rotation.z = -0.52 - flap * 0.16;
+    if (rig.head) {
+      rig.head.rotation.z = -Math.sin(beat - 0.3) * 0.08;
+      rig.head.rotation.y = Math.sin(beat * 0.45) * 0.1;
+    }
+    if (rig.tail) {
+      rig.tail.rotation.y = Math.sin(beat * 1.1) * 0.22;
+      rig.tail.rotation.z = Math.cos(beat * 0.9) * 0.1;
+    }
+  } else if (gait === 'roll' || gait === 'skate') {
     rig.body.position.y = Math.sin(phase * 2.2) * 0.025 * amp;
     rig.body.scale.setScalar(bs);
     rig.body.rotation.z = Math.max(-0.04, Math.min(0.08, (amp - 0.9) * 0.06));

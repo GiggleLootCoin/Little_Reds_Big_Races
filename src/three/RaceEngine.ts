@@ -408,8 +408,8 @@ export class RaceEngine {
   private phase: RacePhase = 'title';
   private cameraMode: CameraMode = 'broadcast';
   private lightingMode: LightingMode = 'auto';
-  private durationSec = 30;
-  private totalLaps = 2;
+  private durationSec = 600;
+  private totalLaps = 24;
   private lastLapNumber = 1;
   private currentLapProgress = 0;
   private elapsedRaceSec = 0;
@@ -505,7 +505,7 @@ export class RaceEngine {
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.setPixelRatio(this.dynamicDpr);
     this.renderer.shadowMap.enabled = this.resolvedTier !== 'performance' && !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -800,14 +800,14 @@ export class RaceEngine {
 
   public setDuration(sec: number): void {
     this.durationSec = Math.max(5, Math.min(7200, Math.round(sec)));
-    this.totalLaps = this.durationSec <= 24 ? 1 : Math.max(2, Math.round(this.durationSec / 15));
+    this.totalLaps = this.durationSec <= 24 ? 1 : Math.max(2, Math.round(this.durationSec / 25));
   }
 
   private applyWorldEnvironment(isStale: () => boolean): void {
     if (!this.world) return;
     const gl = this.renderer.getContext();
-    this.scene.environmentIntensity = this.world.isNight ? 0.78 : 0.92;
-    this.renderer.toneMappingExposure = this.world.isNight ? 1.2 : 1.09;
+    this.scene.environmentIntensity = this.world.isNight ? 0.85 : 1.0;
+    this.renderer.toneMappingExposure = this.world.isNight ? 1.24 : 1.14;
 
     // Retune pooled terrain trail particles to match the active world's artwork atmosphere
     if (this.trailMat) {
@@ -871,16 +871,16 @@ export class RaceEngine {
       void activeWorld.hydrateAssets(isStale).catch(() => {});
       this.requestSoftwareRedraw();
 
-      // Avoid optional HDRI network/decode/PMREM work on small-screen devices.
-      if (!this.isSoftwareGl && !this.isSmallScreen && this.resolvedTier !== 'performance') {
+      // Enable HDRI reflections on balanced/high devices across desktop & mobile (skip software GL & performance tier).
+      if (!this.isSoftwareGl && this.resolvedTier !== 'performance') {
         void assetManager.loadHdri(this.renderer, profile.hdri, this.pmremGenerator).then((rt) => {
           if (!rt || isStale() || !this.world || this.world !== activeWorld) return;
           const prevOwned = this.envRenderTarget;
           this.envRenderTarget = null;
           this.scene.environment = rt.texture;
           this.scene.environmentIntensity = this.world.isNight
-            ? Math.min(0.65, profile.envIntensity * 1.05)
-            : Math.min(0.82, profile.envIntensity * 1.15);
+            ? Math.min(0.75, profile.envIntensity * 1.12)
+            : Math.min(0.95, profile.envIntensity * 1.22);
           if (prevOwned) prevOwned.dispose();
         }).catch(() => {});
       }
@@ -1128,7 +1128,7 @@ export class RaceEngine {
   public startRace(slots: RacerSlot[], poolSize: number, durationSec: number, skipCountdown = false): void {
     const startT0 = performance.now();
     this.durationSec = Math.max(5, Math.min(7200, Math.round(durationSec)));
-    this.totalLaps = this.durationSec <= 24 ? 1 : Math.max(2, Math.round(this.durationSec / 15));
+    this.totalLaps = this.durationSec <= 24 ? 1 : Math.max(2, Math.round(this.durationSec / 25));
     this.lastLapNumber = 1;
     this.currentLapProgress = 0;
     this.poolSize = poolSize;
@@ -1872,12 +1872,13 @@ export class RaceEngine {
       const t = this.globalClock;
       const focusX = TRACK_START_X + 26 + Math.sin(t * 0.22) * 18;
       getTrackProfile(this.currentEvent.id, focusX + 4, _trackSample);
-      const camLift = _trackSample.y + 4.4 + hw * 0.16 + Math.sin(t * 0.34) * 1.35;
-      const camDist = _trackSample.z + (hw * 0.58 + 7.6) * portraitZoom + Math.cos(t * 0.26) * 1.8;
+      const isPortrait = aspect < 0.72;
+      const camLift = _trackSample.y + (isPortrait ? 4.8 : 4.4) + hw * 0.16 + Math.sin(t * 0.34) * 1.15;
+      const camDist = _trackSample.z + (hw * 0.58 + (isPortrait ? 8.8 : 7.6)) * portraitZoom + Math.cos(t * 0.26) * 1.8;
       const camLead = 7.6 + Math.sin(t * 0.24) * 4.4;
       _camPos.set(focusX + camLead, camLift, camDist);
-      _camTarget.set(focusX + 1.2, _trackSample.y + 1.45, _trackSample.z - 0.2 + Math.sin(t * 0.2) * 0.7);
-      targetFov = 46;
+      _camTarget.set(focusX + 1.2, _trackSample.y + (isPortrait ? 0.55 : 1.45), _trackSample.z - 0.2 + Math.sin(t * 0.2) * 0.7);
+      targetFov = isPortrait ? 50 : 46;
     } else if (this.phase === 'finished' && winnerRacer) {
       // Front-3/4 hero victory orbit showing the champion's beaming face, waving fingers & trophy!
       getTrackProfile(this.currentEvent.id, winnerRacer.currentX, _trackSample);
@@ -1901,10 +1902,10 @@ export class RaceEngine {
       getTrackProfile(this.currentEvent.id, TRACK_START_X + 6.5, _trackSample);
       _camPos.set(
         TRACK_START_X + (isPortrait ? 18.2 : 13.8),
-        _trackSample.y + Math.min(10.5, (isPortrait ? 4.9 : 3.75) + hw * 0.2),
-        _trackSample.z + Math.min(34, (isPortrait ? 9.8 + hw * 0.72 : 8.6 + hw * 0.66) * startZoom)
+        _trackSample.y + Math.min(10.5, (isPortrait ? 5.2 : 3.75) + hw * 0.2),
+        _trackSample.z + Math.min(34, (isPortrait ? 10.4 + hw * 0.72 : 8.6 + hw * 0.66) * startZoom)
       );
-      _camTarget.set(TRACK_START_X + (isPortrait ? 1.8 : 1.15), _trackSample.y + 1.38, _trackSample.z);
+      _camTarget.set(TRACK_START_X + (isPortrait ? 1.8 : 1.15), _trackSample.y + (isPortrait ? 0.65 : 1.38), _trackSample.z);
       targetFov = isPortrait ? 52 : 45;
     } else if (this.cameraMode === 'drone') {
       const focusX = (leadX + avgX) * 0.5;
