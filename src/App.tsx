@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { BrandMark } from './components/BrandMark';
 import { EVENT_ARTWORK, EventPickerModal } from './components/EventPickerModal';
+import { LoadingScreen } from './components/LoadingScreen';
 import { MusicModal } from './components/MusicModal';
 import { NameManagerModal } from './components/NameManagerModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -971,123 +972,18 @@ export default function App() {
       ref={appRootRef}
       className="fixed inset-0 h-[100dvh] w-full overflow-hidden bg-[#14171f] text-[#f8f5ef] select-none"
     >
-      {/* Refined Opening Loading Screen with Smooth Eased Transition */}
+      {/* Flagship Cinematic Animated Loading Screen (zero emojis) */}
       {showOpeningScreen && (
-        <div
-          className={`fixed inset-0 z-[100] flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#070a11] px-4 py-6 text-center transition-[opacity,transform] duration-500 ease-out safe-top safe-bottom ${
-            loadingExiting ? 'pointer-events-none scale-[1.02] opacity-0' : 'opacity-100'
-          }`}
-          role="status"
-          aria-label="Loading Little Red's Big Races"
-        >
-          <img
-            src={`${import.meta.env.BASE_URL}images/loading-hero.jpg`}
-            alt=""
-            aria-hidden="true"
-            className="ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
-          />
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(circle at 50% 38%, rgba(196, 30, 44, 0.28) 0%, rgba(7, 10, 17, 0.86) 52%, rgba(5, 7, 13, 0.98) 100%)',
-            }}
-          />
-
-          <div className="hero-entrance relative z-10 my-auto flex w-full max-w-md sm:max-w-lg flex-col items-center rounded-3xl border border-[#ffe08a]/45 bg-[#090d16]/96 px-4 py-5 sm:px-7 sm:py-6 shadow-[0_32px_90px_rgba(0,0,0,0.92),0_0_40px_rgba(255,224,138,0.2)]">
-            {/* Resized, Animated Championship Logo Emblem */}
-            <div className="loading-hero-float relative w-44 sm:w-60 md:w-68 aspect-square shrink-0 overflow-hidden rounded-2xl border-2 border-[#ffe08a] bg-[#0e131e] shadow-[0_20px_50px_rgba(0,0,0,0.92),0_0_36px_rgba(245,210,122,0.45)]">
-              <img
-                src={`${import.meta.env.BASE_URL}images/loading-hero.jpg`}
-                alt="Little Red's Big Races"
-                className="h-full w-full object-contain bg-[#0e131e]"
-              />
-              <div className="pointer-events-none absolute inset-0 loading-sheen-sweep bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-              {/* Corner Sparkle Accents */}
-              <span className="pointer-events-none absolute left-2 top-2 text-sm text-[#ffe08a] animate-magic-star-1">✨</span>
-              <span className="pointer-events-none absolute right-2 top-2 text-sm text-[#ffd700] animate-magic-star-2">⭐</span>
-              <span className="pointer-events-none absolute bottom-2 right-2 text-sm text-[#00f5d4] animate-magic-star-3">✨</span>
-            </div>
-
-            <div className="font-eyebrow mt-3 text-[10.5px] sm:text-[11px] text-[#ffe08a] text-hud-crisp">
-              Championship Starting Gate
-            </div>
-            <h1 className="mt-0.5 font-display text-gold-gradient text-2xl sm:text-3xl font-black tracking-[-0.025em]">
-              Little Red&apos;s Big Races
-            </h1>
-            <p className="mt-0.5 text-xs sm:text-sm font-semibold text-[#f3e6c8]">
-              {RACE_EVENTS.length} Sculpted 3D Worlds · 60 Racers · {RACING_TRACKS.length} Original Songs
-            </p>
-
-            {engineError ? (
-              <div className="mt-4 w-full max-w-[22rem] rounded-2xl border border-rose-400/50 bg-rose-950/70 p-4 text-center">
-                <p className="text-xs sm:text-sm font-semibold text-rose-100">{engineError}</p>
-                <button
-                  type="button"
-                  onClick={() => setBootNonce((n) => n + 1)}
-                  className="btn-gold mt-3 min-h-[44px] rounded-xl px-6 text-xs font-extrabold"
-                >
-                  Retry Graphics
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* MAGICAL SPARKLING LOADING BAR */}
-                <div className="mt-4 sm:mt-5 w-full max-w-[23rem]">
-                  <div className="mb-2 flex items-center justify-between text-xs sm:text-sm font-semibold text-[#fff2d4]">
-                    <span className="flex items-center gap-1.5 truncate pr-2 text-left">
-                      <span className="text-[#ffe08a] animate-spin-sparkle inline-block text-xs">✨</span>
-                      <span className="truncate">{loadingStageLabel}</span>
-                    </span>
-                    <span className="font-mono-tabular shrink-0 text-sm sm:text-base font-black text-[#ffe08a] drop-shadow-[0_0_10px_rgba(255,224,138,0.8)]">
-                      {loadingProgress}%
-                    </span>
-                  </div>
-
-                  {/* Sparkling Rail & Radiant Magic Bar */}
-                  <div className="magic-bar-rail relative h-5 sm:h-6 w-full rounded-full">
-                    <div
-                      className="magic-gold-bar h-full rounded-full transition-[width] duration-150 ease-out"
-                      style={{ width: `${Math.max(6, Math.min(100, loadingProgress))}%` }}
-                    >
-                      {/* Flowing Shimmer Wave */}
-                      <div className="magic-prismatic-flow" />
-
-                      {/* Twinkling Magical Sparkle Stars along the bar */}
-                      <div className="pointer-events-none absolute inset-0 flex items-center justify-around overflow-hidden px-2">
-                        <span className="text-[10px] text-white opacity-85 animate-magic-star-1">✦</span>
-                        <span className="text-[12px] text-[#ffe08a] opacity-90 animate-magic-star-2">★</span>
-                        <span className="text-[9px] text-[#00f5d4] opacity-80 animate-magic-star-3">✦</span>
-                      </div>
-
-                      {/* Brilliant Leading-Edge Starburst Orb */}
-                      <div className="absolute right-0 top-1/2 -translate-y-1/2 -translate-x-1/2 z-20 pointer-events-none">
-                        <div className="relative flex items-center justify-center">
-                          {/* Pulsing outer halo */}
-                          <div className="absolute h-7 w-7 sm:h-9 sm:w-9 rounded-full bg-[#ffea85] opacity-80 blur-[3px] animate-halo-pulse" />
-                          {/* Glowing inner core */}
-                          <div className="relative h-3.5 w-3.5 sm:h-4 sm:w-4 rounded-full bg-white shadow-[0_0_10px_#ffffff,0_0_18px_#ffe08a,0_0_28px_#ff1361]" />
-                          {/* 4-point rotating sparkle star */}
-                          <svg className="absolute h-5 w-5 sm:h-6 sm:w-6 text-white animate-spin-sparkle drop-shadow-[0_0_6px_#ffffff]" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 0L14.2 9.8L24 12L14.2 14.2L12 24L9.8 14.2L0 12L9.8 9.8L12 0Z" />
-                          </svg>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={dismissOpeningScreen}
-                  className="btn-obsidian mt-5 sm:mt-6 min-h-[42px] sm:min-h-[44px] rounded-xl px-6 text-xs font-bold tracking-wide text-[#faf6ee] hover:border-[#ffe08a]/60 active:scale-95 transition-all"
-                >
-                  Skip Intro
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+        <LoadingScreen
+          exiting={loadingExiting}
+          progress={loadingProgress}
+          stageLabel={loadingStageLabel}
+          worldCount={RACE_EVENTS.length}
+          trackCount={RACING_TRACKS.length}
+          engineError={engineError}
+          onSkip={dismissOpeningScreen}
+          onRetry={() => setBootNonce((n) => n + 1)}
+        />
       )}
 
       {/* WebGL Context Lost Banner */}

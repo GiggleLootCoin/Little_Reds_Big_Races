@@ -3048,21 +3048,21 @@ export function buildRaceWorld(
   const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : defaultNight;
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
-  scene.fog = new THREE.FogExp2(skyHorizonHex, isNight ? 0.00105 : 0.0009);
+  scene.fog = new THREE.FogExp2(skyHorizonHex, isNight ? 0.00125 : 0.00108);
   scene.background = new THREE.Color(skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(skyTopHex, skyHorizonHex, isNight);
-  const skyGeo = new THREE.SphereGeometry(360, resolvedTier === 'performance' ? 28 : 44, resolvedTier === 'performance' ? 16 : 24);
+  const skyGeo = new THREE.SphereGeometry(360, resolvedTier === 'performance' ? 28 : 48, resolvedTier === 'performance' ? 16 : 26);
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
   disposables.push(skyGeo, skyMat);
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
   skyDome.position.set(TRACK_LENGTH * 0.5, 0, 0);
   group.add(skyDome);
 
-  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.72 : 0.94);
+  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.76 : 0.88);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(isNight ? '#cfe4ff' : '#ffe4b0', isNight ? 2.62 : 3.22);
+  const keyLight = new THREE.DirectionalLight(isNight ? '#d6e9ff' : '#ffe8be', isNight ? 2.85 : 3.48);
   keyLight.position.set(22, 34, 24);
   keyLight.castShadow = enableShadows;
   keyLight.shadow.mapSize.width = shadowSize;
@@ -3073,30 +3073,31 @@ export function buildRaceWorld(
   keyLight.shadow.camera.right = 22;
   keyLight.shadow.camera.top = 20;
   keyLight.shadow.camera.bottom = -20;
-  keyLight.shadow.bias = -0.00024;
-  keyLight.shadow.normalBias = 0.018;
-  keyLight.shadow.radius = resolvedTier === 'high' ? 2.8 : 1.6;
+  keyLight.shadow.bias = -0.00022;
+  keyLight.shadow.normalBias = 0.016;
+  keyLight.shadow.radius = resolvedTier === 'high' ? 3.2 : 1.8;
   group.add(keyLight);
   group.add(keyLight.target);
 
   const fillLight = new THREE.DirectionalLight(
-    isNight ? '#ffa85c' : '#9bd0ff',
-    isNight ? 0.68 : 0.78
+    isNight ? '#ffb169' : '#96ceff',
+    isNight ? 0.74 : 0.82
   );
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
 
   const rimLight = new THREE.DirectionalLight(
-    event.id === 'unicorn_kingdom' ? '#ff94dc'
-    : event.id === 'speedway' || event.id === 'skyway' || event.id === 'uber_city' ? '#6be8ff'
-    : '#ffd89a',
-    isNight ? 2.35 : 1.95
+    event.id === 'unicorn_kingdom' ? '#ffa6e6'
+    : event.id === 'speedway' || event.id === 'skyway' || event.id === 'uber_city' ? '#70eeff'
+    : event.id === 'dragonpeak' ? '#ff9452'
+    : '#ffe2ad',
+    isNight ? 2.75 : 2.25
   );
   rimLight.position.set(-22, 18, -28);
   group.add(rimLight);
 
   const finishProf = getTrackProfile(event.id, TRACK_FINISH_X + 4);
-  const finishGlow = new THREE.PointLight('#ffd97a', isNight ? 4.8 : 2.4, 34, 1.35);
+  const finishGlow = new THREE.PointLight('#ffe08c', isNight ? 5.2 : 2.8, 36, 1.32);
   finishGlow.position.set(TRACK_FINISH_X + 4, finishProf.y + 8, finishProf.z);
   group.add(finishGlow);
 

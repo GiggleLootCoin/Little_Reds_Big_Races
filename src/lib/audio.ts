@@ -244,6 +244,7 @@ class RaceAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
     const t0 = ctx.currentTime + delaySec;
+    const tunedFreq = freq * (432 / 440);
 
     const ratios = [1, 2, 3.005];
     const gains = [1.0, 0.22, 0.07];
@@ -253,7 +254,7 @@ class RaceAudioEngine {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = i === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freq * ratio, t0);
+      osc.frequency.setValueAtTime(tunedFreq * ratio, t0);
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.linearRampToValueAtTime(peak * gains[i], t0 + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + decays[i]);
@@ -284,7 +285,8 @@ class RaceAudioEngine {
     lp.connect(g);
     this.connectPanned(g, pan);
 
-    const freqs = [349.23, 440.0, 523.25];
+    // Concert F-major triad strictly tuned to A4 = 432 Hz
+    const freqs = [342.88, 432.0, 513.74];
     for (const f of freqs) {
       const osc = ctx.createOscillator();
       osc.type = 'sawtooth';
@@ -310,7 +312,7 @@ class RaceAudioEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     lp.connect(g);
     this.connectPanned(g, pan);
-    for (const f of [130.81, 164.81, 196.0]) {
+    for (const f of [128.43, 161.81, 192.43]) {
       const osc = ctx.createOscillator();
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(f * 0.98, t0);
@@ -568,13 +570,14 @@ class RaceAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || this.muted) return;
     const t0 = ctx.currentTime;
+    // Brass fanfare tuned strictly to A4 = 432 Hz
     const notes: Array<{ f: number; at: number; dur: number; pan: number }> = [
-      { f: 261.63, at: 0, dur: 0.24, pan: -0.25 },
-      { f: 329.63, at: 0.14, dur: 0.24, pan: 0 },
-      { f: 392.0, at: 0.28, dur: 0.26, pan: 0.25 },
-      { f: 523.25, at: 0.44, dur: 1.15, pan: -0.2 },
-      { f: 392.0, at: 0.44, dur: 1.15, pan: 0.2 },
-      { f: 261.63, at: 0.44, dur: 1.15, pan: 0 },
+      { f: 256.87, at: 0, dur: 0.24, pan: -0.25 },
+      { f: 323.63, at: 0.14, dur: 0.24, pan: 0 },
+      { f: 384.87, at: 0.28, dur: 0.26, pan: 0.25 },
+      { f: 513.74, at: 0.44, dur: 1.15, pan: -0.2 },
+      { f: 384.87, at: 0.44, dur: 1.15, pan: 0.2 },
+      { f: 256.87, at: 0.44, dur: 1.15, pan: 0 },
     ];
 
     for (const n of notes) {

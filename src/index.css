@@ -359,130 +359,116 @@ a:focus-visible {
   will-change: transform;
 }
 
-/* Magical Sparkling Loading Bar & Starlight Shimmer System */
-@keyframes magicBarGradient {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
+/* Cinematic Telemetry Loading Screen System (compositor-only, zero emojis) */
+@keyframes cinemaOrbitCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-@keyframes magicShimmerWave {
-  0% {
-    transform: translateX(-150%) skewX(-20deg);
-  }
-  100% {
-    transform: translateX(250%) skewX(-20deg);
-  }
+@keyframes cinemaOrbitCCW {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
 }
 
-@keyframes magicStarTwinkle {
-  0%, 100% {
-    opacity: 0.25;
-    transform: scale(0.65) rotate(0deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.3) rotate(45deg);
-    filter: drop-shadow(0 0 6px #fff5c0) drop-shadow(0 0 12px #ffc107);
-  }
+@keyframes cinemaAuraPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  50% { transform: scale(1.06); opacity: 1; }
 }
 
-@keyframes starburstSpin {
-  0% {
-    transform: rotate(0deg) scale(0.9);
-  }
-  50% {
-    transform: rotate(180deg) scale(1.2);
-  }
-  100% {
-    transform: rotate(360deg) scale(0.9);
-  }
+@keyframes cinemaSheenFlow {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
 }
 
-@keyframes magicHaloPulse {
-  0%, 100% {
-    transform: scale(0.85);
-    opacity: 0.5;
-  }
-  50% {
-    transform: scale(1.4);
-    opacity: 0.95;
-    filter: drop-shadow(0 0 10px #ffe08a) drop-shadow(0 0 20px #ff3366);
-  }
+@keyframes cinemaEqPulse {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
 }
 
-.magic-bar-rail {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 9999px;
-  background: #090d16;
-  border: 2px solid #ffe08a;
-  box-shadow:
-    inset 0 2px 8px rgba(0, 0, 0, 0.92),
-    0 0 24px rgba(255, 215, 0, 0.4),
-    0 0 45px rgba(255, 77, 109, 0.2);
+.cinema-ring-cw {
+  animation: cinemaOrbitCW 26s linear infinite;
+  will-change: transform;
 }
 
-.magic-gold-bar {
-  position: relative;
+.cinema-ring-ccw {
+  animation: cinemaOrbitCCW 11s linear infinite;
+  will-change: transform;
+}
+
+.cinema-aura {
+  animation: cinemaAuraPulse 3.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.cinema-floor-grid {
+  background-image:
+    linear-gradient(to bottom, rgba(5, 7, 13, 1) 0%, rgba(5, 7, 13, 0.25) 55%, rgba(245, 200, 100, 0.08) 100%),
+    linear-gradient(to right, rgba(255, 224, 138, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 224, 138, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 28px, 48px 28px;
+  transform: perspective(360px) rotateX(62deg);
+  transform-origin: bottom center;
+  opacity: 0.55;
+}
+
+.cinema-bar-rail {
   overflow: visible;
-  border-radius: 9999px;
-  background: linear-gradient(
-    90deg,
-    #ff1361 0%,
-    #fff800 25%,
-    #00f5d4 50%,
-    #7928ca 75%,
-    #ff1361 100%
-  );
-  background-size: 250% 100%;
-  animation: magicBarGradient 3.2s ease-in-out infinite;
+  background: linear-gradient(180deg, #070a10 0%, #141925 100%);
+  border: 1px solid rgba(255, 224, 138, 0.34);
   box-shadow:
-    0 0 20px rgba(255, 224, 138, 0.8),
-    0 0 35px rgba(0, 245, 212, 0.45),
-    inset 0 2px 4px rgba(255, 255, 255, 0.7);
+    inset 0 2px 5px rgba(0, 0, 0, 0.9),
+    0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 24px rgba(245, 198, 92, 0.14);
 }
 
-.magic-prismatic-flow {
+.cinema-bar-ticks {
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 19px,
+    rgba(255, 232, 178, 0.14) 19px,
+    rgba(255, 232, 178, 0.14) 20px
+  );
+}
+
+.cinema-bar-fill {
+  background: linear-gradient(90deg, #8b1e2e 0%, #d49635 38%, #f8d474 78%, #fff6d6 100%);
+  box-shadow:
+    0 0 18px rgba(248, 212, 116, 0.55),
+    0 0 36px rgba(212, 150, 53, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.cinema-bar-sheen {
+  overflow: hidden;
+}
+
+.cinema-bar-sheen::after {
+  content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.75) 50%,
-    transparent 100%
-  );
-  animation: magicShimmerWave 1.9s ease-in-out infinite;
-  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+  animation: cinemaSheenFlow 1.75s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-.animate-spin-sparkle {
-  animation: starburstSpin 3.5s linear infinite;
+.cinema-tip-glow {
+  background: radial-gradient(circle, rgba(255, 248, 218, 0.95) 0%, rgba(248, 206, 98, 0.55) 45%, rgba(212, 150, 53, 0) 75%);
 }
 
-.animate-halo-pulse {
-  animation: magicHaloPulse 1.8s ease-in-out infinite;
+.eq-bar {
+  display: inline-block;
+  width: 2px;
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fff3c4 0%, #d49b38 100%);
+  transform-origin: bottom center;
+  animation: cinemaEqPulse 0.95s ease-in-out infinite;
 }
 
-.animate-magic-star-1 {
-  animation: magicStarTwinkle 1.4s ease-in-out infinite;
-}
-
-.animate-magic-star-2 {
-  animation: magicStarTwinkle 1.8s ease-in-out infinite 0.4s;
-}
-
-.animate-magic-star-3 {
-  animation: magicStarTwinkle 2.2s ease-in-out infinite 0.9s;
-}
+.eq-bar-1 { animation-delay: 0s; }
+.eq-bar-2 { animation-delay: 0.18s; }
+.eq-bar-3 { animation-delay: 0.36s; }
+.eq-bar-4 { animation-delay: 0.54s; }
 
 @keyframes heroEntrance {
   0% {
@@ -518,6 +504,11 @@ a:focus-visible {
   .sparkle-twinkle,
   .loading-hero-float,
   .loading-sheen-sweep,
+  .cinema-ring-cw,
+  .cinema-ring-ccw,
+  .cinema-aura,
+  .cinema-bar-sheen::after,
+  .eq-bar,
   .racing-checker-bar,
   .hero-entrance,
   .ken-burns {

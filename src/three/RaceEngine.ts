@@ -755,8 +755,8 @@ export class RaceEngine {
   private applyWorldEnvironment(isStale: () => boolean): void {
     if (!this.world) return;
     const gl = this.renderer.getContext();
-    this.scene.environmentIntensity = this.world.isNight ? 0.68 : 0.78;
-    this.renderer.toneMappingExposure = this.world.isNight ? 1.16 : 1.06;
+    this.scene.environmentIntensity = this.world.isNight ? 0.78 : 0.92;
+    this.renderer.toneMappingExposure = this.world.isNight ? 1.2 : 1.09;
 
     const profile = getWorldAssetProfile(this.currentEvent.id);
     const activeWorld = this.world;
@@ -1708,7 +1708,7 @@ export class RaceEngine {
       const leadZ = _trackSample.z + leaderRacer.laneZ * Math.cos(_trackSample.bank);
       _camPos.set(leaderRacer.currentX + 6.4, leadY + 2.85, leadZ + 6.2 * portraitZoom);
       _camTarget.set(leaderRacer.currentX - 0.9, leadY + 1.28, _trackSample.z + leaderRacer.laneZ * 0.52);
-      targetFov = 46;
+      targetFov = this.phase === 'racing' ? 50.5 : 46;
     } else {
       // Broadcast mode: heroic closer side-3/4 angle slightly ahead of the pack so faces, hands & crowd stay front and center!
       const prog = this.currentLapProgress;

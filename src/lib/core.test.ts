@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { EVENT_MAP, RACE_EVENTS, STARTER_PRESETS } from '../data/events';
 import { RACER_ARCHETYPES, RACER_ARCHETYPE_MAP, RACER_CATEGORY_META } from '../data/racers';
-import { getRecommendedTrackSlug, migrateLegacyTrackSlug, RACING_TRACKS } from './racingMusic';
+import { CONCERT_A_HZ, getRecommendedTrackSlug, midiToFreq, migrateLegacyTrackSlug, RACING_TRACKS } from './racingMusic';
 import { dedupeNames, generateDrawCode, parseNamesInput, secureShuffle } from './random';
 import { getDefaultState, loadPersistedState } from './storage';
 import { computeAdaptiveStep, guessInitialAntialias, resolveLabelCollisions, resolveQualityTier, shouldEnableAntialias } from '../three/RaceEngine';
@@ -65,16 +65,31 @@ test('Audio rights safety: default track is original racing soundtrack, zero hol
   assert.equal(def.qualityTier, 'auto');
 
   const slugs = new Set(RACING_TRACKS.map((t) => t.slug));
-  assert.equal(RACING_TRACKS.length, 18);
+  assert.equal(RACING_TRACKS.length, 26);
+  assert.equal(slugs.size, 26, 'All 26 soundtracks must have unique slugs');
+  assert.equal(CONCERT_A_HZ, 432, 'Music engine must be strictly tuned to 432 Hz');
+  assert.equal(midiToFreq(69), 432, 'A4 (MIDI 69) must resolve to exactly 432 Hz');
+
+  const musicSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/racingMusic.ts'), 'utf8');
+  assert.ok(!/\b440\b/.test(musicSrc.replace(/440 Hz/g, '')), 'Zero 440 Hz frequency math allowed in racingMusic.ts');
+
   for (const track of RACING_TRACKS) {
     assert.notEqual(track.sourceTag as string, 'Studio Recording', `Track ${track.slug} mislabeled Studio Recording`);
     assert.ok(!track.slug.endsWith('-master'), `Legacy master slug still exposed: ${track.slug}`);
   }
 
+  const assigned = new Set<string>();
   for (const ev of RACE_EVENTS) {
     const rec = getRecommendedTrackSlug(ev.id);
     assert.ok(slugs.has(rec), `Recommended track "${rec}" missing for event "${ev.id}"`);
+    assert.ok(!assigned.has(rec), `Track "${rec}" is shared by multiple worlds — every world must have its own unique song`);
+    assigned.add(rec);
   }
+  assert.equal(assigned.size, 26, 'All 26 worlds must have 26 distinct soundtracks');
+
+  // Verify LoadingScreen has zero keyboard emojis
+  const loadingSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/LoadingScreen.tsx'), 'utf8');
+  assert.ok(!/[✨⭐✦★🎉🏆🔥💎⚡]/u.test(loadingSrc), 'LoadingScreen must not contain keyboard emojis');
 
   // Legacy holiday slugs cleanly migrate to original racing tracks
   assert.equal(migrateLegacyTrackSlug('snowglobe-waltz'), 'turbo-grand-prix');

@@ -167,7 +167,72 @@ export function makeMat(
   );
 }
 
-/** High-gloss automotive clearcoat paint with deep specular reflections */
+let cachedFlakeTex: THREE.CanvasTexture | null = null;
+function getMetallicFlakeRoughnessMap(): THREE.CanvasTexture {
+  if (cachedFlakeTex) return cachedFlakeTex;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#2d2d2d';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 1400; i++) {
+      const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+      const rx = (s - Math.floor(s)) * size;
+      const s2 = Math.sin(i * 269.5 + 183.3) * 43758.5453;
+      const ry = (s2 - Math.floor(s2)) * size;
+      const bright = i % 3 === 0 ? 115 : i % 2 === 0 ? 64 : 26;
+      ctx.fillStyle = `rgb(${bright},${bright},${bright})`;
+      ctx.fillRect(rx, ry, 1.5, 1.5);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.userData.sharedAsset = true;
+  cachedFlakeTex = tex;
+  return tex;
+}
+
+let cachedTireTreadTex: THREE.CanvasTexture | null = null;
+function getTireTreadBumpMap(): THREE.CanvasTexture {
+  if (cachedTireTreadTex) return cachedTireTreadTex;
+  const w = 128;
+  const h = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#242424';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#d8d8d8';
+    ctx.lineWidth = 5;
+    for (let y = -16; y < h + 24; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w * 0.5, y + 10);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#141414';
+    ctx.fillRect(w * 0.46, 0, w * 0.08, h);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 5);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.userData.sharedAsset = true;
+  cachedTireTreadTex = tex;
+  return tex;
+}
+
+/** Studio-grade automotive clearcoat paint with metallic micro-flake shimmer */
 export function makeCarPaintMat(color: THREE.ColorRepresentation, flakeHex = '#ffffff'): THREE.MeshPhysicalMaterial {
   void flakeHex;
   return cachedMat(
@@ -175,34 +240,37 @@ export function makeCarPaintMat(color: THREE.ColorRepresentation, flakeHex = '#f
     () =>
       new THREE.MeshPhysicalMaterial({
         color,
-        roughness: 0.16,
-        metalness: 0.38,
+        roughness: 0.22,
+        roughnessMap: getMetallicFlakeRoughnessMap(),
+        metalness: 0.48,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
-        reflectivity: 0.92,
-        envMapIntensity: 1.85,
+        clearcoatRoughness: 0.035,
+        ior: 1.56,
+        reflectivity: 0.96,
+        envMapIntensity: 2.15,
       })
   );
 }
 
-/** Mirror chrome with brilliant metallic sheen */
+/** Brushed mirror chrome with anisotropic studio reflection */
 export function makeChromeMat(): THREE.MeshPhysicalMaterial {
   return cachedMat(
-    'chrome:v1',
+    'chrome:v2',
     () =>
       new THREE.MeshPhysicalMaterial({
         color: '#f8fafc',
-        roughness: 0.06,
+        roughness: 0.07,
         metalness: 0.98,
+        anisotropy: 0.72,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
+        clearcoatRoughness: 0.025,
         reflectivity: 1.0,
-        envMapIntensity: 2.4,
+        envMapIntensity: 2.6,
       })
   );
 }
 
-/** Polished gold / brass metallic finish */
+/** Polished anisotropic gold / brass championship finish */
 export function makeGoldMat(color = '#f5c242'): THREE.MeshPhysicalMaterial {
   return cachedMat(
     `gold:${colorKey(color)}`,
@@ -210,24 +278,27 @@ export function makeGoldMat(color = '#f5c242'): THREE.MeshPhysicalMaterial {
       new THREE.MeshPhysicalMaterial({
         color,
         roughness: 0.14,
-        metalness: 0.92,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.08,
-        envMapIntensity: 2.1,
+        metalness: 0.94,
+        anisotropy: 0.55,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.06,
+        envMapIntensity: 2.35,
       })
   );
 }
 
-/** Realistic matte rubber with tire tread grip */
+/** Tactile treaded rubber with chevron grip bump relief */
 export function makeTireRubberMat(): THREE.MeshStandardMaterial {
   return cachedMat(
-    'tire:rubber:v1',
+    'tire:rubber:v2',
     () =>
       new THREE.MeshStandardMaterial({
-        color: '#15181e',
-        roughness: 0.86,
-        metalness: 0.02,
-        envMapIntensity: 0.8,
+        color: '#181b22',
+        bumpMap: getTireTreadBumpMap(),
+        bumpScale: 0.045,
+        roughness: 0.84,
+        metalness: 0.04,
+        envMapIntensity: 0.92,
       })
   );
 }
@@ -515,12 +586,12 @@ export function addContactShadow(root: THREE.Group, tex: THREE.Texture, width: n
   const mat = new THREE.MeshBasicMaterial({
     map: tex,
     transparent: true,
-    opacity: 0.5,
+    opacity: 0.62,
     depthWrite: false,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = -Math.PI * 0.5;
-  mesh.position.y = 0.02;
+  mesh.position.y = 0.022;
   root.add(mesh);
   return mesh;
 }
