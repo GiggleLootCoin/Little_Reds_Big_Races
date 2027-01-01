@@ -522,6 +522,36 @@ function addEvergreenTree(
   parent.add(g);
 }
 
+function evalTerrainElevation(
+  theme: RaceThemeId,
+  wx: number,
+  wz: number,
+  halfWidth: number,
+  prof: TrackSample
+): number {
+  const isCoastal = ['lilymarsh', 'pirate_cove'].includes(theme);
+  const bankInner = isCoastal ? halfWidth + 0.55 : halfWidth + 2.6;
+  const absZ = Math.abs(wz - prof.z);
+  if (absZ <= bankInner) {
+    return prof.y + (isCoastal ? -0.34 : -0.07);
+  }
+  const distOut = absZ - bankInner;
+  const ramp = Math.min(1, distOut / 20);
+  const farRamp = Math.max(0, (distOut - 26) / 60);
+  const waveA = Math.sin(wx * 0.052 + wz * 0.044) * (isCoastal ? 0.28 : 0.62);
+  const waveB = Math.cos(wx * 0.105 - wz * 0.078) * (isCoastal ? 0.16 : 0.34);
+  const isValley = ['dragonpeak', 'safari', 'dirtarena', 'jungle', 'tiger_wilds', 'balloon_fest'].includes(theme);
+  // Keep outer banks low and rolling so photographic horizon vistas remain completely unobstructed
+  const ridgePeak = isCoastal ? 0.45 : isValley ? 2.4 : 1.6;
+  const ridge = Math.min(
+    ridgePeak + 0.85,
+    Math.pow(farRamp, 1.35) * (ridgePeak + Math.sin(wx * 0.064 + wz * 0.03) * (isCoastal ? 0.25 : 0.85))
+  );
+  const endFade = wx < -45 || wx > TRACK_LENGTH + 45 ? 1.12 : 1.0;
+  const h = prof.y + (ramp * ((isCoastal ? 0.18 : 0.38) + waveA + waveB) + ridge) * endFade - 0.05;
+  return Math.max(prof.y + (isCoastal ? 0.05 : -0.06), h);
+}
+
 /** Instanced lush feathered pine bough forest conforming to curved track corridors */
 function addPineForest(
   parent: THREE.Group,
@@ -580,20 +610,8 @@ function addPineForest(
     const baseRot = rng(i * 11.1) * Math.PI * 2;
     const tiltX = (rng(i * 13.7) - 0.5) * 0.055;
     const tiltZ = (rng(i * 17.3) - 0.5) * 0.055;
-    // Match addSculptedTerrain elevation exactly and sink base slightly so zero trees float on slopes
-    const bankInner = ['lilymarsh', 'pirate_cove'].includes(theme) ? halfWidth + 0.45 : halfWidth + 2.6;
-    const distOut = Math.max(0, Math.abs(lateral) - bankInner);
-    const ramp = Math.min(1, distOut / 15);
-    const farRamp = Math.max(0, (distOut - 22) / 38);
-    const waveA = Math.sin(x * 0.055 + z * 0.048) * 1.55;
-    const waveB = Math.cos(x * 0.11 - z * 0.085) * 0.85;
-    const crag = Math.sin(x * 0.18 + z * 0.15) * 0.45 * farRamp;
-    const isValley = ['dragonpeak', 'safari', 'dirtarena', 'jungle', 'tiger_wilds', 'balloon_fest'].includes(theme);
-    const ridgePeak = isValley ? 22 : 11.5;
-    const ridge = Math.pow(farRamp, 1.28) * (ridgePeak + Math.sin(x * 0.068 + z * 0.032) * 8.2 + Math.cos(x * 0.135) * 3.8);
-    const endFade = x < -45 || x > TRACK_LENGTH + 45 ? 1.32 : 1.0;
-    const terrainY = prof.y + (ramp * (0.68 + waveA + waveB) + ridge + crag) * endFade - 0.05;
-    const groundY = Math.max(prof.y - 0.08, terrainY) - 0.35;
+    const terrainY = evalTerrainElevation(theme, x, z, halfWidth, prof);
+    const groundY = terrainY - 0.35;
 
     dummy.position.set(x, groundY, z);
     dummy.rotation.set(tiltX, baseRot, tiltZ);
@@ -646,27 +664,34 @@ function addTracksideFloraAndRocks(
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
 
-  // Grounded multi-octave sculpted boulders flanking track verges & hillsides
+  // Grounded multi-octave sculpted boulders with mineral normal relief
   const rockGeo = getSculptedBoulderGeo(0);
-  const rockColor = isDesert ? '#b57b52' : '#6c7270';
-  const rockMat = new THREE.MeshStandardMaterial({ color: rockColor, roughness: 0.92, metalness: 0.04 });
+  const rockNorm = createSandstoneNormalTexture(maxAnisotropy);
+  const rockColor = isDesert ? '#9c7150' : '#656966';
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: rockColor,
+    normalMap: rockNorm,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughness: 0.9,
+    metalness: 0.04,
+  });
   disposables.push(rockMat);
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
   for (let i = 0; i < rockCount; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const x = -18 + rng(i * 4.3 + 9.1) * (TRACK_LENGTH + 48);
     getTrackProfile(theme, x, prof);
-    const lat = side * (halfWidth + 2.6 + rng(i * 7.1 + 2.3) * 20);
-    const scX = 0.55 + rng(i * 5.3) * 1.35;
-    const scY = 0.35 + rng(i * 6.7) * 0.72;
-    const scZ = 0.55 + rng(i * 8.9) * 1.15;
-    const groundY = prof.y + Math.max(0, (Math.abs(lat) - (halfWidth + 8)) * 0.09) - 0.14;
+    const lat = side * (halfWidth + 2.6 + rng(i * 7.1 + 2.3) * 18);
+    const scX = 0.55 + rng(i * 5.3) * 1.25;
+    const scY = 0.35 + rng(i * 6.7) * 0.65;
+    const scZ = 0.55 + rng(i * 8.9) * 1.1;
+    const groundY = evalTerrainElevation(theme, x, prof.z + lat, halfWidth, prof) - 0.14;
     dummy.position.set(x, groundY, prof.z + lat);
     dummy.rotation.set(0, rng(i * 11.7) * Math.PI * 2, 0);
     dummy.scale.set(scX, scY, scZ);
     dummy.updateMatrix();
     rocks.setMatrixAt(i, dummy.matrix);
-    tint.setRGB(1, 1, 1).offsetHSL(0, 0, (rng(i * 3.3) - 0.5) * 0.16);
+    tint.setRGB(1, 1, 1).offsetHSL(0, 0, (rng(i * 3.3) - 0.5) * 0.12);
     rocks.setColorAt(i, tint);
   }
   rocks.computeBoundingSphere();
@@ -695,7 +720,7 @@ function addTracksideFloraAndRocks(
       getTrackProfile(theme, x, prof);
       const lat = side * (halfWidth + 1.55 + rng(i * 6.3 + 4.1) * 14);
       const sc = 0.75 + rng(i * 9.7) * 0.95;
-      const groundY = prof.y + Math.max(0, (Math.abs(lat) - (halfWidth + 8)) * 0.09) - 0.04;
+      const groundY = evalTerrainElevation(theme, x, prof.z + lat, halfWidth, prof) - 0.04;
       dummy.position.set(x, groundY, prof.z + lat);
       dummy.rotation.set(0, rng(i * 12.1) * Math.PI * 2, 0);
       dummy.scale.set(sc * 1.15, sc, sc * 1.15);
@@ -797,7 +822,7 @@ function addSignpost(
   parent.add(g);
 }
 
-/** Sculpted continuous undulating terrain with elevation & slope vertex shading for natural depth (ZERO haze!) */
+/** Sculpted continuous undulating terrain with photographic 1K PBR shader breakup (ZERO neon mounds or tiling seams!) */
 function addSculptedTerrain(
   parent: THREE.Group,
   theme: RaceThemeId,
@@ -805,21 +830,18 @@ function addSculptedTerrain(
   maxAnisotropy: number,
   disposables: Array<{ dispose: () => void }>,
   resolvedTier: Exclude<QualityTier, 'auto'>
-): void {
+): THREE.MeshStandardMaterial {
   const groundTex = createGroundTexture(theme, maxAnisotropy);
   const groundBump = createGroundBumpTexture(maxAnisotropy);
   const groundNormal = createGroundNormalTexture(maxAnisotropy);
   const segX = resolvedTier === 'performance' ? 84 : resolvedTier === 'balanced' ? 128 : 168;
   const segZ = resolvedTier === 'performance' ? 52 : resolvedTier === 'balanced' ? 84 : 112;
-  const width = 580;
-  const depth = 460;
+  const width = 520;
+  const depth = 320;
   const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
   geo.rotateX(-Math.PI / 2);
 
   const pos = geo.attributes.position as THREE.BufferAttribute;
-  const isCoastal = ['lilymarsh', 'pirate_cove'].includes(theme);
-  const bankInner = isCoastal ? halfWidth + 0.45 : halfWidth + 2.6;
-  const isValley = ['dragonpeak', 'safari', 'dirtarena', 'jungle', 'tiger_wilds', 'balloon_fest'].includes(theme);
   const prof: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
 
   for (let i = 0; i < pos.count; i++) {
@@ -827,68 +849,48 @@ function addSculptedTerrain(
     const wz = pos.getZ(i);
     const wx = localX + TRACK_LENGTH * 0.5;
     getTrackProfile(theme, wx, prof);
-
-    const absZ = Math.abs(wz - prof.z);
-
-    if (absZ <= bankInner) {
-      pos.setY(i, prof.y + (isCoastal ? -0.34 : -0.07));
-      continue;
-    }
-
-    const distOut = absZ - bankInner;
-    const ramp = Math.min(1, distOut / 15);
-    const farRamp = Math.max(0, (distOut - 22) / 38);
-
-    const waveA = Math.sin(wx * 0.055 + wz * 0.048) * 1.55;
-    const waveB = Math.cos(wx * 0.11 - wz * 0.085) * 0.85;
-    const crag = Math.sin(wx * 0.18 + wz * 0.15) * 0.45 * farRamp;
-    const ridgePeak = isValley ? 22 : 11.5;
-    const ridge = Math.pow(farRamp, 1.28) * (ridgePeak + Math.sin(wx * 0.068 + wz * 0.032) * 8.2 + Math.cos(wx * 0.135) * 3.8);
-
-    const endFade = wx < -45 || wx > TRACK_LENGTH + 45 ? 1.32 : 1.0;
-    const h = prof.y + (ramp * (0.68 + waveA + waveB) + ridge + crag) * endFade - 0.05;
-    pos.setY(i, Math.max(prof.y + (isCoastal ? 0.06 : -0.06), h));
+    pos.setY(i, evalTerrainElevation(theme, wx, wz, halfWidth, prof));
   }
   geo.computeVertexNormals();
 
-  // Theme-matched elevation & slope shading so terrain stays rich and sunlit instead of muddy grey
+  // Neutral photographic vertex shading so 1K PBR grass/gravel/courtyard/castle maps render with natural depth (zero chalky pastel!)
   const norm = geo.attributes.normal as THREE.BufferAttribute;
   const vColors = new Float32Array(pos.count * 3);
-  let lowHex = '#c8d6e6';
-  let midHex = '#ffffff';
-  let rockHex = '#8d9cb0';
-  let crestHex = '#fffdf7';
+  let lowHex = '#aeb6bc';
+  let midHex = '#cfd6dc';
+  let rockHex = '#7c8288';
+  let crestHex = '#dfe5ea';
   if (theme === 'safari' || theme === 'dirtarena') {
-    lowHex = '#d49a62';
-    midHex = '#fff6e3';
-    rockHex = '#b36b3c';
-    crestHex = '#ffecd0';
+    lowHex = '#bca286';
+    midHex = '#d8c2a6';
+    rockHex = '#967256';
+    crestHex = '#e6d4bc';
   } else if (
     [
       'lilymarsh', 'pasture', 'cow_pasture', 'jungle', 'fox_woods',
       'panda_grove', 'banana_run', 'dog_park', 'cat_garden', 'turtle_park',
-      'gnomegarden', 'turkey_farm', 'pig_sty', 'frog_pond', 'snail_trail',
+      'turkey_farm', 'pig_sty', 'frog_pond', 'snail_trail',
     ].includes(theme)
   ) {
-    lowHex = '#88bf74';
-    midHex = '#f7ffea';
-    rockHex = '#628a58';
-    crestHex = '#fffbe6';
+    lowHex = '#9ea89a';
+    midHex = '#c6cec2';
+    rockHex = '#7a8275';
+    crestHex = '#d4dcd0';
   } else if (['unicorn_kingdom', 'doughnut_bakery', 'ice_cream_coast', 'milk_express'].includes(theme)) {
-    lowHex = '#ecc8f4';
-    midHex = '#fff8fd';
-    rockHex = '#cfa4de';
-    crestHex = '#ffffff';
+    lowHex = '#bdb6c6';
+    midHex = '#dcd6e2';
+    rockHex = '#9c92a6';
+    crestHex = '#eae4ef';
   } else if (['dragonpeak', 'candle_speedway', 'wizard_spire'].includes(theme)) {
-    lowHex = '#a896b8';
-    midHex = '#f5effa';
-    rockHex = '#7c6b86';
-    crestHex = '#ffe2c2';
+    lowHex = '#887c8a';
+    midHex = '#a89ca8';
+    rockHex = '#665c68';
+    crestHex = '#c0b0aa';
   } else if (['pirate_cove', 'regatta', 'duck_derby', 'glacier'].includes(theme)) {
-    lowHex = '#9fd0e8';
-    midHex = '#f4fbff';
-    rockHex = '#7098b5';
-    crestHex = '#ffffff';
+    lowHex = '#9fb2be';
+    midHex = '#c4d4de';
+    rockHex = '#7c8e9a';
+    crestHex = '#dce6ec';
   }
   const lowTint = new THREE.Color(lowHex);
   const midTint = new THREE.Color(midHex);
@@ -900,12 +902,12 @@ function addSculptedTerrain(
     const h = pos.getY(i);
     const ny = Math.max(0, norm.getY(i));
     const slope = 1 - ny;
-    cTmp.copy(lowTint).lerp(midTint, THREE.MathUtils.clamp((h + 1) / 8, 0, 1));
-    if (slope > 0.18) {
-      cTmp.lerp(rockTint, THREE.MathUtils.clamp((slope - 0.18) * 1.8, 0, 0.48));
+    cTmp.copy(lowTint).lerp(midTint, THREE.MathUtils.clamp((h + 1) / 5.5, 0, 1));
+    if (slope > 0.14) {
+      cTmp.lerp(rockTint, THREE.MathUtils.clamp((slope - 0.14) * 1.9, 0, 0.45));
     }
-    if (h > 14) {
-      cTmp.lerp(crestTint, THREE.MathUtils.clamp((h - 14) / 22, 0, 0.55));
+    if (h > 4) {
+      cTmp.lerp(crestTint, THREE.MathUtils.clamp((h - 4) / 10, 0, 0.35));
     }
     vColors[i * 3] = cTmp.r;
     vColors[i * 3 + 1] = cTmp.g;
@@ -914,26 +916,65 @@ function addSculptedTerrain(
   geo.setAttribute('color', new THREE.BufferAttribute(vColors, 3));
 
   const rockNorm = theme === 'safari' || theme === 'dirtarena' ? createSandstoneNormalTexture(maxAnisotropy) : null;
+  const isCoastal = ['lilymarsh', 'pirate_cove'].includes(theme);
   const mat = new THREE.MeshStandardMaterial({
     map: groundTex,
     bumpMap: groundBump,
-    bumpScale: 0.24,
+    bumpScale: 0.22,
     normalMap: rockNorm ? rockNorm : groundNormal,
-    normalScale: new THREE.Vector2(rockNorm ? 1.3 : 0.95, rockNorm ? 1.3 : 0.95),
+    normalScale: new THREE.Vector2(rockNorm ? 1.25 : 0.95, rockNorm ? 1.25 : 0.95),
     roughnessMap: null,
     vertexColors: true,
-    roughness: rockNorm ? 0.86 : 0.82,
+    roughness: rockNorm ? 0.88 : 0.84,
     metalness: 0.02,
   });
+  mat.customProgramCacheKey = () => `lrbr-terrain-pbr-v2-${theme}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vTerrainWorldPos;
+        varying vec3 vTerrainWorldNorm;`
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+        vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vTerrainWorldNorm = normalize(mat3(modelMatrix) * objectNormal);`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vTerrainWorldPos;
+        varying vec3 vTerrainWorldNorm;`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec2 twp = vTerrainWorldPos.xz;
+        float macroA = sin(twp.x * 0.068 + cos(twp.y * 0.054) * 1.4);
+        float macroB = cos(twp.y * 0.092 - sin(twp.x * 0.048) * 1.3);
+        float macroMix = clamp((macroA * 0.55 + macroB * 0.45) * 0.5 + 0.5, 0.0, 1.0);
+        diffuseColor.rgb *= mix(0.84, 1.09, macroMix);
+        float fineVar = sin(twp.x * 0.28 + twp.y * 0.21) * cos(twp.y * 0.34 - twp.x * 0.17);
+        diffuseColor.rgb *= 0.96 + 0.05 * fineVar;
+        float slopeAmt = clamp((1.0 - max(0.0, vTerrainWorldNorm.y) - 0.08) * 3.2, 0.0, 0.42);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.76, 0.74, 0.72), slopeAmt);
+        ${isCoastal ? 'float shoreWet = smoothstep(1.2, -0.3, vTerrainWorldPos.y); diffuseColor.rgb *= mix(1.0, 0.72, shoreWet);' : ''}`
+      );
+  };
   disposables.push(groundTex, groundBump, groundNormal, geo, mat);
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(TRACK_LENGTH * 0.5, 0, 0);
   mesh.receiveShadow = true;
   parent.add(mesh);
+  return mat;
 }
 
-/** Dual-tier 360° sculpted Mountain Range horizon ring */
+/** Subtle distant terrain apron feathering seamlessly into the painted panoramic vista (zero clay mountain rings!) */
 function addDistantHorizon(
   parent: THREE.Group,
   theme: RaceThemeId,
@@ -941,118 +982,83 @@ function addDistantHorizon(
   disposables: Array<{ dispose: () => void }>,
   resolvedTier: Exclude<QualityTier, 'auto'> = 'high'
 ): void {
-  const palette: Record<RaceThemeId, [string, string, string]> = {
-    safari: ['#6e341c', '#b85b2c', '#f5c284'],
-    lilymarsh: ['#1c5234', '#398a54', '#a8e6b0'],
-    dog_park: ['#245b34', '#4e9658', '#b8eb9a'],
-    dirtarena: ['#5e2a17', '#9e4e28', '#e6ad70'],
-    suburbia: ['#24425c', '#487294', '#cce6f5'],
-    dragonpeak: ['#291b2e', '#59292e', '#ff8c42'],
-    turtle_park: ['#265c42', '#4c9868', '#b8e8c0'],
-    skyway: ['#334155', '#52657a', '#cbd5e1'],
-    balloon_fest: ['#1f5946', '#468a68', '#e8f7f0'],
-    airship_harbor: ['#3f322c', '#6e5642', '#e0ba8a'],
-    pirate_cove: ['#184a54', '#2c828a', '#f2d99d'],
-    jungle: ['#0e3824', '#22663c', '#74c486'],
-    laundry: ['#2d5678', '#528db8', '#e0f4ff'],
-    pasture: ['#1f5732', '#44924c', '#b5eb9e'],
-    cow_pasture: ['#285c2c', '#528e48', '#c6eb98'],
-    fox_woods: ['#5c2814', '#a64b22', '#f2a25c'],
-    tiger_wilds: ['#143d22', '#2d6e3c', '#82c67c'],
-    uber_city: ['#141c2e', '#28385a', '#4ade80'],
-    speedway: ['#14302a', '#295948', '#78ba90'],
-    mug_cafe: ['#452c1f', '#7a523c', '#e6c8a8'],
-    cat_garden: ['#1a4f38', '#3c8559', '#d2f5a6'],
-    unicorn_kingdom: ['#4e3b7a', '#8c6ec4', '#f8d4f0'],
-    vacuum_house: ['#4a382c', '#7a5e4a', '#e0cab4'],
-    kitchen: ['#593c2e', '#8c624d', '#f5dec9'],
-    kettle_teahouse: ['#244a38', '#4c7e5c', '#e2ebd8'],
-    ice_cream_coast: ['#1b6078', '#3896ad', '#ffe8be'],
-    banana_run: ['#5c4a14', '#9e8224', '#fce16d'],
-    doughnut_bakery: ['#5e2c4a', '#a64b7c', '#f7b0d5'],
-    milk_express: ['#244b7a', '#4c7ea8', '#d0ebff'],
-    panda_grove: ['#1c3824', '#386e44', '#b8f2c8'],
-    wizard_spire: ['#3b1c5e', '#6e38a8', '#e2c2ff'],
-    detective_alley: ['#242b36', '#475569', '#cbd5e1'],
-    candle_speedway: ['#5e3814', '#9e6424', '#fcd58b'],
-    supercar_gp: ['#141824', '#2d3748', '#f87171'],
+  if (['kitchen', 'laundry', 'vacuum_house', 'mug_cafe', 'doughnut_bakery'].includes(theme)) {
+    return;
+  }
+
+  const palette: Record<RaceThemeId, [string, string]> = {
+    safari: ['#8c5b34', '#c89b6e'],
+    lilymarsh: ['#2b543a', '#4d7a58'],
+    dog_park: ['#36633d', '#5c8a5e'],
+    dirtarena: ['#7c4628', '#b8825a'],
+    suburbia: ['#3a5268', '#68849e'],
+    dragonpeak: ['#33242e', '#623b3c'],
+    turtle_park: ['#345e4a', '#5b8a70'],
+    skyway: ['#3b4a5e', '#667a92'],
+    balloon_fest: ['#2e5d48', '#56886c'],
+    airship_harbor: ['#4a3c34', '#7a6452'],
+    pirate_cove: ['#1d4e58', '#3c7882'],
+    jungle: ['#183f2a', '#326344'],
+    laundry: ['#385c78', '#6688a8'],
+    pasture: ['#2e5c36', '#56885a'],
+    cow_pasture: ['#325e34', '#5c8656'],
+    fox_woods: ['#5c321c', '#8c5432'],
+    tiger_wilds: ['#1e442c', '#3c6b48'],
+    uber_city: ['#182234', '#30425c'],
+    speedway: ['#223832', '#426056'],
+    mug_cafe: ['#452c1f', '#7a523c'],
+    cat_garden: ['#28563e', '#4c8062'],
+    unicorn_kingdom: ['#56447a', '#8c74b8'],
+    vacuum_house: ['#4a382c', '#7a5e4a'],
+    kitchen: ['#593c2e', '#8c624d'],
+    kettle_teahouse: ['#2e503e', '#567a62'],
+    ice_cream_coast: ['#246278', '#4c8ca0'],
+    banana_run: ['#5c4c1c', '#8a7636'],
+    doughnut_bakery: ['#5e2c4a', '#a64b7c'],
+    milk_express: ['#2c5076', '#567ca4'],
+    panda_grove: ['#22422a', '#446e4c'],
+    wizard_spire: ['#382256', '#62428c'],
+    detective_alley: ['#28303c', '#4c5868'],
+    candle_speedway: ['#5c3a18', '#8c5c2e'],
+    supercar_gp: ['#1e2432', '#3c465a'],
   };
-  const [rockHex, midHex, crestHex] = palette[theme];
+  const [innerHex, outerHex] = palette[theme];
+  const angSegs = resolvedTier === 'performance' ? 72 : 120;
+  const radSegs = resolvedTier === 'performance' ? 6 : 10;
+  const geo = new THREE.PlaneGeometry(1, 1, angSegs, radSegs);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(pos.count * 3);
+  const cIn = new THREE.Color(isNight ? new THREE.Color(innerHex).multiplyScalar(0.7) : innerHex);
+  const cOut = new THREE.Color(isNight ? new THREE.Color(outerHex).multiplyScalar(0.65) : outerHex);
+  const tmp = new THREE.Color();
 
-  const buildMountainRing = (
-    innerR: number,
-    outerR: number,
-    peakHeight: number,
-    angularSegs: number,
-    radialSegs: number,
-    seedOff: number,
-    snowStart: number
-  ) => {
-    const geo = new THREE.PlaneGeometry(1, 1, angularSegs, radialSegs);
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    const colors = new Float32Array(pos.count * 3);
-    const rockCol = new THREE.Color(isNight ? new THREE.Color(rockHex).multiplyScalar(0.82) : rockHex);
-    const midCol = new THREE.Color(isNight ? new THREE.Color(midHex).multiplyScalar(0.8) : midHex);
-    const snowCol = new THREE.Color(isNight ? new THREE.Color(crestHex).multiplyScalar(0.76) : crestHex);
-    const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) + 0.5;
+    const v = pos.getY(i) + 0.5;
+    const ang = u * Math.PI * 2;
+    const undulate = Math.sin(ang * 7.0 + v * 2.0) * 0.45 + Math.cos(ang * 13.0) * 0.22;
+    const arch = Math.sin(v * Math.PI);
+    const h = -0.35 + arch * (0.85 + undulate) - v * 1.4;
+    const radius = THREE.MathUtils.lerp(132, 198, v);
+    pos.setXYZ(i, TRACK_LENGTH * 0.5 + Math.cos(ang) * radius, h, Math.sin(ang) * radius);
+    tmp.copy(cIn).lerp(cOut, v);
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  geo.computeVertexNormals();
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-    for (let i = 0; i < pos.count; i++) {
-      const u = pos.getX(i) + 0.5; // 0..1 around 360 deg
-      const v = pos.getY(i) + 0.5; // 0 = inner foot, 1 = outer base
-      const ang = u * Math.PI * 2;
-      const ridgeArch = Math.sin(v * Math.PI);
-
-      // Multi-octave ridged multifractal mountain silhouette (dramatic sharp alpine peaks + valleys!)
-      const n1 = 1 - Math.abs(Math.sin(ang * 5.0 + seedOff));
-      const n2 = 1 - Math.abs(Math.sin(ang * 11.0 + seedOff * 1.7 + v * 2.2));
-      const n3 = Math.sin(ang * 23.0 - seedOff * 0.9 + v * 4.5) * 0.5 + 0.5;
-      const n4 = Math.cos(ang * 37.0 + v * 7.1 + seedOff) * 0.5 + 0.5;
-      const peakFactor = Math.pow(n1, 1.45) * 0.58 + Math.pow(n2, 1.7) * 0.34 + n3 * 0.14 + n4 * 0.06;
-
-      // Keep valley passes slightly lower along X ends so camera vistas remain soaring & open
-      const h = -3.0 + Math.pow(ridgeArch, 0.85) * peakHeight * (0.28 + peakFactor * 0.95);
-      const radius = THREE.MathUtils.lerp(innerR, outerR, v) + Math.sin(ang * 9 + v * 3.1 + seedOff) * 6.5;
-
-      pos.setXYZ(i, TRACK_LENGTH * 0.5 + Math.cos(ang) * radius, h, Math.sin(ang) * radius);
-    }
-    geo.computeVertexNormals();
-
-    const norm = geo.attributes.normal as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      const hNorm = THREE.MathUtils.clamp((y + 3.0) / Math.max(1, peakHeight), 0, 1.3);
-      const ny = Math.max(0, norm.getY(i));
-      // Dramatic crisp sunlit faces + granite cliffs + bright snowcaps
-      tmp.copy(rockCol).lerp(midCol, THREE.MathUtils.clamp(hNorm * 1.25, 0, 1));
-      const strata = 0.92 + 0.12 * Math.sin(y * 0.55);
-      tmp.multiplyScalar(strata);
-      const snowBlend = THREE.MathUtils.smoothstep(hNorm + (ny - 0.55) * 0.45, snowStart, snowStart + 0.24);
-      tmp.lerp(snowCol, snowBlend);
-      colors[i * 3] = tmp.r;
-      colors[i * 3 + 1] = tmp.g;
-      colors[i * 3 + 2] = tmp.b;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-    const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.78,
-      metalness: 0.04,
-      side: THREE.DoubleSide,
-    });
-    disposables.push(geo, mat);
-    const mesh = new THREE.Mesh(geo, mat);
-    parent.add(mesh);
-  };
-
-  const tier1Ang = resolvedTier === 'performance' ? 88 : resolvedTier === 'balanced' ? 128 : 160;
-  const tier1Rad = resolvedTier === 'performance' ? 8 : resolvedTier === 'balanced' ? 11 : 14;
-  const tier2Ang = resolvedTier === 'performance' ? 108 : resolvedTier === 'balanced' ? 156 : 200;
-  const tier2Rad = resolvedTier === 'performance' ? 10 : resolvedTier === 'balanced' ? 14 : 18;
-  // Tier 1: Mid-ground sculpted foothill range (keeps panoramic world vista cleanly unobstructed!)
-  buildMountainRing(126, 182, 22, tier1Ang, tier1Rad, 0.8, 0.72);
-  // Tier 2: Low framing ridge crowning the lower horizon seam
-  buildMountainRing(176, 255, 42, tier2Ang, tier2Rad, 2.6, 0.56);
+  const groundTex = createGroundTexture(theme, 2);
+  const mat = new THREE.MeshStandardMaterial({
+    map: groundTex,
+    vertexColors: true,
+    roughness: 0.9,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  disposables.push(groundTex, geo, mat);
+  parent.add(new THREE.Mesh(geo, mat));
 }
 
 /** Built 3D curved smoothly beveled arch-profile curbs hugging every curved/undulating course */
@@ -1224,7 +1230,7 @@ function addTrackCurbs(
   }
 }
 
-/** Instanced sculpted cheering crowd people — expressive painted faces, hair, pom-pom beanies, tailored coats, scarves, waving arms, boots & flags */
+/** Stadium grandstand audience — grounded cleanly on stadium tiers in motorsport arenas ONLY (never on nature trails, ponds, or kitchen counters) */
 function addTracksideSpectators(
   parent: THREE.Group,
   halfWidth: number,
@@ -1233,14 +1239,12 @@ function addTracksideSpectators(
   anim: WorldAnimators,
   qualityTier: Exclude<QualityTier, 'auto'> = 'high'
 ): void {
-  // Scale the instanced crowd by resolved quality tier so phones keep a lively visible audience
-  // without stalling a budget mobile GPU (e.g. Samsung Galaxy A12 PowerVR GE8320).
+  if (!['speedway', 'dirtarena', 'supercar_gp'].includes(theme)) {
+    return;
+  }
+
   const count =
-    qualityTier === 'performance'
-      ? (theme === 'speedway' || theme === 'dirtarena' ? 56 : 42)
-      : qualityTier === 'balanced'
-      ? (theme === 'speedway' || theme === 'dirtarena' ? 156 : 132)
-      : (theme === 'speedway' || theme === 'dirtarena' ? 216 : 144);
+    qualityTier === 'performance' ? 36 : qualityTier === 'balanced' ? 72 : 108;
   const faceTextures = [0, 1, 2, 3].map((v) => createSpectatorFaceTexture(v));
 
   // Tailored stadium jacket & athletic racing hoodie silhouette
@@ -1566,16 +1570,12 @@ function addTracksideSpectators(
   const flagPoles = new THREE.InstancedMesh(poleGeo, poleMat, count);
 
   const jacketPalette =
-    theme === 'unicorn_kingdom' || theme === 'ice_cream_coast' || theme === 'laundry'
-      ? ['#ff5d8f', '#2ec4b6', '#ffd166', '#8d5ae8', '#ff9f1c', '#e6397b']
-      : theme === 'speedway' || theme === 'uber_city' || theme === 'skyway'
-      ? ['#d9232f', '#1d6fa5', '#f5c542', '#22a362', '#e86f24', '#eef2f7']
-      : theme === 'pirate_cove' || theme === 'airship_harbor'
-      ? ['#0096c7', '#d62828', '#fcbf49', '#2a9d8f', '#f77f00', '#3d5a80']
-      : theme === 'safari' || theme === 'dirtarena' || theme === 'lilymarsh' || theme === 'cow_pasture' || theme === 'dog_park'
-      ? ['#d97724', '#2e7d32', '#1976d2', '#e0b030', '#8d4e2a', '#a8323c']
-      : ['#c82330', '#1d6f44', '#265c9c', '#e6a630', '#8c3b64', '#b8422c'];
-  const scarfPalette = ['#fff6e0', '#f7d560', '#e63946', '#2ec4b6', '#457b9d', '#ff9f1c'];
+    theme === 'speedway'
+      ? ['#991b1b', '#1e3a5f', '#475569', '#2b4c3f', '#78350f', '#cbd5e1']
+      : theme === 'supercar_gp'
+      ? ['#1e293b', '#0f4c81', '#881337', '#334155', '#374151', '#d1d5db']
+      : ['#6b3416', '#365314', '#1e3a5f', '#78350f', '#44403c', '#9a3412'];
+  const scarfPalette = ['#e2e8f0', '#94a3b8', '#b91c1c', '#1d4ed8', '#b45309', '#475569'];
   const hairPalette = ['#231712', '#4a3022', '#7a4b2a', '#b88246', '#8c3322', '#353538', '#d4ad6e'];
   const pantPalette = ['#212836', '#2c3d57', '#3a342e', '#4d3a2f', '#253530'];
   const bootPalette = ['#2b1e16', '#4a2c1c', '#1f232c', '#6b3e26'];
@@ -1590,17 +1590,31 @@ function addTracksideSpectators(
 
   const exprIdx = new Uint8Array(count);
 
-  const isArenaStands = theme === 'speedway' || theme === 'dirtarena';
+  // Align stadium spectators cleanly onto the actual grandstand bays & stepped concrete risers
+  const standDefs =
+    theme === 'speedway'
+      ? [
+          { cx: 24, w: 14.2, zOff: halfWidth + 8.5 },
+          { cx: 62, w: 14.2, zOff: halfWidth + 8.5 },
+        ]
+      : theme === 'dirtarena'
+      ? [{ cx: 28, w: 13.4, zOff: halfWidth + 8.5 }]
+      : [
+          { cx: 8, w: 14.0, zOff: halfWidth + 12.0 },
+          { cx: 34, w: 14.0, zOff: halfWidth + 12.0 },
+          { cx: 60, w: 14.0, zOff: halfWidth + 12.0 },
+          { cx: 86, w: 14.0, zOff: halfWidth + 12.0 },
+        ];
+
   for (let i = 0; i < count; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const crowdRow = Math.floor(i / 2) % 3;
-    const rowDepth = crowdRow * (isArenaStands ? 1.28 : 1.12);
-    const rowStagger = (crowdRow % 2) * 0.72;
-    const x = 3.2 + rng(i * 4.7) * (TRACK_LENGTH - 5.2) + rowStagger;
+    const side = -1;
+    const stand = standDefs[i % standDefs.length];
+    const crowdRow = Math.floor(i / standDefs.length) % 3;
+    const x = stand.cx + (rng(i * 4.7) - 0.5) * stand.w;
     getTrackProfile(theme, x, prof);
-    const z = prof.z + side * (halfWidth + (isArenaStands ? 5.1 : 2.25) + rowDepth + rng(i * 2.3) * 0.72);
-    const sc = 1.02 + rng(i * 5.9) * 0.34;
-    const yBase = prof.y + (isArenaStands ? 1.54 + (i % 3) * 0.85 : 0.72 * sc);
+    const z = prof.z + side * (stand.zOff + 3.4 + crowdRow * 1.4);
+    const sc = 0.86 + rng(i * 5.9) * 0.18;
+    const yBase = prof.y + 1.85 + crowdRow * 1.1;
 
     basePos[i * 3] = x;
     basePos[i * 3 + 1] = yBase;
@@ -2176,32 +2190,7 @@ function addFestoonStringLights(
   disposables: Array<{ dispose: () => void }>,
   anim: WorldAnimators
 ): void {
-  if (
-    [
-      'lilymarsh',
-      'pirate_cove',
-      'safari',
-      'kitchen',
-      'laundry',
-      'vacuum_house',
-      'jungle',
-      'tiger_wilds',
-      'dragonpeak',
-      'wizard_spire',
-      'candle_speedway',
-      'fox_woods',
-      'cow_pasture',
-      'pasture',
-      'dog_park',
-      'turtle_park',
-      'panda_grove',
-      'banana_run',
-      'milk_express',
-      'detective_alley',
-      'supercar_gp',
-      'airship_harbor',
-    ].includes(theme)
-  ) {
+  if (!['speedway', 'skyway', 'uber_city', 'ice_cream_coast', 'doughnut_bakery'].includes(theme)) {
     return;
   }
 
@@ -3115,7 +3104,7 @@ function createAuroraMaterial(colorHex: string, opacity = 0.42): THREE.ShaderMat
 
 const SKY_PALETTES: Record<RaceThemeId, { day: [string, string, string]; night: [string, string, string] }> = {
   safari: { day: ['#1584d8', '#ffe8bd', '#dc7d3b'], night: ['#1e0e18', '#4c1e2a', '#824322'] },
-  lilymarsh: { day: ['#0f8de2', '#c8f4ff', '#4eba54'], night: ['#081930', '#153a5e', '#225c36'] },
+  lilymarsh: { day: ['#1b75bc', '#c8e9f2', '#2d6e35'], night: ['#081930', '#153a5e', '#1b4728'] },
   dog_park: { day: ['#1a8ee0', '#d8f4ff', '#62bd60'], night: ['#0c1c30', '#1d3a58', '#2e5d38'] },
   dirtarena: { day: ['#2a88d6', '#ffd6ad', '#c9884c'], night: ['#1a0e12', '#42221a', '#754626'] },
   suburbia: { day: ['#1986d6', '#d8f0ff', '#6ab56c'], night: ['#0b1528', '#1d3252', '#395568'] },
@@ -3175,7 +3164,8 @@ export function buildRaceWorld(
   const isNight = lightingMode === 'day' ? false : lightingMode === 'night' ? true : defaultNight;
   const [skyTopHex, skyHorizonHex, groundBounceHex] = SKY_PALETTES[event.id][isNight ? 'night' : 'day'];
 
-  scene.fog = new THREE.FogExp2(skyHorizonHex, isNight ? 0.00052 : 0.00038);
+  const isIndoorWorld = ['kitchen', 'laundry', 'vacuum_house', 'mug_cafe', 'doughnut_bakery'].includes(event.id);
+  scene.fog = new THREE.FogExp2(skyHorizonHex, isIndoorWorld ? 0.0005 : isNight ? 0.00145 : 0.00115);
   scene.background = new THREE.Color(skyHorizonHex);
 
   const skyTex = createSkyDomeTexture(skyTopHex, skyHorizonHex, isNight);
@@ -3186,13 +3176,13 @@ export function buildRaceWorld(
   skyDome.position.set(TRACK_LENGTH * 0.5, 0, 0);
   group.add(skyDome);
 
-  // Glowing atmospheric sun / moon disc & warm horizon bloom halo matched to each world's lighting
+  // Glowing atmospheric sun / moon disc & warm horizon bloom halo matched to outdoor worlds ONLY
   const sunGroup = new THREE.Group();
   const sunColor = isNight ? '#d8e8ff' : event.id === 'dragonpeak' ? '#ff9d47' : event.id === 'unicorn_kingdom' ? '#ffd6f6' : '#fff2cc';
   const sunHaloMat = new THREE.MeshBasicMaterial({
     color: sunColor,
     transparent: true,
-    opacity: isNight ? 0.22 : 0.34,
+    opacity: isNight ? 0.2 : 0.3,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     fog: false,
@@ -3200,29 +3190,28 @@ export function buildRaceWorld(
   const sunCoreMat = new THREE.MeshBasicMaterial({
     color: '#fffdf5',
     transparent: true,
-    opacity: isNight ? 0.72 : 0.92,
+    opacity: isNight ? 0.68 : 0.88,
     depthWrite: false,
     fog: false,
   });
   const sunCoreGeo = new THREE.CircleGeometry(isNight ? 9 : 14, 24);
   const sunHaloGeo = new THREE.CircleGeometry(isNight ? 28 : 54, 24);
   disposables.push(sunHaloMat, sunCoreMat, sunCoreGeo, sunHaloGeo);
-  const sunCore = new THREE.Mesh(sunCoreGeo, sunCoreMat);
-  const sunHalo = new THREE.Mesh(sunHaloGeo, sunHaloMat);
-  sunHalo.position.z = -0.4;
-  sunGroup.add(sunHalo, sunCore);
-  sunGroup.position.set(TRACK_LENGTH * 0.68, isNight ? 95 : 78, -225);
-  group.add(sunGroup);
+  if (!isIndoorWorld) {
+    const sunCore = new THREE.Mesh(sunCoreGeo, sunCoreMat);
+    const sunHalo = new THREE.Mesh(sunHaloGeo, sunHaloMat);
+    sunHalo.position.z = -0.4;
+    sunGroup.add(sunHalo, sunCore);
+    sunGroup.position.set(TRACK_LENGTH * 0.68, isNight ? 95 : 78, -225);
+    group.add(sunGroup);
+  }
 
-  // Curved Panoramic World Vista Cyclorama — matches the EXACT painted artwork thumbnail the player tapped!
-  // Crops the upper scenic vista (v = 0.34..0.98) and smoothly feathers all edges into sky + horizon haze
-  // so every world displays its iconic cliffs, waterfalls, domes, castles, sea arches & skies with zero pop-in.
+  // Curved Panoramic World Vista Cyclorama — matches the painted world vista with open horizon seating!
   let vistaUniforms: { uTime: { value: number }; uOpacity: { value: number }; uFogColor: { value: THREE.Color }; uTex: { value: THREE.Texture | null } } | null = null;
   let vistaTexRef: THREE.Texture | null = null;
   let vistaDisposed = false;
   if (typeof window !== 'undefined' && typeof Image !== 'undefined') {
-    const vistaGeo = new THREE.CylinderGeometry(188, 188, 76, 40, 1, true, Math.PI * 0.64, Math.PI * 0.72);
-    // Flip normals inward so the curved panorama wraps cleanly behind the track facing the camera
+    const vistaGeo = new THREE.CylinderGeometry(186, 186, 86, 48, 1, true, Math.PI * 0.6, Math.PI * 0.8);
     vistaGeo.scale(-1, 1, 1);
     vistaUniforms = {
       uTime: { value: 0 },
@@ -3246,20 +3235,17 @@ export function buildRaceWorld(
         uniform float uTime;
         varying vec2 vUv;
         void main() {
-          // Focus on the upper iconic scenic horizon (cliffs, waterfalls, domes, arches, castles, clouds)
-          vec2 sampleUv = vec2(clamp(vUv.x, 0.01, 0.99), mix(0.36, 0.98, vUv.y));
+          vec2 sampleUv = vec2(clamp(vUv.x, 0.01, 0.99), mix(0.14, 0.98, vUv.y));
           vec3 col = texture2D(uTex, sampleUv).rgb;
-          // Crisp atmospheric perspective without white haze washout
-          float bottomHaze = 1.0 - smoothstep(0.0, 0.22, vUv.y);
-          float topFade = 1.0 - smoothstep(0.76, 1.0, vUv.y);
-          float sideFade = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
-          float alpha = uOpacity * topFade * sideFade * smoothstep(0.0, 0.08, vUv.y);
-          vec3 blended = mix(col, uFogColor, bottomHaze * 0.12);
-          // Rich sunlit saturation & contrast so painted castles, cliffs, waterfalls & canyons pop vividly
+          float bottomHaze = 1.0 - smoothstep(0.0, 0.14, vUv.y);
+          float topFade = 1.0 - smoothstep(0.84, 1.0, vUv.y);
+          float sideFade = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
+          float alpha = uOpacity * topFade * sideFade * smoothstep(0.0, 0.05, vUv.y);
+          vec3 blended = mix(col, uFogColor, bottomHaze * 0.28);
           float lum = dot(blended, vec3(0.299, 0.587, 0.114));
-          blended = mix(vec3(lum), blended, 1.16);
-          blended = clamp((blended - 0.5) * 1.14 + 0.5, 0.0, 1.0);
-          blended *= 0.98 + 0.02 * sin(uTime * 0.45 + vUv.x * 6.0);
+          blended = mix(vec3(lum), blended, 1.02);
+          blended = clamp((blended - 0.5) * 1.03 + 0.5, 0.0, 1.0);
+          blended *= 0.99 + 0.01 * sin(uTime * 0.35 + vUv.x * 5.0);
           gl_FragColor = vec4(blended, alpha);
         }
       `,
@@ -3269,7 +3255,7 @@ export function buildRaceWorld(
     });
     disposables.push(vistaGeo, vistaMat);
     const vistaMesh = new THREE.Mesh(vistaGeo, vistaMat);
-    vistaMesh.position.set(TRACK_LENGTH * 0.5, 29, 44);
+    vistaMesh.position.set(TRACK_LENGTH * 0.5, 16, 44);
     vistaMesh.renderOrder = -2;
     group.add(vistaMesh);
 
@@ -3315,40 +3301,41 @@ export function buildRaceWorld(
     );
   }
 
-  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.92 : 1.08);
+  // Calibrated filmic lighting — warm sunlight vs cool sky bounce with crisp directional shadows
+  const hemi = new THREE.HemisphereLight(skyHorizonHex, groundBounceHex, isNight ? 0.62 : 0.68);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(isNight ? '#d6e9ff' : '#fff0d2', isNight ? 3.2 : 3.95);
-  keyLight.position.set(22, 34, 24);
+  const keyLight = new THREE.DirectionalLight(isNight ? '#c8deff' : '#ffe8c2', isNight ? 2.45 : 2.75);
+  keyLight.position.set(22, 32, 22);
   keyLight.castShadow = enableShadows;
   keyLight.shadow.mapSize.width = shadowSize;
   keyLight.shadow.mapSize.height = shadowSize;
   keyLight.shadow.camera.near = 2;
-  keyLight.shadow.camera.far = 115;
-  keyLight.shadow.camera.left = -22;
-  keyLight.shadow.camera.right = 22;
-  keyLight.shadow.camera.top = 20;
-  keyLight.shadow.camera.bottom = -20;
-  keyLight.shadow.bias = -0.0002;
-  keyLight.shadow.normalBias = 0.015;
-  keyLight.shadow.radius = resolvedTier === 'high' ? 3.5 : 2.0;
+  keyLight.shadow.camera.far = 110;
+  keyLight.shadow.camera.left = -20;
+  keyLight.shadow.camera.right = 20;
+  keyLight.shadow.camera.top = 18;
+  keyLight.shadow.camera.bottom = -18;
+  keyLight.shadow.bias = -0.00025;
+  keyLight.shadow.normalBias = 0.018;
+  keyLight.shadow.radius = resolvedTier === 'high' ? 3.2 : 2.2;
   group.add(keyLight);
   group.add(keyLight.target);
 
   const fillLight = new THREE.DirectionalLight(
-    isNight ? '#ffb169' : '#9ed4ff',
-    isNight ? 0.92 : 1.05
+    isNight ? '#f7a85b' : '#96c4f5',
+    isNight ? 0.58 : 0.56
   );
   fillLight.position.set(-16, 14, 28);
   group.add(fillLight);
 
   const rimLight = new THREE.DirectionalLight(
-    event.id === 'unicorn_kingdom' ? '#ffa6f0'
-    : event.id === 'doughnut_bakery' ? '#ffd1e8'
-    : event.id === 'speedway' || event.id === 'supercar_gp' || event.id === 'skyway' || event.id === 'uber_city' ? '#70eeff'
-    : event.id === 'dragonpeak' || event.id === 'candle_speedway' ? '#ff9452'
-    : '#ffe5b4',
-    isNight ? 3.1 : 2.75
+    event.id === 'unicorn_kingdom' ? '#f5b8e8'
+    : event.id === 'doughnut_bakery' ? '#ffd8e8'
+    : event.id === 'speedway' || event.id === 'supercar_gp' || event.id === 'skyway' || event.id === 'uber_city' ? '#9be8ff'
+    : event.id === 'dragonpeak' || event.id === 'candle_speedway' ? '#ff9652'
+    : '#ffe8c2',
+    isNight ? 1.95 : 1.38
   );
   rimLight.position.set(-22, 18, -28);
   group.add(rimLight);
@@ -3358,7 +3345,7 @@ export function buildRaceWorld(
   finishGlow.position.set(TRACK_FINISH_X + 4, finishProf.y + 8, finishProf.z);
   group.add(finishGlow);
 
-  addSculptedTerrain(group, event.id, trackHalfWidth, maxAnisotropy, disposables, resolvedTier);
+  const groundMat = addSculptedTerrain(group, event.id, trackHalfWidth, maxAnisotropy, disposables, resolvedTier);
   addDistantHorizon(group, event.id, isNight, disposables, resolvedTier);
   if (!['kitchen', 'laundry', 'vacuum_house', 'mug_cafe'].includes(event.id)) {
     addVolumetricClouds(group, isNight, disposables, anim, resolvedTier);
@@ -3392,31 +3379,46 @@ export function buildRaceWorld(
 
   const isRoughSoilTrack = ['safari', 'dirtarena', 'pasture', 'cow_pasture', 'dog_park', 'fox_woods'].includes(event.id);
   const usePhysTrack = resolvedTier !== 'performance' && !isSoftwareGl;
+  const waterUniforms = event.isWaterTrack
+    ? {
+        uWaterTime: { value: 0 },
+        uSkyTint: { value: new THREE.Color(skyHorizonHex) },
+        uHalfWidth: { value: trackHalfWidth },
+      }
+    : null;
+  const pbrRepeatX = event.id === 'speedway' || event.id === 'supercar_gp' || event.id === 'uber_city' ? 22 : 18;
+  const trackPbrUniforms = !event.isWaterTrack
+    ? {
+        uTrackPbrDiff: { value: trackTexture as THREE.Texture },
+        uTrackPbrBlend: { value: 0 },
+        uTrackRepeat: { value: new THREE.Vector2(pbrRepeatX, 2.2) },
+      }
+    : null;
   const trackMat = event.isWaterTrack
     ? (usePhysTrack
         ? new THREE.MeshPhysicalMaterial({
             map: trackTexture,
             bumpMap: trackBump,
-            bumpScale: 0.075,
+            bumpScale: 0.055,
             normalMap: trackNormal,
-            normalScale: new THREE.Vector2(0.85, 0.85),
+            normalScale: new THREE.Vector2(1.05, 1.05),
             roughnessMap: trackRough,
-            roughness: 0.14,
-            metalness: 0.18,
+            roughness: 0.08,
+            metalness: 0.16,
             clearcoat: 1.0,
-            clearcoatRoughness: 0.06,
+            clearcoatRoughness: 0.03,
             envMapIntensity: 1.75,
           })
         : new THREE.MeshStandardMaterial({
             map: trackTexture,
             bumpMap: trackBump,
-            bumpScale: 0.065,
+            bumpScale: 0.05,
             normalMap: trackNormal,
-            normalScale: new THREE.Vector2(0.72, 0.72),
+            normalScale: new THREE.Vector2(0.85, 0.85),
             roughnessMap: trackRough,
-            roughness: 0.16,
-            metalness: 0.24,
-            envMapIntensity: 1.55,
+            roughness: 0.12,
+            metalness: 0.22,
+            envMapIntensity: 1.5,
           }))
     : event.id === 'unicorn_kingdom' || event.id === 'laundry' || event.id === 'doughnut_bakery'
       ? (usePhysTrack
@@ -3425,38 +3427,148 @@ export function buildRaceWorld(
               bumpMap: trackBump,
               bumpScale: 0.055,
               normalMap: trackNormal,
-              normalScale: new THREE.Vector2(0.68, 0.68),
+              normalScale: new THREE.Vector2(0.75, 0.75),
               roughnessMap: trackRough,
-              roughness: event.id === 'unicorn_kingdom' ? 0.12 : 0.22,
-              metalness: event.id === 'unicorn_kingdom' ? 0.18 : 0.08,
-              clearcoat: event.id === 'unicorn_kingdom' ? 1.0 : 0.8,
-              clearcoatRoughness: 0.08,
-              iridescence: event.id === 'unicorn_kingdom' ? 0.75 : 0.0,
+              roughness: event.id === 'unicorn_kingdom' ? 0.18 : 0.28,
+              metalness: event.id === 'unicorn_kingdom' ? 0.12 : 0.06,
+              clearcoat: event.id === 'unicorn_kingdom' ? 0.88 : 0.62,
+              clearcoatRoughness: 0.12,
+              iridescence: event.id === 'unicorn_kingdom' ? 0.48 : 0.0,
               iridescenceIOR: 1.38,
-              envMapIntensity: 1.65,
+              envMapIntensity: 1.3,
             })
           : new THREE.MeshStandardMaterial({
               map: trackTexture,
               bumpMap: trackBump,
               bumpScale: 0.055,
               normalMap: trackNormal,
-              normalScale: new THREE.Vector2(0.68, 0.68),
+              normalScale: new THREE.Vector2(0.72, 0.72),
               roughnessMap: trackRough,
-              roughness: 0.16,
-              metalness: 0.2,
-              envMapIntensity: 1.45,
+              roughness: 0.24,
+              metalness: 0.14,
+              envMapIntensity: 1.2,
             }))
       : new THREE.MeshStandardMaterial({
           map: trackTexture,
           bumpMap: trackBump,
-          bumpScale: isRoughSoilTrack ? 0.17 : 0.08,
+          bumpScale: isRoughSoilTrack ? 0.16 : 0.09,
           normalMap: trackNormal,
-          normalScale: new THREE.Vector2(isRoughSoilTrack ? 1.2 : 0.92, isRoughSoilTrack ? 1.2 : 0.92),
+          normalScale: new THREE.Vector2(isRoughSoilTrack ? 1.25 : 0.98, isRoughSoilTrack ? 1.25 : 0.98),
           roughnessMap: trackRough,
-          roughness: isRoughSoilTrack ? 0.88 : event.id === 'uber_city' || event.id === 'speedway' || event.id === 'supercar_gp' ? 0.34 : 0.76,
-          metalness: event.id === 'uber_city' || event.id === 'supercar_gp' ? 0.34 : event.id === 'speedway' ? 0.28 : 0.05,
-          envMapIntensity: isRoughSoilTrack ? 1.0 : 1.35,
+          roughness: isRoughSoilTrack ? 0.94 : event.id === 'uber_city' || event.id === 'speedway' || event.id === 'supercar_gp' ? 0.44 : 0.82,
+          metalness: event.id === 'uber_city' || event.id === 'supercar_gp' ? 0.16 : event.id === 'speedway' ? 0.1 : 0.02,
+          envMapIntensity: isRoughSoilTrack ? 0.72 : 1.08,
         });
+  if (waterUniforms) {
+    trackMat.customProgramCacheKey = () => `lrbr-water-v2-${event.id}`;
+    trackMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWaterTime = waterUniforms.uWaterTime;
+      shader.uniforms.uSkyTint = waterUniforms.uSkyTint;
+      shader.uniforms.uHalfWidth = waterUniforms.uHalfWidth;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uWaterTime;
+          varying vec3 vWaterWorldPos;
+          varying float vWaterEdgeDist;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float w1 = sin(position.x * 0.48 + uWaterTime * 1.9 + position.z * 0.31) * 0.04;
+          float w2 = cos(position.x * 0.92 - uWaterTime * 2.4 + position.z * 0.74) * 0.022;
+          transformed.y += w1 + w2;
+          vWaterEdgeDist = abs(uv.y - 0.5) * 2.0;`
+        )
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+          vWaterWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uWaterTime;
+          uniform vec3 uSkyTint;
+          varying vec3 vWaterWorldPos;
+          varying float vWaterEdgeDist;`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float rA = sin(vWaterWorldPos.x * 1.85 + uWaterTime * 1.7 + sin(vWaterWorldPos.z * 1.3) * 1.5);
+          float rB = sin(vWaterWorldPos.z * 2.35 - uWaterTime * 1.4 + cos(vWaterWorldPos.x * 1.05) * 1.3);
+          float caustic = pow(max(0.0, (rA * rB) * 0.5 + 0.5), 4.5);
+          diffuseColor.rgb *= mix(0.86, 1.04, 1.0 - vWaterEdgeDist * 0.35);
+          diffuseColor.rgb += vec3(0.09, 0.17, 0.15) * caustic;
+          float foamBand = smoothstep(0.88, 0.99, vWaterEdgeDist + sin(vWaterWorldPos.x * 1.9 + uWaterTime * 1.5) * 0.03);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.92, 0.92), foamBand * 0.34);`
+        )
+        .replace(
+          '#include <dithering_fragment>',
+          `vec3 wViewDir = normalize(cameraPosition - vWaterWorldPos);
+          float dxWave = cos(vWaterWorldPos.x * 2.2 + uWaterTime * 2.1) * 0.08 + sin(vWaterWorldPos.z * 3.1 - uWaterTime * 1.7) * 0.06;
+          float dzWave = sin(vWaterWorldPos.z * 2.7 - uWaterTime * 2.3) * 0.08 + cos(vWaterWorldPos.x * 1.9 + uWaterTime * 1.4) * 0.05;
+          vec3 wNorm = normalize(vec3(dxWave, 1.0, dzWave));
+          float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - max(dot(wViewDir, wNorm), 0.0), 0.0, 1.0), 4.0);
+          vec3 sunDirW = normalize(vec3(0.45, 0.72, -0.52));
+          vec3 sunHalf = normalize(sunDirW + wViewDir);
+          float sunGlint = pow(max(dot(wNorm, sunHalf), 0.0), 92.0);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uSkyTint * 0.92, fresnel * 0.56);
+          gl_FragColor.rgb += vec3(1.0, 0.96, 0.86) * sunGlint * 0.78;
+          #include <dithering_fragment>`
+        );
+    };
+  } else if (trackPbrUniforms) {
+    trackMat.customProgramCacheKey = () => `lrbr-track-pbr-v2-${event.id}`;
+    trackMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTrackPbrDiff = trackPbrUniforms.uTrackPbrDiff;
+      shader.uniforms.uTrackPbrBlend = trackPbrUniforms.uTrackPbrBlend;
+      shader.uniforms.uTrackRepeat = trackPbrUniforms.uTrackRepeat;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec2 vTrackPbrUv;
+          varying vec3 vTrackWorldPos;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vTrackPbrUv = uv;`
+        )
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+          vTrackWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform sampler2D uTrackPbrDiff;
+          uniform float uTrackPbrBlend;
+          uniform vec2 uTrackRepeat;
+          varying vec2 vTrackPbrUv;
+          varying vec3 vTrackWorldPos;`
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          if (uTrackPbrBlend > 0.01) {
+            vec2 pUv = vTrackPbrUv * uTrackRepeat;
+            vec3 pbrDiff = texture2D(uTrackPbrDiff, pUv).rgb;
+            float tMacro = 0.9 + 0.14 * sin(vTrackWorldPos.x * 0.14 + cos(vTrackWorldPos.z * 0.22));
+            float markLum = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+            float markingMask = smoothstep(0.68, 0.88, markLum) * 0.72;
+            vec3 blendedRoad = mix(diffuseColor.rgb, pbrDiff * tMacro * (0.48 + 0.75 * diffuseColor.rgb), uTrackPbrBlend * (1.0 - markingMask));
+            diffuseColor.rgb = blendedRoad;
+          }`
+        );
+    };
+  }
   disposables.push(trackTexture, trackBump, trackNormal, trackRough, trackGeo, trackMat);
   const trackMesh = new THREE.Mesh(trackGeo, trackMat);
   trackMesh.receiveShadow = true;
@@ -3583,11 +3695,13 @@ export function buildRaceWorld(
   let specUpdateAccum = specUpdateInterval;
 
   const update = (elapsed: number, dt: number, focusX?: number): void => {
-    // Animate living water surfaces & shimmering crystal tracks
+    // Animate living water surfaces with crossed wave drift & real-time Fresnel/caustic shimmer
     if (event.isWaterTrack) {
-      trackTexture.offset.x = (elapsed * 0.036) % 1;
-      trackNormal.offset.x = (elapsed * 0.062) % 1;
-      trackNormal.offset.y = Math.sin(elapsed * 0.45) * 0.09;
+      trackTexture.offset.x = (elapsed * 0.022) % 1;
+      trackTexture.offset.y = Math.sin(elapsed * 0.28) * 0.04;
+      trackNormal.offset.x = (elapsed * 0.055) % 1;
+      trackNormal.offset.y = (elapsed * 0.032) % 1;
+      if (waterUniforms) waterUniforms.uWaterTime.value = elapsed;
     } else if (event.id === 'unicorn_kingdom') {
       trackNormal.offset.x = (elapsed * 0.018) % 1;
     }
@@ -3746,11 +3860,11 @@ export function buildRaceWorld(
           scarfTails.setMatrixAt(i, _specDummy.matrix);
         }
 
-        const armAmp = 0.36 * Math.min(1.55, excitement);
+        const armAmp = 0.28 * Math.min(1.4, excitement);
         const armSwingL = Math.sin(wave * 1.15) * armAmp;
         const armSwingR = Math.cos(wave * 1.05) * (armAmp * 1.1);
-        const rxL = -2.35 + armSwingL;
-        const rxR = 2.22 + armSwingR;
+        const rxL = -1.65 + armSwingL;
+        const rxR = 1.65 + armSwingR;
         const armLen = 0.4;
         const wLy = 0.3 - Math.cos(rxL) * armLen;
         const wLz = 0.31 - Math.sin(rxL) * armLen;
@@ -3844,53 +3958,70 @@ export function buildRaceWorld(
     const placements: Array<{ id: ModelId; x: number; zOff: number; h: number; yOff?: number; rotY?: number }> = [];
     const sideBase = trackHalfWidth + 2.4;
 
-    if (['suburbia', 'cat_garden', 'kitchen', 'laundry', 'dog_park', 'turtle_park', 'mug_cafe', 'kettle_teahouse', 'vacuum_house', 'ice_cream_coast', 'detective_alley', 'candle_speedway'].includes(event.id)) {
-      for (const lx of [12, 34, 56, 78]) {
-        if (lx >= 20) placements.push({ id: 'street_lamp', x: lx, zOff: sideBase + 0.4, h: 4.4 });
-        placements.push({ id: 'street_lamp', x: lx, zOff: -(sideBase + 0.4), h: 4.4 });
+    if (['suburbia', 'cat_garden', 'dog_park', 'turtle_park', 'mug_cafe', 'kettle_teahouse', 'ice_cream_coast', 'detective_alley', 'candle_speedway'].includes(event.id)) {
+      for (const lx of [8, 28, 48, 68, 86]) {
+        placements.push({ id: 'street_lamp', x: lx, zOff: -(sideBase + 0.5), h: 4.6 });
       }
-      placements.push({ id: 'wooden_bench', x: 24, zOff: sideBase + 1.5, h: 1.0, rotY: 0 });
-      placements.push({ id: 'wooden_bench', x: 66, zOff: -(sideBase + 1.5), h: 1.0, rotY: Math.PI });
+      placements.push({ id: 'wooden_bench', x: 18, zOff: -(sideBase + 1.3), h: 1.05, rotY: Math.PI });
+      placements.push({ id: 'wooden_bench', x: 58, zOff: -(sideBase + 1.3), h: 1.05, rotY: Math.PI });
     } else if (['speedway', 'supercar_gp', 'dirtarena', 'uber_city', 'skyway'].includes(event.id)) {
-      for (const bx of [16, 38, 60, 80]) {
-        placements.push({ id: 'road_barrier', x: bx, zOff: trackHalfWidth + 1.15, h: 0.95, rotY: 0 });
+      for (const bx of [10, 26, 42, 58, 74, 88]) {
         placements.push({ id: 'road_barrier', x: bx, zOff: -(trackHalfWidth + 1.15), h: 0.95, rotY: 0 });
       }
-    } else if (['unicorn_kingdom', 'pasture', 'cow_pasture', 'milk_express'].includes(event.id)) {
-      placements.push({ id: 'horse_statue', x: 24, zOff: sideBase + 2.2, h: 3.1, rotY: -Math.PI * 0.45 });
-      placements.push({ id: 'horse_statue', x: 64, zOff: -(sideBase + 2.2), h: 3.1, rotY: Math.PI * 0.45 });
+    } else if (event.id === 'unicorn_kingdom') {
+      placements.push({ id: 'horse_statue', x: 24, zOff: -(sideBase + 2.4), h: 3.1, rotY: Math.PI * 0.45 });
+      placements.push({ id: 'horse_statue', x: 64, zOff: -(sideBase + 2.4), h: 3.1, rotY: Math.PI * 0.45 });
     } else if (event.id === 'doughnut_bakery') {
-      placements.push({ id: 'carrot_cake', x: 20, zOff: -(sideBase + 1.8), h: 2.2 });
-      placements.push({ id: 'carrot_cake', x: 52, zOff: -(sideBase + 2.1), h: 2.6 });
-      placements.push({ id: 'wooden_bench', x: 36, zOff: -(sideBase + 1.4), h: 1.0, rotY: Math.PI });
-    } else if (['pirate_cove', 'safari', 'jungle', 'fox_woods', 'tiger_wilds', 'airship_harbor', 'balloon_fest', 'banana_run', 'panda_grove'].includes(event.id)) {
-      placements.push({ id: 'wine_barrel', x: 28, zOff: sideBase + 1.3, h: 1.15 });
-      placements.push({ id: 'wine_barrel', x: 58, zOff: -(sideBase + 1.3), h: 1.15 });
+      placements.push({ id: 'carrot_cake', x: 22, zOff: -(sideBase + 1.8), h: 2.0 });
+      placements.push({ id: 'wooden_bench', x: 40, zOff: -(sideBase + 1.3), h: 1.05, rotY: Math.PI });
+      placements.push({ id: 'carrot_cake', x: 58, zOff: -(sideBase + 1.8), h: 2.0 });
+    } else if (['pirate_cove', 'airship_harbor', 'pasture', 'cow_pasture'].includes(event.id)) {
+      placements.push({ id: 'wine_barrel', x: 18, zOff: -(sideBase + 1.2), h: 1.15 });
+      placements.push({ id: 'wine_barrel', x: 20, zOff: -(sideBase + 1.5), h: 1.05 });
+      placements.push({ id: 'wine_barrel', x: 56, zOff: -(sideBase + 1.2), h: 1.15 });
+      if (event.id === 'airship_harbor') {
+        placements.push({ id: 'street_lamp', x: 32, zOff: -(sideBase + 0.8), h: 4.5 });
+        placements.push({ id: 'street_lamp', x: 68, zOff: -(sideBase + 0.8), h: 4.5 });
+      }
     } else if (event.id === 'wizard_spire') {
       placements.push({ id: 'chandelier', x: 28, zOff: -(sideBase + 2.6), h: 2.6, yOff: 3.8 });
       placements.push({ id: 'chandelier', x: 62, zOff: -(sideBase + 2.6), h: 2.6, yOff: 3.8 });
     }
 
-    if (resolvedTier !== 'performance' && profile.groundPbr) {
+    // Bind real 1K photographic ground PBR albedo/normal/roughness maps directly onto terrain
+    if (profile.groundPbr) {
       assetManager.loadPbrBase(profile.groundPbr, maxAnisotropy).then((set) => {
         if (!set || isStale()) return;
-        const cloned = assetManager.clonePbrWithRepeat(set, 18, 18);
+        const cloned = assetManager.clonePbrWithRepeat(set, 26, 22);
         disposables.push(cloned.diff, cloned.nor, cloned.rough);
-        group.traverse((obj) => {
-          const mesh = obj as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          const m = mesh.material as THREE.MeshStandardMaterial;
-          if (m && m.isMeshStandardMaterial && mesh.geometry instanceof THREE.PlaneGeometry && mesh.position.x === TRACK_LENGTH * 0.5) {
-            m.normalMap = cloned.nor;
-            m.normalScale.set(profile.groundNormalScale * 0.65, profile.groundNormalScale * 0.65);
-            m.roughnessMap = cloned.rough;
-            m.needsUpdate = true;
-          }
-        });
+        groundMat.map = cloned.diff;
+        groundMat.normalMap = cloned.nor;
+        groundMat.normalScale.set(profile.groundNormalScale * 0.92, profile.groundNormalScale * 0.92);
+        groundMat.roughnessMap = cloned.rough;
+        groundMat.roughness = 0.94;
+        groundMat.needsUpdate = true;
       }).catch(() => {});
     }
 
-    if (resolvedTier === 'performance' || placements.length === 0) return;
+    // Bind real 1K photographic track PBR albedo + normal + roughness micro-relief onto all non-water tracks
+    if (!event.isWaterTrack && profile.trackPbr) {
+      assetManager.loadPbrBase(profile.trackPbr, maxAnisotropy).then((set) => {
+        if (!set || isStale()) return;
+        const cloned = assetManager.clonePbrWithRepeat(set, pbrRepeatX, 2.2);
+        disposables.push(cloned.diff, cloned.nor, cloned.rough);
+        if (trackPbrUniforms) {
+          trackPbrUniforms.uTrackPbrDiff.value = cloned.diff;
+          trackPbrUniforms.uTrackPbrBlend.value = event.id === 'unicorn_kingdom' ? 0.42 : 0.72;
+        }
+        trackMat.normalMap = cloned.nor;
+        trackMat.normalScale.set(profile.trackNormalScale, profile.trackNormalScale);
+        trackMat.roughnessMap = cloned.rough;
+        trackMat.roughness = Math.max(0.28, profile.trackRoughnessScale);
+        trackMat.needsUpdate = true;
+      }).catch(() => {});
+    }
+
+    if (placements.length === 0) return;
     const sample: TrackSample = { y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 };
     const loaded = await Promise.all(
       placements.map(async (p) => {

@@ -632,96 +632,93 @@ export function createTrackTexture(
     const laneStep = h / lines;
 
   if (theme === 'safari' || theme === 'dirtarena') {
-    // Rich compacted terracotta & savanna red-earth dirt with tire/hoof ruts, pebbles & sun dust
+    // Rich compacted terracotta & savanna red-earth dirt with subtle tire/hoof ruts & organic gravel variation
     const isMud = theme === 'dirtarena';
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, isMud ? '#542612' : '#8d4323');
-    grad.addColorStop(0.16, isMud ? '#7a3c1d' : '#b86234');
-    grad.addColorStop(0.5, isMud ? '#924b24' : '#cc7a44');
-    grad.addColorStop(0.84, isMud ? '#7a3c1d' : '#b86234');
-    grad.addColorStop(1, isMud ? '#542612' : '#8d4323');
+    grad.addColorStop(0, isMud ? '#4a2716' : '#734025');
+    grad.addColorStop(0.14, isMud ? '#69391e' : '#965732');
+    grad.addColorStop(0.5, isMud ? '#7e4727' : '#ab693f');
+    grad.addColorStop(0.86, isMud ? '#69391e' : '#965732');
+    grad.addColorStop(1, isMud ? '#4a2716' : '#734025');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < 95; i++) {
+    for (let i = 0; i < 110; i++) {
       const sy = seeded(i * 7.3) * h;
       const sx = seeded(i * 11.9) * w;
-      const rw = 65 + seeded(i * 3.1) * 180;
+      const rw = 70 + seeded(i * 3.1) * 190;
       const rg = ctx.createRadialGradient(sx, sy, 2, sx, sy, rw * 0.5);
-      rg.addColorStop(0, i % 2 === 0 ? 'rgba(240,188,128,0.22)' : 'rgba(65,24,8,0.24)');
-      rg.addColorStop(1, 'rgba(180,100,50,0)');
+      rg.addColorStop(0, i % 2 === 0 ? 'rgba(218,166,112,0.18)' : 'rgba(54,22,10,0.22)');
+      rg.addColorStop(1, 'rgba(150,86,48,0)');
       ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.ellipse(sx, sy, rw * 0.5, 10 + seeded(i * 5.3) * 18, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // Worn natural wheel/hoof track grooves per lane
+    ctx.fillStyle = 'rgba(48, 22, 10, 0.14)';
+    for (let i = 0; i < lines; i++) {
+      const cy = (i + 0.5) * laneStep;
+      ctx.fillRect(0, cy - laneStep * 0.18, w, laneStep * 0.36);
     }
     for (let i = 0; i < 4800; i++) {
       const px = seeded(i * 3.7) * w;
       const py = seeded(i * 11.3) * h;
       const sz = seeded(i * 5.9);
       if (sz > 0.96) {
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(232,196,154,0.58)' : 'rgba(78,36,16,0.55)';
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(210,175,136,0.48)' : 'rgba(62,30,14,0.48)';
         ctx.beginPath();
-        ctx.ellipse(px, py, 2.2 + seeded(i * 13) * 3.2, 1.4 + seeded(i * 17) * 2.1, seeded(i * 19) * Math.PI, 0, Math.PI * 2);
+        ctx.ellipse(px, py, 2.0 + seeded(i * 13) * 2.8, 1.3 + seeded(i * 17) * 1.9, seeded(i * 19) * Math.PI, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(250,210,158,0.18)' : 'rgba(64,22,8,0.22)';
-        ctx.fillRect(px, py, 1.2 + sz * 1.8, 1.2 + sz * 1.4);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(232,190,140,0.16)' : 'rgba(54,20,8,0.2)';
+        ctx.fillRect(px, py, 1.2 + sz * 1.7, 1.2 + sz * 1.4);
       }
     }
-    ctx.fillStyle = isMud ? '#d97706' : '#6c2e16';
-    ctx.fillRect(0, 0, w, 14);
-    ctx.fillRect(0, h - 14, w, 14);
-    ctx.fillStyle = isMud ? '#fef08a' : '#d99e68';
-    ctx.fillRect(0, 14, w, 3);
-    ctx.fillRect(0, h - 17, w, 3);
+    // Soft organic feathered verge shadow (no hard painted border stripes!)
+    for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
+      const eg = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 24);
+      eg.addColorStop(0, 'rgba(38,18,8,0.48)');
+      eg.addColorStop(1, 'rgba(38,18,8,0)');
+      ctx.fillStyle = eg;
+      ctx.fillRect(0, dir > 0 ? 0 : h - 24, w, 24);
+    }
   } else if (theme === 'lilymarsh' || theme === 'pirate_cove') {
-    // Rich translucent sunlit wetland marsh or deep turquoise pirate sea with crisp caustics
+    // Rich deep translucent marsh & tropical reef depth gradient with organic underwater shadows
     const isMarsh = theme === 'lilymarsh';
-    const cEdge = isMarsh ? '#075966' : '#035282';
-    const cMid = isMarsh ? '#0d9488' : '#0a8bc2';
-    const cCenter = isMarsh ? '#2dd4bf' : '#18b8e0';
+    const cEdge = isMarsh ? '#0b382e' : '#06324d';
+    const cMid = isMarsh ? '#0d4e43' : '#094e6e';
+    const cCenter = isMarsh ? '#116354' : '#0c688a';
 
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, cEdge);
-    grad.addColorStop(0.14, cMid);
+    grad.addColorStop(0.18, cMid);
     grad.addColorStop(0.5, cCenter);
-    grad.addColorStop(0.86, cMid);
+    grad.addColorStop(0.82, cMid);
     grad.addColorStop(1, cEdge);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 120; i++) {
       const cx = seeded(i * 4.3) * w;
       const cy = seeded(i * 8.9) * h;
-      const rx = 38 + seeded(i * 6.1) * 90;
-      const ry = 14 + seeded(i * 3.7) * 32;
+      const rx = 42 + seeded(i * 6.1) * 95;
+      const ry = 14 + seeded(i * 3.7) * 34;
       const wg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-      wg.addColorStop(0, i % 3 === 0 ? 'rgba(224,255,255,0.42)' : i % 3 === 1 ? 'rgba(153,246,228,0.22)' : 'rgba(6,54,88,0.22)');
-      wg.addColorStop(1, 'rgba(20,120,155,0)');
+      wg.addColorStop(0, i % 3 === 0 ? 'rgba(110,200,185,0.14)' : i % 3 === 1 ? 'rgba(38,132,126,0.14)' : 'rgba(3,22,28,0.28)');
+      wg.addColorStop(1, 'rgba(8,48,58,0)');
       ctx.fillStyle = wg;
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, (seeded(i * 11) - 0.5) * 0.2, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Crisp concentric ripple glints & sunlight caustics
-    for (let i = 0; i < 36; i++) {
-      const rx = seeded(i * 13.7) * w;
-      const ry = 28 + seeded(i * 17.3) * (h - 56);
-      const rad = 12 + seeded(i * 21.1) * 26;
-      ctx.strokeStyle = 'rgba(230,255,255,0.34)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(rx, ry, rad * 1.45, rad * 0.65, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    for (let i = 0; i < 280; i++) {
+    for (let i = 0; i < 240; i++) {
       const x = seeded(i * 3.3) * w;
       const y = seeded(i * 7.7) * h;
-      const len = 36 + seeded(i * 9.1) * 72;
-      const amp = 3 + seeded(i * 5.7) * 5;
-      ctx.strokeStyle = i % 3 === 0 ? 'rgba(240,255,255,0.52)' : 'rgba(8,72,108,0.24)';
-      ctx.lineWidth = 1.4 + seeded(i * 11.3) * 1.4;
+      const len = 38 + seeded(i * 9.1) * 76;
+      const amp = 2.5 + seeded(i * 5.7) * 4.5;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(195,245,242,0.24)' : 'rgba(4,42,58,0.22)';
+      ctx.lineWidth = 1.2 + seeded(i * 11.3) * 1.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x, y);
@@ -729,75 +726,83 @@ export function createTrackTexture(
       ctx.stroke();
     }
     for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
-      const bankG = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 24);
-      bankG.addColorStop(0, isMarsh ? 'rgba(15,82,58,0.68)' : 'rgba(12,62,72,0.62)');
-      bankG.addColorStop(1, 'rgba(12,62,72,0)');
+      const bankG = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 28);
+      bankG.addColorStop(0, isMarsh ? 'rgba(8,42,28,0.72)' : 'rgba(6,44,54,0.68)');
+      bankG.addColorStop(1, 'rgba(6,44,54,0)');
       ctx.fillStyle = bankG;
-      ctx.fillRect(0, dir > 0 ? 0 : h - 24, w, 24);
+      ctx.fillRect(0, dir > 0 ? 0 : h - 28, w, 28);
     }
   } else if (theme === 'pasture' || theme === 'cow_pasture' || theme === 'dog_park' || theme === 'fox_woods') {
     // Packed loam, grass-bordered country trail, agility track, or autumn forest floor
     const baseHex =
-      theme === 'cow_pasture' ? '#9e784c'
-      : theme === 'dog_park' ? '#c8a878'
-      : theme === 'fox_woods' ? '#7c5335'
-      : '#b28352';
+      theme === 'cow_pasture' ? '#7a5c3c'
+      : theme === 'dog_park' ? '#9c7e54'
+      : theme === 'fox_woods' ? '#68452c'
+      : '#8a6540';
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < 3200; i++) {
+    ctx.fillStyle = 'rgba(38, 24, 12, 0.14)';
+    for (let i = 0; i < lines; i++) {
+      const cy = (i + 0.5) * laneStep;
+      ctx.fillRect(0, cy - laneStep * 0.18, w, laneStep * 0.36);
+    }
+    for (let i = 0; i < 3600; i++) {
       if (theme === 'fox_woods' && i % 9 === 0) {
-        ctx.fillStyle = i % 18 === 0 ? 'rgba(234,88,12,0.55)' : 'rgba(217,119,6,0.48)';
+        ctx.fillStyle = i % 18 === 0 ? 'rgba(184,74,20,0.44)' : 'rgba(168,94,16,0.38)';
         ctx.fillRect(seeded(i * 3.1) * w, seeded(i * 7.7) * h, 4.5, 3);
       } else {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(232,196,140,0.22)' : 'rgba(72,42,18,0.18)';
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(208,174,126,0.2)' : 'rgba(58,34,14,0.22)';
         ctx.fillRect(seeded(i * 3.1) * w, seeded(i * 7.7) * h, 2.5, 2.5);
       }
     }
-    ctx.fillStyle = theme === 'fox_woods' ? '#9a3412' : theme === 'dog_park' ? '#16a34a' : '#4d7c0f';
-    ctx.fillRect(0, 0, w, 14);
-    ctx.fillRect(0, h - 14, w, 14);
+    for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
+      const eg = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 24);
+      eg.addColorStop(0, theme === 'fox_woods' ? 'rgba(66,34,14,0.58)' : 'rgba(42,66,20,0.52)');
+      eg.addColorStop(1, 'rgba(42,66,20,0)');
+      ctx.fillStyle = eg;
+      ctx.fillRect(0, dir > 0 ? 0 : h - 24, w, 24);
+    }
   } else if (theme === 'cat_garden' || theme === 'kettle_teahouse' || theme === 'turtle_park') {
     // Manicured garden flagstones, smooth slate skateway, or ceramic tea-house walkway
     const isSkate = theme === 'turtle_park';
     const isTea = theme === 'kettle_teahouse';
-    ctx.fillStyle = isSkate ? '#cbd5e1' : isTea ? '#d8d0c2' : '#7b8b76';
+    ctx.fillStyle = isSkate ? '#7d8896' : isTea ? '#afa595' : '#657362';
     ctx.fillRect(0, 0, w, h);
 
     if (isSkate) {
-      for (let i = 0; i < 2400; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(71,85,105,0.16)';
+      for (let i = 0; i < 3200; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(226,232,240,0.16)' : 'rgba(30,41,59,0.18)';
         ctx.fillRect(seeded(i * 3.7) * w, seeded(i * 6.3) * h, 3, 2);
       }
-      ctx.fillStyle = '#0f766e';
-      ctx.fillRect(0, 0, w, 14);
-      ctx.fillRect(0, h - 14, w, 14);
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(0, 14, w, 3);
-      ctx.fillRect(0, h - 17, w, 3);
+      ctx.strokeStyle = 'rgba(30,41,59,0.22)';
+      ctx.lineWidth = 2;
+      for (let x = 64; x < w; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
     } else {
       const cw = isTea ? 52 : 44;
       const ch = isTea ? 32 : 28;
       for (let r = 0; r < h / ch; r++) {
         const off = (r % 2) * (cw / 2);
         for (let c = -1; c < w / cw + 1; c++) {
-          const shade = (isTea ? 185 : 122) + Math.floor(seeded(r * 23 + c * 17) * 34);
+          const shade = (isTea ? 156 : 112) + Math.floor(seeded(r * 23 + c * 17) * 30);
           ctx.fillStyle = isTea
-            ? `rgb(${shade}, ${shade - 8}, ${shade - 20})`
-            : `rgb(${shade}, ${shade + 8}, ${shade - 4})`;
+            ? `rgb(${shade}, ${shade - 8}, ${shade - 18})`
+            : `rgb(${shade}, ${shade + 6}, ${shade - 4})`;
           ctx.beginPath();
-          ctx.roundRect(c * cw + off + 2.5, r * ch + 2.5, cw - 5, ch - 5, 7);
+          ctx.roundRect(c * cw + off + 2.5, r * ch + 2.5, cw - 5, ch - 5, 6);
           ctx.fill();
         }
       }
-      ctx.fillStyle = isTea ? '#9f1239' : '#15803d';
-      ctx.fillRect(0, 0, w, 12);
-      ctx.fillRect(0, h - 12, w, 12);
     }
   } else if (theme === 'jungle' || theme === 'tiger_wilds') {
-    // Ancient mossy rainforest stone road or lush jungle earth-and-bamboo trail
+    // Ancient mossy rainforest stone road or weathered jungle earth trail
     const isTiger = theme === 'tiger_wilds';
-    ctx.fillStyle = isTiger ? '#4c3f30' : '#3b4a3c';
+    ctx.fillStyle = isTiger ? '#423629' : '#354236';
     ctx.fillRect(0, 0, w, h);
     const bw = 56;
     const bh = 28;
@@ -806,32 +811,36 @@ export function createTrackTexture(
       for (let c = -1; c < w / bw + 1; c++) {
         const pick = Math.floor(seeded(r * 19 + c * 29) * 3);
         ctx.fillStyle = isTiger
-          ? (pick === 0 ? '#6e573e' : pick === 1 ? '#5c4935' : '#7a6348')
-          : (pick === 0 ? '#576852' : pick === 1 ? '#4d5d48' : '#65785d');
+          ? (pick === 0 ? '#5d4b37' : pick === 1 ? '#4e3f2f' : '#69553f')
+          : (pick === 0 ? '#4e5d4a' : pick === 1 ? '#445240' : '#5a6a53');
         ctx.beginPath();
         ctx.roundRect(c * bw + off + 2.5, r * bh + 2.5, bw - 5, bh - 5, 5);
         ctx.fill();
       }
     }
-    ctx.fillStyle = isTiger ? '#f97316' : '#d97706';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
+    for (const [edgeY, dir] of [[0, 1], [h, -1]] as const) {
+      const eg = ctx.createLinearGradient(0, edgeY, 0, edgeY + dir * 20);
+      eg.addColorStop(0, 'rgba(20,30,18,0.52)');
+      eg.addColorStop(1, 'rgba(20,30,18,0)');
+      ctx.fillStyle = eg;
+      ctx.fillRect(0, dir > 0 ? 0 : h - 20, w, 20);
+    }
   } else if (theme === 'dragonpeak') {
-    // Dark volcanic basalt stone track with glowing magma-orange curbs
+    // Dark volcanic basalt stone track with subtle glowing ember fissures
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#2a2220');
-    grad.addColorStop(0.5, '#3d3330');
-    grad.addColorStop(1, '#2a2220');
+    grad.addColorStop(0, '#221d1c');
+    grad.addColorStop(0.5, '#332b29');
+    grad.addColorStop(1, '#221d1c');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 3600; i++) {
-      const s = 32 + Math.floor(seeded(i * 5) * 48);
+      const s = 30 + Math.floor(seeded(i * 5) * 44);
       ctx.fillStyle = `rgb(${s + 6}, ${s}, ${s - 2})`;
       ctx.fillRect(seeded(i * 7) * w, seeded(i * 11) * h, 3, 3);
     }
-    for (let i = 0; i < 42; i++) {
-      ctx.strokeStyle = 'rgba(249, 115, 22, 0.35)';
-      ctx.lineWidth = 2;
+    for (let i = 0; i < 38; i++) {
+      ctx.strokeStyle = 'rgba(234, 88, 12, 0.28)';
+      ctx.lineWidth = 1.6;
       const fx = seeded(i * 13) * w;
       const fy = seeded(i * 17) * h;
       ctx.beginPath();
@@ -839,14 +848,8 @@ export function createTrackTexture(
       ctx.lineTo(fx + 26, fy + (seeded(i * 23) - 0.5) * 24);
       ctx.stroke();
     }
-    ctx.fillStyle = '#ea580c';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 12, w, 3);
-    ctx.fillRect(0, h - 15, w, 3);
   } else if (theme === 'unicorn_kingdom') {
-    // Enchanted iridescent rainbow-crystal prism boulevard with gilded golden curbs
+    // Enchanted iridescent rainbow-crystal prism boulevard with soft crystal seams
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#c084fc');
     grad.addColorStop(0.16, '#f472b6');
@@ -858,216 +861,144 @@ export function createTrackTexture(
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Translucent faceted crystal glass tiles with bright bevel seams
     const tileW = 64;
     const tileH = 44;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-    ctx.lineWidth = 2;
-    for (let y = 16; y < h - 16; y += tileH) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1.5;
+    for (let y = 8; y < h - 8; y += tileH) {
       const off = ((y / tileH) % 2) * (tileW / 2);
       for (let x = -tileW; x < w + tileW; x += tileW) {
-        ctx.fillStyle = seeded(x * 0.13 + y * 0.31) > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(244,114,182,0.12)';
+        ctx.fillStyle = seeded(x * 0.13 + y * 0.31) > 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(244,114,182,0.1)';
         ctx.fillRect(x + off + 2, y + 2, tileW - 4, tileH - 4);
         ctx.strokeRect(x + off + 1, y + 1, tileW - 2, tileH - 2);
       }
     }
-    // Starlight diamond glints
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 200; i++) {
       const sx = seeded(i * 5.7) * w;
       const sy = 18 + seeded(i * 9.3) * (h - 36);
-      const r = 1.8 + seeded(i * 3.1) * 3.5;
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.92)' : i % 3 === 1 ? 'rgba(254,240,138,0.68)' : 'rgba(196,181,253,0.68)';
+      const r = 1.5 + seeded(i * 3.1) * 3.0;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.85)' : i % 3 === 1 ? 'rgba(254,240,138,0.62)' : 'rgba(196,181,253,0.62)';
       ctx.beginPath();
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 12, w, 4);
-    ctx.fillRect(0, h - 16, w, 4);
   } else if (theme === 'doughnut_bakery') {
-    // Festive patisserie gingham & candy-stripe confectionery track
-    ctx.fillStyle = '#fff5f7';
+    // Soft marble patisserie floor with subtle warm glaze accents
+    ctx.fillStyle = '#f7e9ee';
     ctx.fillRect(0, 0, w, h);
-    const cell = 42;
-    const palette = ['#ff85b3', '#ffe066', '#99e9f2', '#fff0f6'];
-    for (let y = 16; y < h - 16; y += cell) {
+    const cell = 64;
+    for (let y = 0; y < h; y += cell) {
       for (let x = 0; x < w; x += cell) {
-        const idx = ((Math.floor(x / cell) + Math.floor(y / cell)) % 2 === 0)
-          ? Math.floor((Math.floor(x / cell) * 3 + Math.floor(y / cell)) % 3)
-          : 3;
-        ctx.fillStyle = palette[idx];
-        ctx.globalAlpha = idx === 3 ? 0.92 : 0.42;
-        ctx.fillRect(x, y, cell, cell);
+        const alt = (Math.floor(x / cell) + Math.floor(y / cell)) % 2 === 0;
+        ctx.fillStyle = alt ? '#fdf4f7' : '#f2d9e4';
+        ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
       }
     }
-    ctx.globalAlpha = 1;
-    // Confetti sugar speckles
-    const sprinkles = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7'];
-    for (let i = 0; i < 190; i++) {
-      ctx.fillStyle = sprinkles[i % sprinkles.length];
-      ctx.save();
-      ctx.translate(seeded(i * 4.1) * w, 20 + seeded(i * 8.3) * (h - 40));
-      ctx.rotate(seeded(i * 2.7) * Math.PI);
-      ctx.fillRect(-4, -1.6, 8, 3.2);
-      ctx.restore();
-    }
-    // Candy-stripe frosting curbs
-    for (let x = 0; x < w; x += 36) {
-      ctx.fillStyle = (Math.floor(x / 36) % 2 === 0) ? '#ec4899' : '#fef9c3';
-      ctx.fillRect(x, 0, 36, 14);
-      ctx.fillRect(x, h - 14, 36, 14);
-    }
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 14, w, 4);
-    ctx.fillRect(0, h - 18, w, 4);
   } else if (theme === 'skyway') {
-    // Terrestrial aviation test-facility tarmac runway with crisp radar-line markings
-    ctx.fillStyle = '#334155';
+    // Terrestrial aviation test-facility tarmac runway with subtle center markings
+    ctx.fillStyle = '#2d3748';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 4200; i++) {
-      const shade = 40 + Math.floor(seeded(i * 3.7) * 34);
-      ctx.fillStyle = `rgb(${shade},${shade + 6},${shade + 14})`;
+      const shade = 36 + Math.floor(seeded(i * 3.7) * 30);
+      ctx.fillStyle = `rgb(${shade},${shade + 4},${shade + 10})`;
       ctx.fillRect(seeded(i * 7.1) * w, seeded(i * 11.3) * h, 2.5, 2.5);
     }
     for (let x = 32; x < w; x += 128) {
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.52)';
       ctx.fillRect(x, h * 0.5 - 3, 56, 6);
     }
-    ctx.fillStyle = '#0ea5e9';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 12, w, 4);
-    ctx.fillRect(0, h - 16, w, 4);
   } else if (theme === 'balloon_fest') {
-    // Bright alpine valley launch meadow course with woven ribbon lane edges
-    ctx.fillStyle = '#4f9d4c';
+    // Natural alpine valley grass meadow trail
+    ctx.fillStyle = '#48763e';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 3600; i++) {
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(190,242,100,0.28)' : 'rgba(22,101,52,0.22)';
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(138,178,86,0.2)' : 'rgba(24,64,28,0.22)';
       ctx.fillRect(seeded(i * 3.1) * w, seeded(i * 7.9) * h, 3, 2);
     }
-    for (let x = 0; x < w; x += 48) {
-      ctx.fillStyle = (x / 48) % 2 === 0 ? '#ef4444' : '#facc15';
-      ctx.fillRect(x, 0, 48, 12);
-      ctx.fillRect(x, h - 12, 48, 12);
-    }
   } else if (theme === 'airship_harbor') {
-    // Steampunk brass-trimmed sky-harbor timber & iron gantry deck
-    ctx.fillStyle = '#6f4e37';
+    // Weathered harbor timber planks
+    ctx.fillStyle = '#634631';
     ctx.fillRect(0, 0, w, h);
     const plankH = 28;
     for (let y = 0; y < h; y += plankH) {
-      ctx.fillStyle = (y / plankH) % 2 === 0 ? 'rgba(245,208,160,0.16)' : 'rgba(42,24,12,0.22)';
+      ctx.fillStyle = (y / plankH) % 2 === 0 ? 'rgba(235,196,150,0.12)' : 'rgba(38,22,12,0.2)';
       ctx.fillRect(0, y, w, plankH);
-      ctx.fillStyle = 'rgba(24,14,6,0.45)';
+      ctx.fillStyle = 'rgba(20,12,6,0.42)';
       ctx.fillRect(0, y, w, 2);
     }
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(0, 0, w, 14);
-    ctx.fillRect(0, h - 14, w, 14);
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(0, 14, w, 3);
-    ctx.fillRect(0, h - 17, w, 3);
   } else if (theme === 'kitchen' || theme === 'mug_cafe' || theme === 'vacuum_house') {
-    // Warm honey butcher-block hardwood (kitchen/vacuum) or espresso marble (mug_cafe)
+    // Rich oak hardwood planks or natural travertine cafe stone
     const isCafe = theme === 'mug_cafe';
     const isHouse = theme === 'vacuum_house';
-    ctx.fillStyle = isCafe ? '#efe5d5' : isHouse ? '#b57b48' : '#c88d55';
+    ctx.fillStyle = isCafe ? '#ddd2c2' : isHouse ? '#9c6b40' : '#a87446';
     ctx.fillRect(0, 0, w, h);
     const plankH = isCafe ? 48 : 32;
     for (let y = 0; y < h; y += plankH) {
       ctx.fillStyle = isCafe
-        ? ((y / plankH) % 2 === 0 ? 'rgba(255,255,255,0.24)' : 'rgba(120,76,42,0.12)')
-        : ((y / plankH) % 2 === 0 ? 'rgba(255,236,205,0.22)' : 'rgba(110,60,22,0.16)');
+        ? ((y / plankH) % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(100,66,38,0.1)')
+        : ((y / plankH) % 2 === 0 ? 'rgba(240,210,170,0.14)' : 'rgba(84,46,18,0.16)');
       ctx.fillRect(0, y, w, plankH);
-      ctx.fillStyle = isCafe ? 'rgba(120,76,42,0.22)' : 'rgba(72,38,14,0.36)';
+      ctx.fillStyle = isCafe ? 'rgba(100,68,40,0.22)' : 'rgba(54,28,12,0.34)';
       ctx.fillRect(0, y, w, 2);
     }
-    ctx.fillStyle = isCafe ? '#78350f' : isHouse ? '#0f766e' : '#e11d48';
-    ctx.fillRect(0, 0, w, 12);
-    ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 12, w, 4);
-    ctx.fillRect(0, h - 16, w, 4);
   } else if (theme === 'laundry') {
-    // Fresh glossy ceramic household laundry tiles with soapy suds highlights
-    ctx.fillStyle = '#e0f2fe';
+    // Clean travertine-slate ceramic floor tiles
+    ctx.fillStyle = '#dde7ee';
     ctx.fillRect(0, 0, w, h);
     const tile = 64;
     for (let y = 0; y < h; y += tile) {
       for (let x = 0; x < w; x += tile) {
         const alt = ((x / tile) + (y / tile)) % 2 === 0;
-        ctx.fillStyle = alt ? '#f8fafc' : '#bae6fd';
+        ctx.fillStyle = alt ? '#eef3f7' : '#cfdbe4';
         ctx.beginPath();
-        ctx.roundRect(x + 2, y + 2, tile - 4, tile - 4, 6);
+        ctx.roundRect(x + 2, y + 2, tile - 4, tile - 4, 4);
         ctx.fill();
       }
     }
-    for (let i = 0; i < 160; i++) {
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.beginPath();
-      ctx.arc(seeded(i * 7) * w, seeded(i * 11) * h, 4 + seeded(i * 5) * 9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#0284c7';
-    ctx.fillRect(0, 0, w, 14);
-    ctx.fillRect(0, h - 14, w, 14);
   } else {
-    // Classic Car Speedway, Amazon Suburbia, Uber Eats City, Ice Cream Coast boardwalk asphalt
-    const isUber = theme === 'uber_city';
+    // Speedway, Supercar GP, Suburbia, Uber City, Ice Cream Coast asphalt with dark racing-line rubbering
     const isCoast = theme === 'ice_cream_coast';
-    const isSuburb = theme === 'suburbia';
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, isCoast ? '#475569' : '#2a2f3a');
-    grad.addColorStop(0.5, isCoast ? '#334155' : '#171a22');
-    grad.addColorStop(1, isCoast ? '#475569' : '#2a2f3a');
+    grad.addColorStop(0, isCoast ? '#434c59' : '#262b34');
+    grad.addColorStop(0.5, isCoast ? '#313945' : '#181c24');
+    grad.addColorStop(1, isCoast ? '#434c59' : '#262b34');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 6200; i++) {
-      const shade = 18 + Math.floor(seeded(i * 3) * 50);
-      ctx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 8}, 0.46)`;
+      const shade = 18 + Math.floor(seeded(i * 3) * 44);
+      ctx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 6}, 0.42)`;
       ctx.fillRect(seeded(i * 7) * w, seeded(i * 11) * h, 2, 2);
     }
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     for (let i = 0; i < lines; i++) {
       const cy = (i + 0.5) * laneStep;
-      ctx.fillRect(0, cy - laneStep * 0.25, w, laneStep * 0.5);
-    }
-    for (let x = 0; x < w; x += 48) {
-      ctx.fillStyle = (x / 48) % 2 === 0
-        ? (isUber ? '#16a34a' : isSuburb ? '#f59e0b' : isCoast ? '#ec4899' : '#d4202c')
-        : '#f8f6f2';
-      ctx.fillRect(x, 0, 48, 16);
-      ctx.fillRect(x, h - 16, 48, 16);
+      ctx.fillRect(0, cy - laneStep * 0.24, w, laneStep * 0.48);
     }
   }
 
-  // Crisp lane dividers
+  // Subtle realistic lane dividers (NO white dashed road stripes on open marshes or oceans!)
   const isWater = theme === 'lilymarsh' || theme === 'pirate_cove';
   const isDirt = theme === 'safari' || theme === 'dirtarena' || theme === 'pasture' || theme === 'cow_pasture' || theme === 'dog_park' || theme === 'fox_woods';
-  ctx.lineWidth = isWater ? 1.5 : lines > 18 ? 1.6 : 2.6;
-  ctx.setLineDash(isWater ? [22, 34] : isDirt ? [18, 30] : [36, 26]);
-  ctx.strokeStyle =
-    isWater ? 'rgba(215, 250, 255, 0.32)'
-    : isDirt ? 'rgba(255, 224, 178, 0.34)'
-    : theme === 'skyway' ? 'rgba(56, 189, 248, 0.58)'
-    : theme === 'laundry' || theme === 'turtle_park' ? 'rgba(14, 116, 144, 0.38)'
-    : theme === 'uber_city' ? 'rgba(74, 222, 128, 0.55)'
-    : theme === 'unicorn_kingdom' ? 'rgba(192, 132, 252, 0.52)'
-    : 'rgba(255, 255, 255, 0.52)';
+  if (!isWater) {
+    ctx.lineWidth = isDirt ? 1.5 : lines > 18 ? 1.5 : 2.2;
+    ctx.setLineDash(isDirt ? [14, 38] : [34, 30]);
+    ctx.strokeStyle =
+      isDirt ? 'rgba(236, 204, 162, 0.16)'
+      : theme === 'skyway' ? 'rgba(56, 189, 248, 0.45)'
+      : theme === 'laundry' || theme === 'turtle_park' ? 'rgba(51, 65, 85, 0.28)'
+      : theme === 'uber_city' ? 'rgba(74, 222, 128, 0.42)'
+      : theme === 'unicorn_kingdom' ? 'rgba(255, 255, 255, 0.36)'
+      : 'rgba(241, 245, 249, 0.38)';
 
-  for (let i = 1; i < lines; i++) {
-    const y = i * laneStep;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
+    for (let i = 1; i < lines; i++) {
+      const y = i * laneStep;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
   }
-  ctx.setLineDash([]);
 
   return configureTexture(canvas, 8, 1, maxAnisotropy, true);
   });
@@ -1461,40 +1392,40 @@ export function createGroundTexture(theme: RaceThemeId, maxAnisotropy: number): 
     const size = 1024;
 
     const palette: Record<RaceThemeId, [string, string, string]> = {
-      safari: ['#d46c2a', '#963b0d', '#f5a552'],
-      lilymarsh: ['#35ad38', '#1a7520', '#84e352'],
-      dog_park: ['#4ca848', '#2a6f28', '#8ee66e'],
-      dirtarena: ['#9c5028', '#5e2c12', '#cf7d46'],
-      suburbia: ['#49a646', '#266828', '#8ee070'],
-      dragonpeak: ['#3b2a26', '#1e1412', '#704538'],
-      turtle_park: ['#46a850', '#246b2c', '#92e384'],
-      skyway: ['#6a7a88', '#424f5e', '#94a6b8'],
-      balloon_fest: ['#4bb34a', '#246c28', '#9ae878'],
-      airship_harbor: ['#705e4c', '#45382c', '#9e8970'],
-      pirate_cove: ['#f2cf88', '#c99b49', '#fff1c9'],
-      jungle: ['#1c6b39', '#0e3d1e', '#4ca662'],
-      laundry: ['#b8dcf0', '#79b2d4', '#eef8ff'],
-      pasture: ['#57b847', '#2f7a24', '#9be66e'],
-      cow_pasture: ['#68b842', '#387522', '#b0ea78'],
-      fox_woods: ['#b85c28', '#743412', '#e8a258'],
-      tiger_wilds: ['#2a6c34', '#143d1c', '#5ea658'],
-      uber_city: ['#2b3444', '#161b26', '#4a566b'],
-      speedway: ['#1f6e3a', '#103b1f', '#389957'],
-      mug_cafe: ['#8a5c3c', '#573620', '#c4946c'],
-      cat_garden: ['#4cb052', '#226c2a', '#9ae68e'],
-      unicorn_kingdom: ['#6ac47e', '#32824c', '#c8b8f8'],
-      vacuum_house: ['#b88454', '#7a5230', '#dfb284'],
-      kitchen: ['#d9b88c', '#a88459', '#f5e2c6'],
-      kettle_teahouse: ['#4d9c48', '#255c24', '#94d87e'],
-      ice_cream_coast: ['#f4d69c', '#cca462', '#fff4d8'],
-      banana_run: ['#facc15', '#ca8a04', '#fef08a'],
-      doughnut_bakery: ['#ec4899', '#db2777', '#f472b6'],
-      milk_express: ['#ffffff', '#cbd5e1', '#f8fafc'],
-      panda_grove: ['#22c55e', '#15803d', '#4ade80'],
-      wizard_spire: ['#8b5cf6', '#6d28d9', '#a78bfa'],
-      detective_alley: ['#334155', '#1e293b', '#64748b'],
-      candle_speedway: ['#d97706', '#b45309', '#fbbf24'],
-      supercar_gp: ['#111827', '#030712', '#374151'],
+      safari: ['#b87e4b', '#7d4c24', '#d4a170'],
+      lilymarsh: ['#2d4d2c', '#18301a', '#4a6b41'],
+      dog_park: ['#426b36', '#284520', '#638c50'],
+      dirtarena: ['#8c5634', '#58321b', '#b27b52'],
+      suburbia: ['#3f6936', '#254220', '#5e8a4f'],
+      dragonpeak: ['#382b27', '#1e1614', '#5c4138'],
+      turtle_park: ['#3b6b3e', '#224525', '#5d8e5c'],
+      skyway: ['#5c6874', '#39424c', '#7d8a96'],
+      balloon_fest: ['#416e3a', '#244522', '#659156'],
+      airship_harbor: ['#665748', '#3e342a', '#8c7864'],
+      pirate_cove: ['#cfb07a', '#9e7f4b', '#e2c99b'],
+      jungle: ['#1f4a29', '#102c17', '#396b42'],
+      laundry: ['#a4bac8', '#748e9e', '#cbd8e0'],
+      pasture: ['#456e34', '#29471e', '#6a9150'],
+      cow_pasture: ['#4c7036', '#2c471f', '#729454'],
+      fox_woods: ['#7c4e2a', '#4c2c15', '#a66e3e'],
+      tiger_wilds: ['#274c28', '#152d16', '#466e42'],
+      uber_city: ['#282e38', '#151920', '#414a59'],
+      speedway: ['#264a30', '#14291b', '#3d6949'],
+      mug_cafe: ['#6e4d36', '#422c1e', '#946d52'],
+      cat_garden: ['#3d6839', '#224221', '#608c56'],
+      unicorn_kingdom: ['#5c7c66', '#364f42', '#958db8'],
+      vacuum_house: ['#8f6948', '#5e422b', '#b28b67'],
+      kitchen: ['#b09574', '#80684d', '#cbb396'],
+      kettle_teahouse: ['#3d5e37', '#213a1f', '#5f8054'],
+      ice_cream_coast: ['#cfb68a', '#9e8458', '#e3d0ae'],
+      banana_run: ['#7c7038', '#4d441e', '#a39350'],
+      doughnut_bakery: ['#8f6a66', '#5e4240', '#b58d88'],
+      milk_express: ['#9aa6b0', '#69747e', '#c6d0d8'],
+      panda_grove: ['#2e5232', '#19321c', '#4b734c'],
+      wizard_spire: ['#3f3a4f', '#252130', '#615875'],
+      detective_alley: ['#2c333d', '#191e24', '#464f5c'],
+      candle_speedway: ['#6e4c2e', '#422b18', '#966c44'],
+      supercar_gp: ['#242a33', '#12161c', '#3c4452'],
     };
 
     const [base, dark, light] = palette[theme];

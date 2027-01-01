@@ -505,7 +505,7 @@ export class RaceEngine {
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 0.94;
     this.renderer.setPixelRatio(this.dynamicDpr);
     this.renderer.shadowMap.enabled = this.resolvedTier !== 'performance' && !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -807,7 +807,7 @@ export class RaceEngine {
     if (!this.world) return;
     const gl = this.renderer.getContext();
     this.scene.environmentIntensity = this.world.isNight ? 0.85 : 1.0;
-    this.renderer.toneMappingExposure = this.world.isNight ? 1.24 : 1.14;
+    this.renderer.toneMappingExposure = this.world.isNight ? 1.12 : 0.94;
 
     // Retune pooled terrain trail particles to match the active world's artwork atmosphere
     if (this.trailMat) {
@@ -843,48 +843,49 @@ export class RaceEngine {
 
     const profile = getWorldAssetProfile(this.currentEvent.id);
     const activeWorld = this.world;
-    // PMREM conversion + scene.environment assignment triggers a full PBR shader recompile across
-    // every material. Keep Hemisphere/Directional lighting on software GL and performance tier
-    // so race start & world switches never freeze on a mid-session shader recompile.
+    // Hydrate real 1K photographic PBR ground/track textures & GLTF props immediately,
+    // and load the real Poly Haven HDRI directly (procedural sky PMREM only as fallback)
+    // to eliminate the double shader-recompile flash and give true photographic reflections.
     window.setTimeout(() => {
-      if (isStale() || !this.world || this.world !== activeWorld) return;
-      if (!this.isSoftwareGl && this.resolvedTier !== 'performance') {
-        const gl = this.renderer.getContext();
-        if (gl && !gl.isContextLost()) {
-          const prev = this.envRenderTarget;
-          try {
-            const nextEnv = this.pmremGenerator.fromEquirectangular(activeWorld.skyTexture);
-            if (isStale() || this.world !== activeWorld) nextEnv.dispose();
-            else {
-              this.envRenderTarget = nextEnv;
-              this.scene.environment = nextEnv.texture;
-              if (prev) prev.dispose();
-            }
-          } catch {
-            // Keep rendering cleanly without IBL if PMREM generation fails on this driver.
-          } finally {
-            this.renderer.setRenderTarget(null);
-          }
-        }
-      }
       if (isStale() || !this.world || this.world !== activeWorld) return;
       void activeWorld.hydrateAssets(isStale).catch(() => {});
       this.requestSoftwareRedraw();
 
-      // Enable HDRI reflections on balanced/high devices across desktop & mobile (skip software GL & performance tier).
       if (!this.isSoftwareGl && this.resolvedTier !== 'performance') {
         void assetManager.loadHdri(this.renderer, profile.hdri, this.pmremGenerator).then((rt) => {
-          if (!rt || isStale() || !this.world || this.world !== activeWorld) return;
-          const prevOwned = this.envRenderTarget;
-          this.envRenderTarget = null;
-          this.scene.environment = rt.texture;
-          this.scene.environmentIntensity = this.world.isNight
-            ? Math.min(0.75, profile.envIntensity * 1.12)
-            : Math.min(0.95, profile.envIntensity * 1.22);
-          if (prevOwned) prevOwned.dispose();
+          if (isStale() || !this.world || this.world !== activeWorld) return;
+          if (rt) {
+            const prevOwned = this.envRenderTarget;
+            this.envRenderTarget = null;
+            this.scene.environment = rt.texture;
+            this.scene.environmentIntensity = this.world.isNight
+              ? Math.min(0.82, profile.envIntensity * 1.15)
+              : Math.min(1.05, profile.envIntensity * 1.28);
+            if (prevOwned) prevOwned.dispose();
+            this.requestSoftwareRedraw();
+            return;
+          }
+          // Procedural sky fallback only if HDRI file is unreachable
+          const gl = this.renderer.getContext();
+          if (gl && !gl.isContextLost()) {
+            const prev = this.envRenderTarget;
+            try {
+              const nextEnv = this.pmremGenerator.fromEquirectangular(activeWorld.skyTexture);
+              if (isStale() || this.world !== activeWorld) nextEnv.dispose();
+              else {
+                this.envRenderTarget = nextEnv;
+                this.scene.environment = nextEnv.texture;
+                if (prev) prev.dispose();
+              }
+            } catch {
+              // Keep direct Hemisphere/Directional lighting cleanly
+            } finally {
+              this.renderer.setRenderTarget(null);
+            }
+          }
         }).catch(() => {});
       }
-    }, this.isSmallScreen ? 420 : 180);
+    }, this.isSmallScreen ? 180 : 60);
   }
 
   public setLightingMode(mode: LightingMode): void {

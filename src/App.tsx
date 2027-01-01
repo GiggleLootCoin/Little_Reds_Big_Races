@@ -1271,29 +1271,29 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setRacerPickerOpen(true)}
-                className="btn-obsidian flex min-h-[44px] w-[46px] shrink-0 flex-col items-center justify-center rounded-xl p-1 text-[9px] font-bold text-slate-200"
+                className="btn-obsidian flex min-h-[44px] min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 py-1 text-[9px] font-bold text-slate-200"
                 aria-label="Choose racers"
               >
                 <Shuffle className="h-3.5 w-3.5 text-sky-400" />
-                <span>Racers</span>
+                <span className="whitespace-nowrap">Racers</span>
               </button>
               <button
                 type="button"
                 onClick={() => setNamesOpen(true)}
-                className="btn-obsidian flex min-h-[44px] w-[46px] shrink-0 flex-col items-center justify-center rounded-xl p-1 text-[9px] font-bold text-slate-200"
+                className="btn-obsidian flex min-h-[44px] min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 py-1 text-[9px] font-bold text-slate-200"
                 aria-label="Manage names"
               >
                 <Users className="h-3.5 w-3.5 text-amber-300" />
-                <span>Names</span>
+                <span className="whitespace-nowrap">Names</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMusicOpen(true)}
-                className="btn-obsidian flex min-h-[44px] w-[46px] shrink-0 flex-col items-center justify-center rounded-xl p-1 text-[9px] font-bold text-slate-200"
+                className="btn-obsidian flex min-h-[44px] min-w-[54px] shrink-0 flex-col items-center justify-center rounded-xl px-1.5 py-1 text-[9px] font-bold text-slate-200"
                 aria-label="Music tracks"
               >
                 <Music className="h-3.5 w-3.5 text-purple-400" />
-                <span>Songs</span>
+                <span className="whitespace-nowrap">Songs</span>
               </button>
             </div>
           </div>

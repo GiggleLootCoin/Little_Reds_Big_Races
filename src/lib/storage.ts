@@ -3,7 +3,8 @@ import { RACER_ARCHETYPE_MAP } from '../data/racers';
 import type { PersistedState, RaceThemeId, RacerLineupMode } from '../types/race';
 import { migrateLegacyTrackSlug } from './racingMusic';
 
-const STORAGE_KEY = 'little_reds_big_races_v2';
+const STORAGE_KEY = 'little_reds_big_races_v3';
+const PREV_STORAGE_KEY = 'little_reds_big_races_v2';
 const LEGACY_STORAGE_KEY = 'little_reds_big_races_v1';
 
 const LEGACY_EVENT_MIGRATION: Record<string, RaceThemeId> = {
@@ -83,8 +84,10 @@ export function loadPersistedState(): PersistedState {
   if (typeof window === 'undefined') return fallback;
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    const v3Raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = v3Raw || window.localStorage.getItem(PREV_STORAGE_KEY) || window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return fallback;
+    const isMigratingFromOlder = !v3Raw;
     const parsed = JSON.parse(raw) as Partial<PersistedState> & { selectedEventId?: string };
 
     const validNames = Array.isArray(parsed.activeNames)
@@ -105,7 +108,7 @@ export function loadPersistedState(): PersistedState {
       selectedEventId: resolvedEventId,
       racerLineupMode: migrateLineupMode(parsed.racerLineupMode),
       durationSec:
-        typeof parsed.durationSec === 'number'
+        typeof parsed.durationSec === 'number' && !(isMigratingFromOlder && parsed.durationSec === 30)
           ? Math.max(5, Math.min(7200, Math.round(parsed.durationSec)))
           : fallback.durationSec,
       maxParticipants:

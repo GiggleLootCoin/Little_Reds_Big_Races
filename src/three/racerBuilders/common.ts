@@ -113,6 +113,86 @@ export function getTorusGeo(r: number, tube: number, rs = 12, ts = 22, arc = Mat
   );
 }
 
+/** Cached LatheGeometry for sculpted anatomical torsos, vessels, hulls, and cones */
+export function getLatheGeo(
+  key: string,
+  profile: [number, number][],
+  segments = 22,
+  phiStart = 0,
+  phiLength = Math.PI * 2
+): THREE.LatheGeometry {
+  const seg = Math.min(Math.max(8, segments), 32);
+  return cachedGeo(`lathe:${key}:${seg}`, () => {
+    const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
+    const g = new THREE.LatheGeometry(pts, seg, phiStart, phiLength);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+/** Cached centered ExtrudeGeometry for sculpted vehicle side profiles, boat hulls, and contoured wings */
+export function getExtrudeShapeGeo(
+  key: string,
+  buildShape: () => THREE.Shape,
+  depth: number,
+  bevelThickness = 0.035,
+  bevelSize = 0.03,
+  bevelSegments = 2,
+  curveSegments = 10
+): THREE.ExtrudeGeometry {
+  return cachedGeo(`ext:${key}:${depth.toFixed(3)}:${bevelThickness.toFixed(3)}`, () => {
+    const shape = buildShape();
+    const g = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: bevelThickness > 0 && bevelSize > 0,
+      bevelThickness,
+      bevelSize,
+      bevelSegments,
+      curveSegments,
+    });
+    // Center along Z only so caller's X/Y profile coordinates remain intact!
+    g.translate(0, 0, -depth * 0.5);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+/** Cached tapered or uniform TubeGeometry for sinuous necks, tails, tentacles, hoses, and frames */
+export function getTubeGeo(
+  key: string,
+  points: [number, number, number][],
+  tubularSegments = 18,
+  radius = 0.08,
+  radialSegments = 10,
+  taperEndFactor = 1.0
+): THREE.TubeGeometry {
+  return cachedGeo(`tube:${key}:${tubularSegments}:${radius.toFixed(3)}:${taperEndFactor.toFixed(2)}`, () => {
+    const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    const g = new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+    if (Math.abs(taperEndFactor - 1.0) > 0.01) {
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      const ringSize = radialSegments + 1;
+      for (let i = 0; i <= tubularSegments; i++) {
+        const t = i / tubularSegments;
+        const c = curve.getPointAt(t);
+        const s = 1.0 + (taperEndFactor - 1.0) * t;
+        for (let j = 0; j < ringSize; j++) {
+          const idx = i * ringSize + j;
+          pos.setXYZ(
+            idx,
+            c.x + (pos.getX(idx) - c.x) * s,
+            c.y + (pos.getY(idx) - c.y) * s,
+            c.z + (pos.getZ(idx) - c.z) * s
+          );
+        }
+      }
+      pos.needsUpdate = true;
+      g.computeVertexNormals();
+    }
+    return g;
+  });
+}
+
 const matCache = new Map<string, THREE.Material>();
 
 function cachedMat<T extends THREE.Material>(key: string, build: () => T): T {
@@ -396,21 +476,24 @@ export function makeWoodMat(color = '#784421'): THREE.MeshStandardMaterial {
   });
 }
 
-/** Rich velvety fur / organic felt with crisp normal relief and warm specular response */
-export function makeFurMat(baseHex: string, sheenHex = '#fff5e6', roughness = 0.68): THREE.MeshStandardMaterial {
-  return cachedMat(`fur:${colorKey(baseHex)}:${colorKey(sheenHex)}:${roughness.toFixed(2)}`, () => {
+/** Physically based velvety animal fur with grazing-angle sheen & micro-normal relief (zero plastic shine!) */
+export function makeFurMat(baseHex: string, sheenHex = '#fff5e6', roughness = 0.88): THREE.MeshStandardMaterial {
+  return cachedMat(`fur:v2:${colorKey(baseHex)}:${colorKey(sheenHex)}:${roughness.toFixed(2)}`, () => {
     const set = createClothTexturePair(baseHex, baseHex, sheenHex, 4, 'felt');
     set.map.userData.sharedAsset = true;
     set.normalMap.userData.sharedAsset = true;
     set.roughnessMap.userData.sharedAsset = true;
-    return new THREE.MeshStandardMaterial({
+    return new THREE.MeshPhysicalMaterial({
       map: set.map,
       normalMap: set.normalMap,
-      normalScale: new THREE.Vector2(0.75, 0.75),
+      normalScale: new THREE.Vector2(1.15, 1.15),
       roughnessMap: set.roughnessMap,
-      roughness: Math.min(roughness, 0.74),
-      metalness: 0.04,
-      envMapIntensity: 1.42,
+      roughness: Math.max(0.84, roughness),
+      metalness: 0.0,
+      sheen: 0.72,
+      sheenRoughness: 0.68,
+      sheenColor: new THREE.Color(sheenHex),
+      envMapIntensity: 0.52,
     });
   });
 }
@@ -429,37 +512,46 @@ export function makeEyeMat(colorHex = '#101218'): THREE.MeshStandardMaterial {
   );
 }
 
-/** Expressive Pixar-style sculpted eye: sclera, vibrant iris, dark pupil, bright specular catchlight & warm eyelid */
+/** Lifelike sculpted eye: warm recessed sclera, wet corneal iris/pupil, subtle upper eyelid rim & crisp catchlight */
 export function addEye(
   parent: THREE.Object3D,
   x: number,
   y: number,
   z: number,
   radius = 0.068,
-  irisHex = '#111622'
+  irisHex = '#2a1c14'
 ): void {
-  const sclera = new THREE.Mesh(getSphereGeo(radius * 1.15, 16, 12), makeMat('#ffffff', 0.05, 0.02));
+  const sclera = new THREE.Mesh(getSphereGeo(radius * 0.96, 16, 12), makeMat('#efeae0', 0.14, 0.0));
   sclera.position.set(x, y, z);
   parent.add(sclera);
 
-  const iris = new THREE.Mesh(getSphereGeo(radius * 0.76, 14, 10), makeEyeMat(irisHex));
-  iris.position.set(x + radius * 0.56, y + radius * 0.02, z);
-  iris.scale.set(0.58, 1.02, 1.02);
+  const iris = new THREE.Mesh(getSphereGeo(radius * 0.72, 14, 10), makeEyeMat(irisHex));
+  iris.position.set(x + radius * 0.44, y + radius * 0.01, z);
+  iris.scale.set(0.54, 1.0, 1.0);
   parent.add(iris);
 
-  const pupil = new THREE.Mesh(getSphereGeo(radius * 0.44, 12, 8), makeEyeMat('#090b10'));
-  pupil.position.set(x + radius * 0.76, y + radius * 0.01, z);
-  pupil.scale.set(0.42, 0.96, 0.96);
+  const pupil = new THREE.Mesh(getSphereGeo(radius * 0.42, 12, 8), makeEyeMat('#06070a'));
+  pupil.position.set(x + radius * 0.62, y + radius * 0.01, z);
+  pupil.scale.set(0.38, 0.94, 0.94);
   parent.add(pupil);
+
+  // Subtle dark upper eyelid arch grounding the eye naturally inside the socket
+  const lid = new THREE.Mesh(
+    getTorusGeo(radius * 0.94, radius * 0.16, 8, 16, Math.PI * 0.92),
+    makeMat('#1d1614', 0.72, 0.0)
+  );
+  lid.position.set(x + radius * 0.16, y + radius * 0.24, z);
+  lid.rotation.set(0, Math.PI * 0.5, 0.12);
+  parent.add(lid);
 
   const catchlightMat = cachedMat('eye_catchlight', () => new THREE.MeshStandardMaterial({
     color: '#ffffff',
-    emissive: '#ffffff',
-    emissiveIntensity: 0.85,
+    emissive: '#fffdf5',
+    emissiveIntensity: 0.72,
     roughness: 0.04,
   }));
-  const glint = new THREE.Mesh(getSphereGeo(radius * 0.22, 8, 6), catchlightMat);
-  glint.position.set(x + radius * 0.82, y + radius * 0.34, z + (z >= 0 ? radius * 0.22 : -radius * 0.22));
+  const glint = new THREE.Mesh(getSphereGeo(radius * 0.16, 8, 6), catchlightMat);
+  glint.position.set(x + radius * 0.68, y + radius * 0.28, z + (z >= 0 ? radius * 0.18 : -radius * 0.18));
   parent.add(glint);
 }
 
@@ -697,7 +789,7 @@ export function enableShadows(obj: THREE.Object3D, cast: boolean): void {
   });
 }
 
-/** Sculpted anatomical limb with articulated knee/elbow joint, shank taper, and contoured foot */
+/** Sculpted anatomical limb with velvety fur, muscular curved thigh/shoulder, knee/hock joint, tapered cannon & natural paw/hoof */
 export function makeLimbPivot(
   parent: THREE.Object3D,
   x: number,
@@ -711,41 +803,45 @@ export function makeLimbPivot(
 ): THREE.Group {
   const pivot = new THREE.Group();
   pivot.position.set(x, y, z);
+  const limbMat = makeFurMat(colorHex, '#fff3e4', 0.88);
 
-  // Upper thigh / arm
   const upperLen = length * 0.54;
-  const upper = new THREE.Mesh(
-    getCylGeo(radiusTop, (radiusTop + radiusBot) * 0.5, upperLen, 9),
-    makeMat(colorHex, 0.65, 0.04)
+  const kneeR = (radiusTop + radiusBot) * 0.48;
+  const limbGeo = getLatheGeo(
+    `limb:${radiusTop.toFixed(3)}:${radiusBot.toFixed(3)}:${length.toFixed(3)}`,
+    [
+      [radiusTop * 0.92, 0.04],
+      [radiusTop * 1.24, -upperLen * 0.28],
+      [radiusTop * 0.98, -upperLen * 0.72],
+      [kneeR * 0.96, -upperLen],
+      [kneeR * 0.78, -upperLen - length * 0.16],
+      [radiusBot * 0.78, -length + radiusBot * 0.55],
+      [radiusBot * 0.92, -length + radiusBot * 0.2],
+      [0.001, -length + radiusBot * 0.12],
+    ],
+    12
   );
-  upper.position.y = -upperLen * 0.5;
-  pivot.add(upper);
+  const limbMesh = new THREE.Mesh(limbGeo, limbMat);
+  pivot.add(limbMesh);
 
-  // Knee / elbow joint sphere
-  const joint = new THREE.Mesh(
-    getSphereGeo(radiusTop * 0.95, 8, 6),
-    makeMat(colorHex, 0.62, 0.04)
-  );
-  joint.position.y = -upperLen;
-  pivot.add(joint);
-
-  // Lower shank / forearm
-  const lowerLen = length * 0.52;
-  const lower = new THREE.Mesh(
-    getCylGeo((radiusTop + radiusBot) * 0.48, radiusBot, lowerLen, 9),
-    makeMat(colorHex, 0.65, 0.04)
-  );
-  lower.position.y = -upperLen - lowerLen * 0.5;
-  pivot.add(lower);
-
-  // Contoured shoe or paw with rounded sole
+  // Subtle forward-angled hoof / paw collar
   if (shoeHex) {
-    const foot = new THREE.Mesh(
-      getRoundedBoxGeo(radiusBot * 2.8, radiusBot * 1.25, radiusBot * 1.85, radiusBot * 0.4, 1),
-      makeMat(shoeHex, 0.38, 0.12)
+    const hoof = new THREE.Mesh(
+      getLatheGeo(
+        `hoof:${radiusBot.toFixed(3)}`,
+        [
+          [0.001, 0],
+          [radiusBot * 1.26, 0],
+          [radiusBot * 1.18, radiusBot * 0.65],
+          [radiusBot * 0.86, radiusBot * 1.18],
+          [0.001, radiusBot * 1.18],
+        ],
+        12
+      ),
+      makeMat(shoeHex, 0.44, 0.06)
     );
-    foot.position.set(radiusBot * 0.52, -length + radiusBot * 0.45, 0);
-    pivot.add(foot);
+    hoof.position.set(radiusBot * 0.16, -length, 0);
+    pivot.add(hoof);
   }
 
   parent.add(pivot);
