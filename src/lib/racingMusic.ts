@@ -1226,6 +1226,9 @@ export function migrateLegacyTrackSlug(slug?: string): string {
   return 'turbo-grand-prix';
 }
 
+// Production music stays disabled until each composition and asset rights review is complete.
+const MUSIC_RELEASE_APPROVED = false;
+
 class ProceduralRacingMusicEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -1250,6 +1253,7 @@ class ProceduralRacingMusicEngine {
   private readonly scheduleAheadSec = 0.14;
 
   private ensureContext(): AudioContext | null {
+    if (!MUSIC_RELEASE_APPROVED) return null;
     if (typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;

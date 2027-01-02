@@ -31,6 +31,9 @@ const VERIFIED_SFX_PATHS: Record<VerifiedSfxId, string> = {
 
 const audioBaseUrl = () => (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
 
+// Production audio remains fail-closed until rights review is complete.
+const AUDIO_RELEASE_APPROVED = false;
+
 interface ActiveBedHandle {
   stop: (ctx: AudioContext) => void;
 }
@@ -51,6 +54,7 @@ class RaceAudioEngine {
   private atmosphereSeq = 0;
 
   private ensureContext(ignoreMute = false): AudioContext | null {
+    if (!AUDIO_RELEASE_APPROVED) return null;
     if (this.muted && !ignoreMute) return null;
     if (typeof window === 'undefined') return null;
 
@@ -140,6 +144,7 @@ class RaceAudioEngine {
   }
 
   private async loadBuffer(id: VerifiedSfxId): Promise<AudioBuffer | null> {
+    if (!AUDIO_RELEASE_APPROVED) return null;
     const cached = this.bufferCache.get(id);
     if (cached) return cached;
     const existing = this.inflight.get(id);
