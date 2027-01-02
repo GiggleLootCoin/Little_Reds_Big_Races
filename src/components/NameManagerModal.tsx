@@ -61,6 +61,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const flashTimerRef = useRef<number>(0);
 
   const effectiveRacers = Math.min(names.length, maxParticipants);
   const duplicateCount = useMemo(() => {
@@ -84,11 +85,21 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
     setShowScrollTop(false);
   }, [tab]);
 
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
+
   if (!open) return null;
 
   const flash = (msg: string) => {
     setStatusMsg(msg);
-    window.setTimeout(() => setStatusMsg(''), 2600);
+    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => {
+      flashTimerRef.current = 0;
+      setStatusMsg('');
+    }, 2600);
   };
 
   const handleScroll = () => {
@@ -150,9 +161,17 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
   const commitEdit = (idx: number) => {
     const cleaned = editingVal.replace(/\s+/g, ' ').trim().slice(0, 28);
     if (cleaned) {
+      if (
+        avoidDuplicates &&
+        names.some((n, i) => i !== idx && n.toLowerCase() === cleaned.toLowerCase())
+      ) {
+        flash(`"${cleaned}" is already in your list.`);
+        setEditingIdx(null);
+        return;
+      }
       const copy = names.slice();
       copy[idx] = cleaned;
-      onChangeNames(avoidDuplicates ? dedupeNames(copy) : copy);
+      onChangeNames(copy);
     }
     setEditingIdx(null);
   };
@@ -194,7 +213,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-slate-200 hover:border-[#ffe08a]/50 hover:bg-white/15 active:scale-95 transition-all"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-slate-200 hover:border-[#ffe08a]/50 hover:bg-white/15 active:scale-95 transition-[transform,background-color,border-color,color] duration-150"
               aria-label="Close roster menu"
             >
               <X className="h-5 w-5" />
@@ -203,7 +222,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
         </header>
 
         {/* Compact Navigation Tabs */}
-        <nav className="scroll-clean shrink-0 flex items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#121620] px-4 py-2.5 safe-x sm:px-7">
+        <nav className="scroll-clean-x shrink-0 flex items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#121620] px-4 py-2.5 safe-x sm:px-7">
           {(
             [
               { id: 'list', label: `Names (${names.length})` },
@@ -215,7 +234,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`min-h-[40px] shrink-0 rounded-xl px-3.5 text-xs sm:text-sm font-semibold active:scale-95 transition-all whitespace-nowrap ${
+              className={`min-h-[40px] shrink-0 rounded-xl px-3.5 text-xs sm:text-sm font-semibold active:scale-95 transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                 tab === t.id
                   ? 'btn-gold'
                   : 'border border-white/12 bg-white/5 text-slate-200 hover:border-[#ffe08a]/40 hover:bg-white/10'
@@ -332,7 +351,6 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                     type="button"
                     onClick={() => {
                       onChangeNames(secureShuffle(names));
-                      onReshuffleLineup();
                       flash('Shuffled lane order!');
                     }}
                     className="btn-obsidian flex min-h-[42px] items-center gap-2 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
@@ -409,7 +427,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => onChangeNames(names.filter((_, i) => i !== idx))}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300 active:scale-95 transition-all"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-950/50 hover:text-rose-300 active:scale-95 transition-[transform,background-color,border-color,color] duration-150"
                         aria-label={`Remove ${name}`}
                       >
                         <X className="h-4 w-4" />
@@ -503,7 +521,7 @@ export const NameManagerModal: React.FC<NameManagerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteList(list.id)}
-                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-slate-400 hover:border-rose-400/50 hover:bg-rose-950/40 hover:text-rose-300 active:scale-95 transition-all"
+                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-slate-400 hover:border-rose-400/50 hover:bg-rose-950/40 hover:text-rose-300 active:scale-95 transition-[transform,background-color,border-color,color] duration-150"
                         aria-label={`Delete ${list.title}`}
                       >
                         <Trash2 className="h-4 w-4" />

@@ -1,5 +1,7 @@
 import React from 'react';
 import { Award, History, RotateCcw, Shuffle, Sparkles } from 'lucide-react';
+import { formatDurationLabel } from '../data/events';
+import { RACER_ARCHETYPE_MAP } from '../data/racers';
 import type { RaceHistoryItem, RaceWinnerResult } from '../types/race';
 
 interface WinnerCeremonyProps {
@@ -21,9 +23,15 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({
 }) => {
   const { winner } = result;
   const podium = result.finishOrder.slice(0, 3);
+  const racerLabel = RACER_ARCHETYPE_MAP[winner.archetypeId]?.name ?? '';
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center p-3 sm:items-center sm:p-6 safe-top safe-bottom safe-x">
+    <div
+      className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center p-3 sm:items-center sm:p-6 safe-top safe-bottom safe-x"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Race Results"
+    >
       <div className="animate-winner-pop scroll-clean pointer-events-auto max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border-[1.5px] border-[#f5d27a]/80 bg-[#0e121b] text-[#fff8ed] shadow-[0_32px_96px_rgba(0,0,0,0.85)]">
         {/* Champion Banner */}
         <div
@@ -44,7 +52,8 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({
               {winner.name}
             </h2>
             <div className="mt-2.5 text-sm font-semibold text-white/95 font-mono-tabular text-hud-crisp">
-              Lane {winner.displayNumber} · {result.eventName} · {result.durationSec}s
+              Lane {winner.displayNumber}
+              {racerLabel ? ` (${racerLabel})` : ''} · {result.eventName} · {formatDurationLabel(result.durationSec)}
             </div>
           </div>
         </div>
@@ -94,7 +103,7 @@ export const WinnerCeremony: React.FC<WinnerCeremonyProps> = ({
               className="btn-obsidian flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-[#fff8ed]"
             >
               <Sparkles className="h-4 w-4 text-[#ffe08a]" />
-              Switch Event
+              Switch Arena
             </button>
           </div>
 

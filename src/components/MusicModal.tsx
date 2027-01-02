@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Music2, Play, Shuffle, Square, Volume2, VolumeX, X } from 'lucide-react';
-import { CHRISTMAS_TRACKS, christmasMusic, type MusicTrackInfo } from '../lib/christmasMusic';
+import { RACING_TRACKS, racingMusic, type MusicCategory, type MusicTrackInfo } from '../lib/racingMusic';
 
 interface MusicModalProps {
   open: boolean;
@@ -15,7 +15,7 @@ interface MusicModalProps {
   onSelectTrack: (track: MusicTrackInfo) => void;
 }
 
-const CATEGORIES: Array<'All' | 'Holiday' | 'All-Season'> = ['All', 'Holiday', 'All-Season'];
+const CATEGORIES: Array<'All' | MusicCategory> = ['All', 'DnB', 'Bass & Urban', 'All-Action', 'Adventure', 'Playful', 'Orchestral'];
 
 export const MusicModal: React.FC<MusicModalProps> = ({
   open,
@@ -29,37 +29,33 @@ export const MusicModal: React.FC<MusicModalProps> = ({
   onChangeVolume,
   onSelectTrack,
 }) => {
-  const [category, setCategory] = useState<'All' | 'Holiday' | 'All-Season'>('All');
+  const [category, setCategory] = useState<'All' | MusicCategory>('All');
   const [previewingSlug, setPreviewingSlug] = useState<string | null>(null);
-  const [shuffleOn, setShuffleOn] = useState<boolean>(() => christmasMusic.isShuffleEnabled());
+  const [shuffleOn, setShuffleOn] = useState<boolean>(() => racingMusic.isShuffleEnabled());
 
   const handleToggleShuffle = () => {
     const next = !shuffleOn;
     setShuffleOn(next);
-    christmasMusic.setShuffleEnabled(next);
+    racingMusic.setShuffleEnabled(next);
   };
 
-  const holidayCount = useMemo(() => CHRISTMAS_TRACKS.filter((t) => t.isHoliday).length, []);
-  const allSeasonCount = CHRISTMAS_TRACKS.length - holidayCount;
-
   const visibleTracks = useMemo(() => {
-    if (category === 'Holiday') return CHRISTMAS_TRACKS.filter((t) => t.isHoliday);
-    if (category === 'All-Season') return CHRISTMAS_TRACKS.filter((t) => !t.isHoliday);
-    return CHRISTMAS_TRACKS;
+    if (category === 'All') return RACING_TRACKS;
+    return RACING_TRACKS.filter((t) => t.category === category);
   }, [category]);
 
   useEffect(() => {
     if (!open) {
-      if (christmasMusic.isPreviewing()) {
-        christmasMusic.stopPreview(!muted);
+      if (racingMusic.isPreviewing()) {
+        racingMusic.stopPreview(!muted);
       }
       setPreviewingSlug(null);
       return;
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (christmasMusic.isPreviewing()) {
-          christmasMusic.stopPreview(!muted);
+        if (racingMusic.isPreviewing()) {
+          racingMusic.stopPreview(!muted);
         }
         setPreviewingSlug(null);
         onClose();
@@ -73,23 +69,23 @@ export const MusicModal: React.FC<MusicModalProps> = ({
 
   const handleTogglePreview = (track: MusicTrackInfo) => {
     if (previewingSlug === track.slug) {
-      christmasMusic.stopPreview(!muted);
+      racingMusic.stopPreview(!muted);
       setPreviewingSlug(null);
     } else {
-      christmasMusic.previewTrack(track.slug);
+      racingMusic.previewTrack(track.slug, Math.max(0.78, volume));
       setPreviewingSlug(track.slug);
     }
   };
 
   const handleChoose = (track: MusicTrackInfo) => {
-    christmasMusic.selectTrack(track.slug, true);
+    racingMusic.selectTrack(track.slug, false);
     setPreviewingSlug(null);
     onSelectTrack(track);
   };
 
   const handleClose = () => {
-    if (christmasMusic.isPreviewing()) {
-      christmasMusic.stopPreview(!muted);
+    if (racingMusic.isPreviewing()) {
+      racingMusic.stopPreview(!muted);
     }
     setPreviewingSlug(null);
     onClose();
@@ -110,13 +106,13 @@ export const MusicModal: React.FC<MusicModalProps> = ({
         <div className="flex items-start justify-between gap-4 border-b border-[#f5d27a]/22 bg-gradient-to-r from-[#231218] via-[#171b27] to-[#0e131d] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 safe-x sm:px-8 sm:py-6">
           <div className="min-w-0">
             <div className="font-eyebrow text-[11px] text-[#ffe08a]">
-              {holidayCount} Holiday · {allSeasonCount} All-Season Songs
+              {RACING_TRACKS.length} Original 432 Hz Tracks · DnB · Drill · Trap · UKG
             </div>
             <h2 className="mt-1 font-display text-2xl sm:text-3xl font-black tracking-[-0.02em] text-[#fffaf2]">
               Soundtrack &amp; Sound Effects
             </h2>
             <p className="mt-1.5 text-sm text-slate-300">
-              Studio recordings, full-length classic carols, and Auto-DJ shuffle so long live streams stay fresh.
+              One unique studio-synthesized anthem per racing world plus 11 bass-boosted Liquid DnB, Soulful DnB, Drill, Trap, and UK Garage rollers — strictly tuned to 432 Hz.
             </p>
           </div>
           <button
@@ -134,7 +130,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
             <button
               type="button"
               onClick={onToggleMute}
-              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-all whitespace-nowrap ${
+              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                 muted
                   ? 'border-white/25 bg-white/10 text-slate-100 hover:bg-white/16'
                   : 'border-[#ffe08a]/80 bg-gradient-to-b from-[#00994d] to-[#006633] text-white shadow-[0_6px_18px_rgba(0,179,77,0.42)]'
@@ -147,7 +143,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
             <button
               type="button"
               onClick={onToggleSfx}
-              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-all whitespace-nowrap ${
+              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                 sfxMuted
                   ? 'border-white/25 bg-white/10 text-slate-100 hover:bg-white/16'
                   : 'border-[#00d4ff]/80 bg-gradient-to-b from-[#0077cc] to-[#004f99] text-white shadow-[0_6px_18px_rgba(0,136,255,0.42)]'
@@ -160,12 +156,12 @@ export const MusicModal: React.FC<MusicModalProps> = ({
             <button
               type="button"
               onClick={handleToggleShuffle}
-              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-all whitespace-nowrap ${
+              className={`flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-xl border px-4 text-sm font-bold transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                 shuffleOn
                   ? 'border-[#ffe08a]/80 bg-gradient-to-b from-[#7a4b00] to-[#4f2e00] text-white shadow-[0_6px_18px_rgba(255,190,60,0.28)]'
                   : 'border-white/25 bg-white/10 text-slate-100 hover:bg-white/16'
               }`}
-              title="Automatically plays unplayed songs in the same category without repeating"
+              title="Automatically cycles unplayed tracks"
             >
               <Shuffle className={`h-4 w-4 ${shuffleOn ? 'text-[#ffe08a]' : 'text-slate-300'}`} />
               <span>{shuffleOn ? 'Auto-DJ: On' : 'Auto-DJ: Off'}</span>
@@ -178,7 +174,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
               <input
                 id="music-volume-slider"
                 type="range"
-                min={5}
+                min={0}
                 max={100}
                 value={Math.round(volume * 100)}
                 onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
@@ -191,15 +187,16 @@ export const MusicModal: React.FC<MusicModalProps> = ({
           </div>
         </div>
 
-        <div className="scroll-clean flex items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#121620] px-4 py-2.5 safe-x sm:px-8 sm:py-3">
+        <div className="scroll-clean-x flex shrink-0 items-center gap-2 overflow-x-auto border-b border-white/10 bg-[#121620] px-4 py-2.5 safe-x sm:px-8 sm:py-3">
           {CATEGORIES.map((cat) => {
-            const count = cat === 'All' ? CHRISTMAS_TRACKS.length : cat === 'Holiday' ? holidayCount : allSeasonCount;
+            const count = cat === 'All' ? RACING_TRACKS.length : RACING_TRACKS.filter((t) => t.category === cat).length;
             return (
               <button
                 key={cat}
                 type="button"
+                aria-pressed={category === cat}
                 onClick={() => setCategory(cat)}
-                className={`min-h-[44px] shrink-0 rounded-xl px-4 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
+                className={`min-h-[44px] shrink-0 rounded-xl px-4 text-xs sm:text-sm font-semibold transition-[transform,background-color,border-color,color] duration-150 whitespace-nowrap ${
                   category === cat
                     ? 'btn-gold'
                     : 'border border-white/14 bg-white/6 text-slate-200 hover:border-[#ffe08a]/40 hover:bg-white/12'
@@ -223,8 +220,8 @@ export const MusicModal: React.FC<MusicModalProps> = ({
                   isPreviewing
                     ? 'border-emerald-300/70 bg-[#172824]'
                     : isSelected
-                    ? 'border-[#ffe08a]/80 bg-[#202332]'
-                    : 'border-white/12 bg-[#161b26] hover:border-white/25'
+                      ? 'border-[#ffe08a]/80 bg-[#202332]'
+                      : 'border-white/12 bg-[#161b26] hover:border-white/25'
                 }`}
               >
                 <div className="min-w-0 flex-1 space-y-1">
@@ -293,7 +290,7 @@ export const MusicModal: React.FC<MusicModalProps> = ({
 
         <div className="flex items-center justify-between gap-4 border-t border-white/10 bg-[#0d111a]/85 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] safe-x sm:px-8 sm:py-4">
           <span className="text-xs sm:text-sm text-slate-300">
-            Showing {visibleTracks.length} of {CHRISTMAS_TRACKS.length} songs
+            Showing {visibleTracks.length} of {RACING_TRACKS.length} original tracks
           </span>
           <button
             type="button"

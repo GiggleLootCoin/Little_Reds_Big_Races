@@ -3,6 +3,19 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    if (import.meta.env.PROD) {
+      const swUrl = `${(import.meta.env.BASE_URL || './').replace(/\/?$/, '/')}sw.js`;
+      navigator.serviceWorker.register(swUrl).catch(() => undefined);
+    } else {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        for (const r of regs) r.unregister().catch(() => undefined);
+      }).catch(() => undefined);
+    }
+  });
+}
+
 class AppErrorBoundary extends React.Component<{children: React.ReactNode}, {error: string | null}> {
   state = {error: null as string | null};
   static getDerivedStateFromError(error: Error) {
